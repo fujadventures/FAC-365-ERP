@@ -1,7 +1,7 @@
 import { feedbackStage, guideStage, kindOf, permitActive, permitOpen, permitRef, permitStage, permitTitle, type Rec } from '@/lib/services-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, day, isDate, daysBetween, money, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW,
+  openAt, str, num, day, isDate, daysBetween, money, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW,
 } from './core';
 import { enrich, monthly, periodFor, within } from './period';
 
@@ -19,7 +19,7 @@ export function buildServices(read: Reader, ctx: DeptCtx): DeptData {
   const revenue = permits.filter(p => within(day(p.paymentDate || p.issuedDate), periodFor(ctx))).reduce((s, p) => s + num(p.revenue), 0);
   const allComplaints = open(read('service_complaints', ['id', 'status', 'category', 'submittedDate', 'closedDate', 'data'])).filter(c => kindOf(c) === 'Complaint');
   const complaints = allComplaints.filter(c => feedbackStage(c, today) !== 'Closed');
-  const events = permits.filter(p => p.type === 'Event on site');
+  const events = permits.filter(p => p.type === 'Event on site' && !/^(rejected|cancel+ed)$/i.test(permitStage(p, today)));
 
   const visits = open(read('services_records', ['id', 'kind', 'data']).filter(r => r.kind === 'inspection')).filter(v => !v.doneAt && !/cancel/i.test(str(v.status))).sort((a, b) => day(a.date).localeCompare(day(b.date)));
   const guides = open(read('service_guides', ['id', 'name', 'status', 'expiryDate', 'data'])).filter(g => ['Licensed', 'Renewal due', 'Suspended'].includes(guideStage(g, today))).sort((a, b) => (day(a.expiryDate) || '9999').localeCompare(day(b.expiryDate) || '9999'));
@@ -36,7 +36,7 @@ export function buildServices(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'issued', label: L('Issued this month', 'صدرت هذا الشهر'), value: issuedMonth.length, meta: L(`${issued.length} valid permits`, `${issued.length} تصريحًا ساريًا`), color: '#2F6B3A' },
       { key: 'expiring', label: L('Renewals in 60 days', 'تجديدات خلال 60 يومًا'), value: expiring.length, meta: L('Renewal needed soon', 'تحتاج تجديدًا قريبًا'), color: '#8E2A22' },
       { key: 'revenue', label: L('Permit revenue', 'إيرادات التصاريح'), value: money(revenue), unit: 'AED', meta: periodFor(ctx).name, color: '#A85622' },
-      { key: 'event', label: L('Event permits', 'تصاريح الفعاليات'), value: events.length, meta: L('Events on site, all stages', 'فعاليات في المواقع، كل المراحل'), color: '#4B471A' },
+      { key: 'event', label: L('Event permits', 'تصاريح الفعاليات'), value: events.length, meta: L('Events on site, open and issued', 'فعاليات في المواقع، المفتوحة والصادرة'), color: '#4B471A' },
       { key: 'complaints', label: L('Open complaints', 'شكاوى مفتوحة'), value: complaints.length, meta: L('Not yet closed', 'لم تُغلق بعد'), color: '#5A5750' },
     ], {
       open: { go: '/services/permits', better: 'down', level: { rows: permits, from: p => day(p.submittedDate), open: permitOpen, to: p => day(p.issuedDate || p.decidedAt) } },
@@ -53,7 +53,7 @@ export function buildServices(read: Reader, ctx: DeptCtx): DeptData {
       { kind: 'bars', key: 'type', title: L('Applications by type', 'الطلبات حسب النوع'), sub: L('All applications', 'كل الطلبات'), empty: L('No permit applications recorded yet.', 'لا طلبات تصاريح مسجلة بعد.'), go: '/services/permits', rows: bars(countBy(permits, p => permitTitle(p).split(' · ')[0])) },
       { kind: 'cols', key: 'month', title: L('Applications and permits issued', 'الطلبات والتصاريح الصادرة'), sub: L('Last 6 months', 'آخر 6 أشهر'), empty: L('No applications in the last 6 months.', 'لا طلبات في آخر 6 أشهر.'), legend: [L('Issued', 'صادرة'), L('Received', 'مستلمة')],
         cols: monthly(permits, ctx, r => day(r.issuedDate), { rows: permits, dateOf: r => day(r.submittedDate) }) },
-      { kind: 'list', key: 'expiring', title: L('Permits expiring', 'تصاريح قاربت الانتهاء'), sub: L('Valid permits, earliest expiry first', 'التصاريح السارية، الأقرب انتهاءً'), empty: L('No valid permits with an expiry date.', 'لا تصاريح سارية بتاريخ انتهاء.'),
+      { kind: 'list', key: 'expiring', title: L('Permits expiring', 'تصاريح قاربت الانتهاء'), sub: L('Valid permits, earliest expiry first', 'التصاريح السارية، الأقرب انتهاءً'), empty: L('No valid permits with an expiry date.', 'لا تصاريح سارية بتاريخ انتهاء.'), go: '/services/permits',
         items: issued.filter(p => isDate(day(p.expiryDate)) && day(p.expiryDate) >= today).sort((a, b) => day(a.expiryDate).localeCompare(day(b.expiryDate))).slice(0, 5).map(p => ({ key: str(p.id), title: str(p.company), meta: `${permitRef(p)} · ${permitTitle(p)}`, pill: L(day(p.expiryDate), day(p.expiryDate)), tone: 'amb' as const })) },
       { kind: 'table', key: 'latest', title: L('Latest applications', 'أحدث الطلبات'), sub: L('Newest first', 'الأحدث أولًا'), empty: L('No permit applications recorded yet.', 'لا طلبات تصاريح مسجلة بعد.'), go: '/services/permits',
         head: [L('Date', 'التاريخ'), L('Company', 'الشركة'), L('Type', 'النوع'), L('Status', 'الحالة')],
@@ -66,10 +66,10 @@ export function buildServices(read: Reader, ctx: DeptCtx): DeptData {
         items: letters.sort((a, b) => day(a.submittedDate).localeCompare(day(b.submittedDate))).slice(0, 5).map(g => ({ key: str(g.id), title: str(g.entity), meta: [str(g.requestType), day(g.submittedDate)].filter(Boolean).join(' · '), pill: L(str(g.status) || 'New', str(g.status) || 'جديد'), tone: ageDays(str(g.submittedDate), today) > 5 ? 'red' as const : 'amb' as const })) },
     ],
     deadlines: upcoming([
-      ...visits.map(v => ({ date: day(v.date), title: str(v.holder) || str(v.site), source: L('Inspection planned', 'تفتيش مخطط') })),
-      ...guides.map(g => ({ date: day(g.expiryDate), title: str(g.name), source: L('Guide licence expires', 'انتهاء رخصة مرشد') })),
-      ...issued.map(p => ({ date: day(p.expiryDate), title: str(p.company), source: L('Permit expires', 'انتهاء تصريح') })),
-      ...events.filter(p => p.status !== 'Rejected').map(p => ({ date: day(p.startDate), title: str(p.subject) || str(p.company), source: L('Permitted event day', 'يوم فعالية مصرّح بها') })),
+      ...visits.map(v => ({ date: day(v.date), title: str(v.holder) || str(v.site), source: L('Inspection planned', 'تفتيش مخطط'), go: openAt('/services/inspections', v.id), due: true })),
+      ...guides.map(g => ({ date: day(g.expiryDate), title: str(g.name), source: L('Guide licence expires', 'انتهاء رخصة مرشد'), go: openAt('/services/guides', g.id), due: true })),
+      ...issued.map(p => ({ date: day(p.expiryDate), title: str(p.company), source: L('Permit expires', 'انتهاء تصريح'), go: openAt('/services/permits', p.id) })),
+      ...events.map(p => ({ date: day(p.startDate), title: str(p.subject) || str(p.company), source: L('Permitted event day', 'يوم فعالية مصرّح بها'), go: openAt('/services/permits', p.id) })),
     ], today),
     note: permits.length ? null : L('No permit applications are recorded in the system yet. Figures appear here as soon as applications are entered.', 'لا طلبات تصاريح مسجلة في النظام بعد. تظهر الأرقام هنا فور إدخال الطلبات.'),
   };

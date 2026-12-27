@@ -4,7 +4,8 @@ import {useFinanceWorkflow} from '@/lib/use-finance-workflow';
 
 import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect, useSyncExternalStore } from 'react';
+import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
@@ -89,6 +90,11 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
   const [loading, setLoading] = useState(false);
 
   const selected = useMemo(() => records.find(r => r.id === selectedId) ?? null, [records, selectedId]);
+
+  /* A dashboard link opens one order: ?open=<id>, once. */
+  const asked = useSyncExternalStore(subscribeToNavigation, () => new URLSearchParams(window.location.search).get('open') || '', () => '');
+  const askedHere = Boolean(asked) && records.some(r => r.id === asked);
+  useEffect(() => { if (askedHere) { setSelectedId(asked); navigateTo(window.location.pathname, true); } }, [askedHere, asked]);
 
   const write = (next: LPORecord[]) => {
     const byId = new Map(lpoData.map(l => [l.id, l]));

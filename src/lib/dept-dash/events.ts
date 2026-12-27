@@ -1,7 +1,7 @@
 import { placesTaken } from '@/lib/events-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
-  str, num, live, day, is, isDate, daysBetween, money, pctLabel, upcoming, sortDecisions, REVIEW, APPROVE, unpack,
+  openAt, str, num, live, day, is, isDate, daysBetween, money, pctLabel, upcoming, sortDecisions, REVIEW, APPROVE, unpack,
 } from './core';
 import { enrich, monthly } from './period';
 
@@ -93,7 +93,7 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
         items: (upcomingEv.length ? upcomingEv : events.slice().sort((a, b) => day(b.startDate).localeCompare(day(a.startDate)))).slice(0, 5).map(e => ({ key: str(e.id), title: str(e.title), meta: [day(e.startDate), str(e.venue)].filter(Boolean).join(' · '), pill: L(str(e.status) || '—', str(e.status) || '—'), tone: is(e.status, /planning|approved/i) ? 'blu' as const : 'gry' as const })) },
       { kind: 'bars', key: 'budget', title: L('Budget by event', 'الميزانية حسب الفعالية'), sub: L('Approved AED · share spent', 'المعتمد بالدرهم · نسبة الصرف'), empty: L('No event budgets approved yet.', 'لم تُعتمد ميزانيات فعاليات بعد.'), go: '/finance/event-finance', rows: budgetRows },
       { kind: 'list', key: 'miles', title: L('Milestones due', 'المراحل المستحقة'), sub: L('Open milestones, earliest first', 'المراحل المفتوحة، الأقرب أولًا'), empty: L('No open milestones.', 'لا مراحل مفتوحة.'), go: '/events/workspace',
-        items: miles.filter(m => isDate(day(m.dueDate))).sort((a, b) => day(a.dueDate).localeCompare(day(b.dueDate))).slice(0, 5).map(m => ({ key: str(m.id), title: str(m.title), meta: [str(byId.get(str(m.eventId))?.title), str(m.owner)].filter(Boolean).join(' · '), pill: L(day(m.dueDate), day(m.dueDate)), tone: day(m.dueDate) < today ? 'red' as const : 'amb' as const })) },
+        items: miles.filter(m => isDate(day(m.dueDate))).sort((a, b) => day(a.dueDate).localeCompare(day(b.dueDate))).slice(0, 5).map(m => ({ key: str(m.id), title: str(m.title), meta: [str(byId.get(str(m.eventId))?.title), str(m.owner)].filter(Boolean).join(' · '), pill: L(day(m.dueDate), day(m.dueDate)), tone: day(m.dueDate) < today ? 'red' as const : 'amb' as const, go: openAt('/events/all', m.eventId) })) },
       { kind: 'cols', key: 'per-month', title: L('Events by month', 'الفعاليات حسب الشهر'), sub: L('By start date, last 6 months', 'حسب تاريخ البدء، آخر 6 أشهر'), empty: L('No events in the last 6 months.', 'لا فعاليات في آخر 6 أشهر.'), legend: [L('Events', 'فعاليات')],
         cols: monthly(events, ctx, r => day(r.startDate)) },
       { kind: 'table', key: 'advances', title: L('Cash advances', 'السلف النقدية'), sub: L('Event advances and what was returned', 'سلف الفعاليات والمبالغ المعادة'), empty: L('No cash advances recorded.', 'لا سلف مسجلة.'), go: '/finance/event-finance',
@@ -106,9 +106,9 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
         items: permits.slice(0, 5).map(p => { const soon = isDate(p.start) && daysBetween(today, p.start) <= 14; return { key: p.id, title: `${p.type} · ${p.event}`, meta: p.start, pill: p.ok ? L('Approved', 'معتمد') : L(p.status, PERMIT_AR[p.status] || p.status), tone: p.ok ? 'grn' as const : soon || is(p.status, /reject/i) ? 'red' as const : 'amb' as const }; }) },
     ],
     deadlines: upcoming([
-      ...miles.map(m => ({ date: day(m.dueDate), title: str(m.title), source: L(`Milestone · ${str(byId.get(str(m.eventId))?.title)}`, `مرحلة · ${str(byId.get(str(m.eventId))?.title)}`) })),
-      ...upcomingEv.map(e => ({ date: day(e.startDate), title: str(e.title), source: L('Event starts', 'بدء الفعالية') })),
-      ...advances.filter(a => !is(a.status, /settled|closed|rejected/i)).map(a => ({ date: day(a.settlementDue), title: str(byId.get(str(a.eventId))?.title), source: L('Advance settlement due', 'موعد تسوية السلفة') })),
+      ...miles.map(m => ({ date: day(m.dueDate), title: str(m.title), source: L(`Milestone · ${str(byId.get(str(m.eventId))?.title)}`, `مرحلة · ${str(byId.get(str(m.eventId))?.title)}`), go: openAt('/events/all', m.eventId), due: true })),
+      ...upcomingEv.map(e => ({ date: day(e.startDate), title: str(e.title), source: L('Event starts', 'بدء الفعالية'), go: openAt('/events/all', e.id) })),
+      ...advances.filter(a => !is(a.status, /settled|closed|rejected/i)).map(a => ({ date: day(a.settlementDue), title: str(byId.get(str(a.eventId))?.title), source: L('Advance settlement due', 'موعد تسوية السلفة'), go: `/finance/event-finance?event=${encodeURIComponent(str(a.eventId))}`, due: is(a.status, /^(issued|paid|released)$/i) })),
     ], today),
     note: null,
   };

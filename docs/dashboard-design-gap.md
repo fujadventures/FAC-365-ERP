@@ -125,3 +125,16 @@ In the first seven days of a month the ERP makes last month's report of every de
 2. Fill the sections whose data exists: My workspace, Projects, HR, Administration, Strategy, Training.
 3. Decide on the sections that need a new register: IT service status, visitor counts, kit list, month-end close, marketing reach. For each one, build the register or drop the section from the design.
 4. Make a Services dashboard design.
+
+## Daily use (27 December 2026)
+
+- **Decide on the dashboard.** "Needs your decision" on Home and on every department dashboard opens a small window
+  (`DecisionDialog.tsx`) when a yes or a reason is enough. It sends the owning module's own call, the same one the
+  Approvals Inbox sends, so the module still checks who may decide. One person decides one item; nothing is automatic.
+- **Late work stays visible.** The deadlines panel shows late work first (`due: true` in the builder), then the next 30 days.
+- **Rows open the record.** `?open=<id>` works on every `PageV2` page (also `kind:id` rows on approvals pages, and rows that
+  load after the page), on Purchase Requests and on LPO Documents.
+- **Quick actions open the form.** `?add=1` opens a page's create form for a person who has the button.
+- **Changed figures** (kept days start again, see `CORRECTED` in `daily.ts`): projects done, marketing active, budget, spent
+  and approvals, HR documents, IT breached tickets, event permits, training certificates.
+- `/assets/assets` opened the dashboard instead of the register; links now use `/assets/register` and the old address is sent on.

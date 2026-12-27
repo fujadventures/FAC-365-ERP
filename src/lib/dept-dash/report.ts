@@ -45,7 +45,7 @@ export function deptReport(data: DeptData, ar: boolean, by: string, waiting: { t
       add(p.title, p.sub, table([[t('Item', 'البند'), 42], [t('Detail', 'التفاصيل'), 38], [t('Status or date', 'الحالة أو التاريخ'), 20]], p.items.map(i => [tl(i.title), tl(i.meta), tl(i.pill)])));
     } else add(p.title, p.sub, table(p.head.map(h => [tl(h), 20]), p.rows));
   }
-  add({ en: 'Upcoming deadlines', ar: 'المواعيد القادمة' }, { en: 'Next 30 days', ar: 'الأيام الـ30 القادمة' }, table([[t('Date', 'التاريخ'), 18], [t('Item', 'البند'), 50], [t('Kind', 'النوع'), 32]], data.deadlines.slice(0, 15).map(d => [d.date, d.title, tl(d.source)])));
+  add({ en: 'Upcoming deadlines', ar: 'المواعيد القادمة' }, { en: 'Late work and the next 30 days', ar: 'المتأخر والأيام الـ30 القادمة' }, table([[t('Date', 'التاريخ'), 18], [t('Item', 'البند'), 50], [t('Kind', 'النوع'), 32]], data.deadlines.slice(0, 15).map(d => [d.date, d.title, `${tl(d.source)}${d.days < 0 ? t(' · late', ' · متأخر') : ''}`])));
   const b = data.budget;
   const aed = (n: number) => Math.round(n).toLocaleString('en-US');
   if (b && b.status !== 'none') add({ en: 'Budget (AED)', ar: 'الميزانية بالدرهم' }, b.scope, table([[t('Approved', 'المعتمد'), 25, 'right'], [t('Spent', 'المصروف'), 25, 'right'], [t('Committed', 'الملتزم'), 25, 'right'], [t('Available', 'المتاح'), 25, 'right']], [[aed(b.approved), aed(b.spent), aed(b.committed), aed(b.available)]]));

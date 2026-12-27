@@ -1,6 +1,6 @@
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, live, day, is, isDate, daysBetween, countBy, sumBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
+  openAt, str, num, live, day, is, isDate, daysBetween, countBy, sumBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
 } from './core';
 import { enrich, periodFor, within } from './period';
 
@@ -12,7 +12,8 @@ export function buildHr(read: Reader, ctx: DeptCtx): DeptData {
   const emps = read('employees', ['id', 'name', 'dept', 'status', 'employeeId', 'probationEnd', 'joinDate']).filter(e => !is(e.status, /inactive|terminated|resigned|left|deleted/i));
   const att = read('attendance', ['id', 'empId', 'date', 'status']);
   const attToday = att.filter(a => day(a.date) === today);
-  const present = attToday.filter(a => is(a.status, /present|late|remote|wfh/i)).length;
+  // Two check-ins of one person are one person.
+  const present = new Set(attToday.filter(a => is(a.status, /present|late|remote|wfh/i)).map(a => str(a.empId || a.id))).size;
   const leave = read('leave_requests', ['id', 'empName', 'dept', 'type', 'status', 'days', 'startDate', 'endDate', 'from', 'to', 'appliedDate', 'submittedDate']);
   const start = (l: Record<string, unknown>) => day(l.startDate || l.from);
   const end = (l: Record<string, unknown>) => day(l.endDate || l.to) || start(l);
@@ -25,8 +26,10 @@ export function buildHr(read: Reader, ctx: DeptCtx): DeptData {
   const vacancies = jobs.reduce((s, j) => s + (num(j.openings) || 1), 0);
   const docs = read('employee_documents', ['id', 'employeeName', 'empId', 'name', 'category', 'expiryDate', 'status', 'deletedAt'])
     .filter(live).filter(d => !is(d.status, /deleted|replaced|archived/i) && isDate(day(d.expiryDate)));
-  const expiring = docs.filter(d => daysBetween(today, day(d.expiryDate)) <= 60);
-  const expiringNow = docs.filter(d => daysBetween(today, day(d.expiryDate)) <= 7);
+  const expired = docs.filter(d => day(d.expiryDate) < today);
+  const coming = docs.filter(d => day(d.expiryDate) >= today);
+  const expiring = coming.filter(d => daysBetween(today, day(d.expiryDate)) <= 60);
+  const expiringNow = coming.filter(d => daysBetween(today, day(d.expiryDate)) <= 7);
   const reviews = read('performance_reviews', ['id', 'empName', 'rating', 'status', 'year', 'month', 'reviewDate']);
   const reviewsFy = reviews.filter(r => num(r.year) === ctx.fiscalYear || day(r.reviewDate).startsWith(String(ctx.fiscalYear)));
 
@@ -44,6 +47,7 @@ export function buildHr(read: Reader, ctx: DeptCtx): DeptData {
   const leaveDays = sumBy(approved, l => str(l.type), l => num(l.days));
 
   const alertEn: string[] = [], alertAr: string[] = [];
+  if (expired.length) { alertEn.push(`${expired.length} ${expired.length === 1 ? 'document has' : 'documents have'} expired`); alertAr.push(`${expired.length} وثيقة منتهية`); }
   if (expiringNow.length) { alertEn.push(`${expiringNow.length} ${expiringNow.length === 1 ? 'document expires' : 'documents expire'} within 7 days`); alertAr.push(`${expiringNow.length} وثيقة تنتهي خلال 7 أيام`); }
   const oldLeave = leaveWaiting.filter(l => ageDays(str(l.appliedDate || l.submittedDate), today) > 3);
   if (oldLeave.length) { alertEn.push(`${oldLeave.length} leave ${oldLeave.length === 1 ? 'request' : 'requests'} waiting over 3 days`); alertAr.push(`${oldLeave.length} طلب إجازة ينتظر أكثر من 3 أيام`); }
@@ -58,7 +62,7 @@ export function buildHr(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'leave', label: L('On leave today', 'في إجازة اليوم'), value: onLeave.length, meta: L('Approved leave covering today', 'إجازات معتمدة تشمل اليوم'), color: '#4B471A' },
       { key: 'vac', label: L('Open vacancies', 'شواغر مفتوحة'), value: vacancies, meta: L(`${jobs.length} job postings open`, `${jobs.length} إعلانات وظيفية مفتوحة`), color: '#A85622' },
       { key: 'wait', label: L('Requests waiting', 'طلبات بالانتظار'), value: leaveWaiting.length + svcWaiting.length, meta: L('Leave and HR services', 'إجازات وخدمات الموارد البشرية'), color: '#9A6B0F' },
-      { key: 'docs', label: L('Documents expiring', 'وثائق قاربت الانتهاء'), value: expiring.length, meta: L('Within the next 60 days', 'خلال 60 يومًا القادمة'), color: '#8E2A22', tone: expiringNow.length ? 'red' : undefined },
+      { key: 'docs', label: L('Documents expiring', 'وثائق قاربت الانتهاء'), value: expiring.length, meta: expired.length ? L(`${expired.length} already expired · others within 60 days`, `${expired.length} منتهية · والباقي خلال 60 يومًا`) : L('Within the next 60 days', 'خلال 60 يومًا القادمة'), color: '#8E2A22', tone: expired.length || expiringNow.length ? 'red' : undefined },
       { key: 'reviews', label: L('Performance reviews', 'تقييمات الأداء'), value: reviewsFy.length, meta: L(`Recorded in ${ctx.fiscalYear}`, `مسجلة في ${ctx.fiscalYear}`), color: '#5A5750' },
     ], {
       emp: { go: '/hr/employees' },
@@ -85,11 +89,11 @@ export function buildHr(read: Reader, ctx: DeptCtx): DeptData {
         items: papers.slice(0, 5).map(p => { const late = isDate(day(p.requiredDate)) && day(p.requiredDate) < today; return { key: str(p.id), title: `${str(p.empName)} · ${str(p.type)}`, meta: [str(p.reqNo), day(p.submittedDate)].filter(Boolean).join(' · '), pill: late ? L('Late', 'متأخر') : L(str(p.status), ST_AR[str(p.status)] || str(p.status)), tone: late ? 'red' as const : 'amb' as const }; }) },
     ],
     deadlines: upcoming([
-      ...papers.map(p => ({ date: day(p.requiredDate), title: `${str(p.empName)} · ${str(p.type)}`, source: L('Document request due', 'موعد طلب وثيقة') })),
-      ...docs.map(d => ({ date: day(d.expiryDate), title: `${str(d.employeeName || d.empId)} · ${str(d.name || d.category)}`, source: L('Document expires', 'انتهاء وثيقة') })),
-      ...jobs.map(j => ({ date: day(j.closingDate), title: str(j.title), source: L('Job posting closes', 'إغلاق إعلان وظيفي') })),
-      ...emps.map(e => ({ date: day(e.probationEnd), title: str(e.name), source: L('Probation ends', 'انتهاء فترة التجربة') })),
-      ...approved.map(l => ({ date: start(l), title: `${str(l.empName)} · ${str(l.type)}`, source: L('Leave starts', 'بدء إجازة') })),
+      ...papers.map(p => ({ date: day(p.requiredDate), title: `${str(p.empName)} · ${str(p.type)}`, source: L('Document request due', 'موعد طلب وثيقة'), go: openAt('/hr/requests', p.id), due: true })),
+      ...docs.map(d => ({ date: day(d.expiryDate), title: `${str(d.employeeName || d.empId)} · ${str(d.name || d.category)}`, source: L('Document expires', 'انتهاء وثيقة'), go: openAt('/hr/documents', d.id), due: true })),
+      ...jobs.map(j => ({ date: day(j.closingDate), title: str(j.title), source: L('Job posting closes', 'إغلاق إعلان وظيفي'), go: openAt('/hr/recruitment', j.id) })),
+      ...emps.map(e => ({ date: day(e.probationEnd), title: str(e.name), source: L('Probation ends', 'انتهاء فترة التجربة'), go: openAt('/hr/employees', e.id) })),
+      ...approved.map(l => ({ date: start(l), title: `${str(l.empName)} · ${str(l.type)}`, source: L('Leave starts', 'بدء إجازة'), go: openAt('/hr/leave', l.id) })),
     ], today),
     note: null,
   };

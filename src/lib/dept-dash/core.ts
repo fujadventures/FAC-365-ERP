@@ -23,6 +23,8 @@ export interface DayFigures { date: string; fiscalYear: number; figures: Record<
 export interface DeptCtx {
   /** YYYY-MM-DD, Asia/Dubai. */
   today: string;
+  /** The exact moment (ISO), for work that is due at an hour. Without it, the start of `today` in Dubai. */
+  now?: string;
   fiscalYear: number;
   user: { username: string; name: string; dept: string; role: string };
   /** The month, quarter or year on screen. Without it, the running month. */
@@ -73,15 +75,17 @@ export interface DeptDecision {
   meta: string;
   date: string;
   late: boolean;
-  /** Module id or path the Review button opens. */
+  /** Module id or path the Review button opens; with ?open= it opens the record. */
   go: string;
+  /** The owning module's own approve, return and reject. Only when a yes or a reason is enough. */
+  decide?: import('@/lib/approval-inbox').Decision;
   action: L;
   tone: 'red' | 'amb' | 'gry';
 }
 
 export interface BarRow { label: L; value: number; display: string; note?: L; tone?: 'red' | 'amb' | 'grn' }
 export interface ColItem { label: L; a: number; b?: number }
-export interface ListItem { key: string; /** Text in both languages only when the page writes it; names from records stay as saved. */ title: string | L; meta: string | L; pill?: L; tone?: 'red' | 'amb' | 'grn' | 'gry' | 'blu' }
+export interface ListItem { key: string; /** Text in both languages only when the page writes it; names from records stay as saved. */ title: string | L; meta: string | L; pill?: L; tone?: 'red' | 'amb' | 'grn' | 'gry' | 'blu'; /** The record behind the row, when it is not `key` on the page of the panel. */ go?: string }
 
 interface PanelBase { key: string; title: L; sub: L; empty: L; note?: L; go?: string }
 export type DeptPanel =
@@ -90,7 +94,9 @@ export type DeptPanel =
   | (PanelBase & { kind: 'list'; items: ListItem[] })
   | (PanelBase & { kind: 'table'; head: L[]; rows: string[][] });
 
-export interface DeptDeadline { date: string; days: number; title: string; source: L }
+/** `days` is below zero for work that is late. `go` opens the record. */
+export interface DeptDeadline { date: string; days: number; title: string; source: L; go?: string }
+export interface Dated { date: string; title: string; source: L; go?: string; /** Somebody still has to do it, so it stays in sight after its date. */ due?: boolean }
 
 export interface DeptData {
   dept: string;
@@ -162,15 +168,21 @@ export function lastMonths(today: string, n: number): { ym: string; label: L }[]
     return { ym: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`, label: L(MON_EN[d.getUTCMonth()], MON_AR[d.getUTCMonth()]) };
   });
 }
-/** Open items with a date between today and `ahead` days ahead. */
-export function upcoming(items: { date: string; title: string; source: L }[], today: string, ahead = 30): DeptDeadline[] {
+/** The page with one record open. */
+export const openAt = (page: string, id: unknown) => `${page}${page.includes('?') ? '&' : '?'}open=${encodeURIComponent(str(id))}`;
+
+/** Late work first, then what comes in the next `ahead` days. */
+export function upcoming(items: Dated[], today: string, ahead = 30): DeptDeadline[] {
   return items
     .filter(x => isDate(x.date))
-    .map(x => ({ ...x, days: daysBetween(today, x.date) }))
-    .filter(x => x.days >= 0 && x.days <= ahead)
+    .map(({ due, ...x }) => ({ ...x, days: daysBetween(today, x.date), due }))
+    .filter(x => (x.days >= 0 || x.due) && x.days <= ahead)
+    .map(({ due: _due, ...x }) => x)
     .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
 }
 
+/** Days a decision may wait before it is late. */
+export const LATE_AFTER = 5;
 export const ageDays = (date: string, today: string) => (isDate(day(date)) ? Math.max(0, daysBetween(day(date), today)) : 0);
 
 /** Waiting decisions, overdue first then oldest first. */
@@ -183,6 +195,7 @@ export const unpack = (rows: Row[]): Row[] => rows.map((r): Row => { let more: R
 
 export const REVIEW = L('Review', 'مراجعة');
 export const APPROVE = L('Approve', 'اعتماد');
+export const DECIDE = L('Decide', 'قرّر');
 export const OPEN = L('Open', 'افتح');
 export const NONE_YET = L('None recorded yet', 'لا سجلات بعد');
 

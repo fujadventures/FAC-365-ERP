@@ -1,7 +1,7 @@
 import { countOpen, inspectionWaiting, lineStage } from '@/lib/asset-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
-  str, num, live, day, is, isDate, money, pctLabel, share, countBy, sumBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE, unpack,
+  LATE_AFTER, openAt, str, num, live, day, is, isDate, money, pctLabel, share, countBy, sumBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE, unpack,
 } from './core';
 import { enrich, monthly } from './period';
 
@@ -40,8 +40,8 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
 
   const decisions: DeptDecision[] = [
     ...waitingReq.map(r => ({ key: 'ar' + r.id, title: L(`Asset request · ${str(r.assetType || r.assetCat) || 'equipment'}`, `طلب أصل · ${str(r.assetType || r.assetCat) || 'معدات'}`), meta: [str(r.empName), str(r.dept), `${ageDays(str(r.submittedDate), today)} d`].filter(Boolean).join(' · '), date: day(r.submittedDate), late: isDate(day(r.requiredDate)) && day(r.requiredDate) < today, go: '/assets/approvals', action: APPROVE, tone: 'amb' as const })),
-    ...disposals.map(d => ({ key: 'ad' + d.id, title: L('Disposal request', 'طلب استبعاد أصل'), meta: [str(d.reason), str(d.requestedBy)].filter(Boolean).join(' · '), date: day(d.createdAt), late: false, go: '/assets/disposal', action: REVIEW, tone: 'gry' as const })),
-    ...openWo.filter(w => !str(w.assignedTo) || lateWo.includes(w)).map(w => ({ key: 'wo' + w.id, title: L(`Work order ${str(w.woNo || w.id)}${str(w.assignedTo) ? '' : ' · not assigned'}`, `أمر عمل ${str(w.woNo || w.id)}${str(w.assignedTo) ? '' : ' · غير مُسند'}`), meta: [str(w.assetName || w.title).slice(0, 60), str(w.priority)].filter(Boolean).join(' · '), date: day(w.requestedDate || w.createdAt), late: lateWo.includes(w), go: '/assets/work-orders', action: REVIEW, tone: (lateWo.includes(w) ? 'red' : 'gry') as 'red' | 'gry' })),
+    ...disposals.map(d => ({ key: 'ad' + d.id, title: L('Disposal request', 'طلب استبعاد أصل'), meta: [str(d.reason), str(d.requestedBy)].filter(Boolean).join(' · '), date: day(d.createdAt), late: ageDays(str(d.createdAt), today) > LATE_AFTER, go: '/assets/disposal', action: REVIEW, tone: 'gry' as const })),
+    ...openWo.filter(w => !str(w.assignedTo) || lateWo.includes(w)).map(w => ({ key: 'wo' + w.id, title: L(`Work order ${str(w.woNo || w.id)}${str(w.assignedTo) ? '' : ' · not assigned'}`, `أمر عمل ${str(w.woNo || w.id)}${str(w.assignedTo) ? '' : ' · غير مُسند'}`), meta: [str(w.assetName || w.title).slice(0, 60), str(w.priority)].filter(Boolean).join(' · '), date: day(w.requestedDate || w.createdAt), late: lateWo.includes(w), go: openAt('/assets/work-orders', w.id), action: REVIEW, tone: (lateWo.includes(w) ? 'red' : 'gry') as 'red' | 'gry' })),
   ];
 
   // ---------- panels ----------
@@ -52,16 +52,16 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
     .filter(a => isDate(day(a.nextMaint)))
     .sort((a, b) => day(a.nextMaint).localeCompare(day(b.nextMaint)))
     .slice(0, 5)
-    .map(a => ({ key: str(a.id), title: str(a.name), meta: [str(a.assetTag), str(a.location)].filter(Boolean).join(' · '), pill: L(day(a.nextMaint), day(a.nextMaint)), tone: (day(a.nextMaint) < today ? 'red' : 'amb') as 'red' | 'amb' }));
+    .map(a => ({ key: str(a.id), title: str(a.name), meta: [str(a.assetTag), str(a.location)].filter(Boolean).join(' · '), pill: L(day(a.nextMaint), day(a.nextMaint)), tone: (day(a.nextMaint) < today ? 'red' : 'amb') as 'red' | 'amb', go: openAt('/assets/register', a.id) }));
   const log = read('asset_audit_log', ['id', 'entity', 'entityId', 'assetNo', 'action', 'field', 'actor', 'createdAt'])
     .sort((a, b) => str(b.createdAt).localeCompare(str(a.createdAt)));
 
   const deadlines = upcoming([
-    ...openWo.map(w => ({ date: day(w.dueDate), title: str(w.title || w.assetName).slice(0, 70), source: L(`Work order ${str(w.woNo || w.id)}`, `أمر عمل ${str(w.woNo || w.id)}`) })),
-    ...assets.map(a => ({ date: day(a.nextMaint), title: str(a.name), source: L('Maintenance due', 'موعد صيانة') })),
-    ...assets.map(a => ({ date: day(a.warrantyEnd), title: str(a.name), source: L('Warranty ends', 'انتهاء الضمان') })),
-    ...assets.map(a => ({ date: day(a.safetyExpiry), title: str(a.name), source: L('Safety certificate expires', 'انتهاء شهادة السلامة') })),
-    ...reqs.filter(r => !is(r.status, /return|reject|cancel/i)).map(r => ({ date: day(r.returnDate), title: str(r.assetType || r.assetCat || r.id), source: L('Asset due back', 'موعد إرجاع الأصل') })),
+    ...openWo.map(w => ({ date: day(w.dueDate), title: str(w.title || w.assetName).slice(0, 70), source: L(`Work order ${str(w.woNo || w.id)}`, `أمر عمل ${str(w.woNo || w.id)}`), go: openAt('/assets/work-orders', w.id), due: true })),
+    ...assets.map(a => ({ date: day(a.nextMaint), title: str(a.name), source: L('Maintenance due', 'موعد صيانة'), go: openAt('/assets/register', a.id), due: true })),
+    ...assets.map(a => ({ date: day(a.warrantyEnd), title: str(a.name), source: L('Warranty ends', 'انتهاء الضمان'), go: openAt('/assets/register', a.id) })),
+    ...assets.map(a => ({ date: day(a.safetyExpiry), title: str(a.name), source: L('Safety certificate expires', 'انتهاء شهادة السلامة'), go: openAt('/assets/register', a.id), due: true })),
+    ...reqs.filter(r => !is(r.status, /return|reject|cancel/i)).map(r => ({ date: day(r.returnDate), title: str(r.assetType || r.assetCat || r.id), source: L('Asset due back', 'موعد إرجاع الأصل'), go: openAt('/assets/requests', r.id), due: is(r.status, /issued|collected|on loan/i) })),
   ], today);
 
   const totalVal = assets.reduce((s, a) => s + val(a), 0);
@@ -82,18 +82,18 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'wo', label: L('Open work orders', 'أوامر عمل مفتوحة'), value: openWo.length, meta: L(`${lateWo.length} past due date`, `${lateWo.length} تجاوزت الموعد`), color: '#8E2A22', tone: lateWo.length ? 'red' : undefined },
       { key: 'req', label: L('Requests waiting', 'طلبات بالانتظار'), value: waitingReq.length + disposals.length, meta: L('Asset requests and disposals', 'طلبات الأصول والاستبعاد'), color: '#9A6B0F' },
     ], {
-      total: { go: '/assets/assets' },
-      service: { go: '/assets/assets', of: { part: inService, whole: assets.length } },
+      total: { go: '/assets/register' },
+      service: { go: '/assets/register', of: { part: inService, whole: assets.length } },
       repair: { go: '/assets/maintenance', better: 'down' },
-      store: { go: '/assets/assets', of: { part: store.length, whole: assets.length } },
-      util: { go: '/assets/assets', raw: assets.length ? share(assigned, assets.length) : null, of: { part: assigned, whole: assets.length } },
+      store: { go: '/assets/register', of: { part: store.length, whole: assets.length } },
+      util: { go: '/assets/register', raw: assets.length ? share(assigned, assets.length) : null, of: { part: assigned, whole: assets.length } },
       wo: { go: '/assets/work-orders', better: 'down', level: { rows: wos.filter(w => !is(w.status, /^(cancel+ed|rejected)$/i)), from: w => day(w.requestedDate || w.createdAt), open: w => openWo.includes(w), to: w => day(w.completedDate) } },
       req: { go: '/assets/approvals' },
     }),
     alert: alertBits.length ? L(alertBits.join(' · '), alertAr.join(' · ')) : null,
     decisions: sortDecisions(decisions),
     panels: [
-      { kind: 'bars', key: 'cat', title: L('Inventory by category', 'الأصول حسب الفئة'), sub: L('Number of assets · recorded value', 'عدد الأصول · القيمة المسجلة'), empty: L('No assets registered.', 'لا أصول مسجلة.'), go: '/assets/assets',
+      { kind: 'bars', key: 'cat', title: L('Inventory by category', 'الأصول حسب الفئة'), sub: L('Number of assets · recorded value', 'عدد الأصول · القيمة المسجلة'), empty: L('No assets registered.', 'لا أصول مسجلة.'), go: '/assets/register',
         rows: byCat.slice(0, 6).map(([k, n]) => ({ label: L(k, CAT_AR[k] || k), value: n, display: String(n), note: L(`AED ${money(valCat.get(k) || 0)}`, `${money(valCat.get(k) || 0)} درهم`) })) },
       { kind: 'bars', key: 'status', title: L('Asset status', 'حالة الأصول'), sub: L('As recorded in the register', 'كما في السجل'), empty: L('No assets registered.', 'لا أصول مسجلة.'),
         rows: bars(byStatus, String, k => ST_AR[k] || k).map(r => ({ ...r, tone: REPAIR.test(r.label.en) ? 'red' as const : undefined })),

@@ -6,7 +6,7 @@ import Icon from '@/components/proto-v2/icons';
 import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import { slaDueDate } from '@/data/it';
-import { PAUSED_STATUSES, pickTechnician, priorityFromMatrix, suggestArticles } from '@/lib/it-service-desk';
+import { PAUSED_STATUSES, pickTechnician, priorityFromMatrix, stampMs as parse, suggestArticles } from '@/lib/it-service-desk';
 import { useIt, useItSetting, uid, nowStr, today, nextRef, saveNewItRecord } from './shared';
 import type { ITTicket, ITTicketComment, ITProblem, ITSLAEvent } from './shared';
 import { useItAssets } from './AssetsView';
@@ -32,12 +32,6 @@ const DONE = ['Resolved', 'Closed', 'Cancelled'];
 const CATEGORIES = ['Hardware', 'Software', 'Network', 'Access', 'Email', 'Printer'];
 const IMPACTS = ['One person', 'A team', 'Whole site', 'Visitors'];
 
-/* IT stamps are UTC: ISO with Z, or "YYYY-MM-DD HH:mm" written by nowStr() and slaDueDate(). */
-const parse = (s?: string) => {
-  if (!s) return NaN;
-  if (s.includes('T')) return new Date(s).getTime();
-  return new Date(`${s.length <= 10 ? `${s}T00:00` : s.replace(' ', 'T')}Z`).getTime();
-};
 const span = (ms: number) => {
   const m = Math.round(Math.abs(ms) / 60000);
   if (m >= 1440) { const d = Math.round(m / 1440); return `${d} day${d === 1 ? '' : 's'}`; }

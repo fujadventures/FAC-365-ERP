@@ -102,4 +102,11 @@ export function shiftStamp(stamp: string, ms: number): string {
   return stamp.length <= 10 ? date : `${date} ${p(n.getHours())}:${p(n.getMinutes())}`;
 }
 
+/** IT stamps are UTC: ISO with Z, or "YYYY-MM-DD HH:mm" written by nowStr() and slaDueDate(). Milliseconds, or NaN without a stamp. */
+export function stampMs(stamp?: string): number {
+  if (!stamp) return NaN;
+  if (stamp.includes('T')) return new Date(stamp).getTime();
+  return new Date(`${stamp.length <= 10 ? `${stamp}T00:00` : stamp.replace(' ', 'T')}Z`).getTime();
+}
+
 export const PAUSED_STATUSES = ['Pending User', 'Pending Vendor', 'Pending Change'];

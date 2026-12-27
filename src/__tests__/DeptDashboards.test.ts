@@ -71,7 +71,7 @@ describe('assets dashboard', () => {
     expect(cat?.kind === 'bars' && cat.rows.map(r => [r.label.en, r.value])).toEqual([['Tools & Equipment', 2], ['Furniture & Fixtures', 1], ['IT Equipment', 1]]);
     const log = d.panels.find(p => p.key === 'log');
     expect(log?.kind === 'table' && log.rows).toEqual([['2026-12-12', 'Disposed', 'FAC-1', 'admin']]);
-    expect(d.deadlines.map(x => [x.date, x.source.en])).toEqual([['2026-12-25', 'Maintenance due']]);
+    expect(d.deadlines.map(x => [x.date, x.source.en])).toEqual([['2026-12-15', 'Work order WO-1'], ['2026-12-25', 'Maintenance due']]);
   });
 });
 
@@ -95,7 +95,7 @@ describe('IT dashboard', () => {
     expect(d.decisions.map(x => x.key)).toEqual(['licl1', 'rqq1', 'chc1']);
     expect(d.decisions.map(x => x.late)).toEqual([true, true, false]);
     expect(d.alert!.en).toContain('1 licence or certificate has expired');
-    expect(d.deadlines.map(x => x.title)).toEqual(['Screen', 'Backup tool']);
+    expect(d.deadlines.map(x => [x.title, x.days < 0])).toEqual([['Antivirus', true], ['Mapping tool', true], ['Screen', false], ['Backup tool', false]]);
   });
   it('says how many incidents are open to managers only', () => {
     expect(build(tables).alert!.en).toContain('1 security incident is open');

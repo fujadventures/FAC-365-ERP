@@ -7,6 +7,7 @@ import { navigateTo } from '@/lib/erp-routes';
 import { CALENDARS, canOpen } from '@/lib/can-open';
 import { DEPT_HOME } from './DeptHome';
 import { ICONS } from './DeptDashboard';
+import DecisionDialog, { RESULT_AR, type Deciding } from './DecisionDialog';
 import { keepNames } from '@/i18n/sentence-case';
 import type { FeedItem } from '@/lib/workspace-server';
 import { workCounts } from '@/lib/workspace-rules';
@@ -17,8 +18,8 @@ import { reqGroup, isOverdue, holderOf, lastTouch, fmtAge, STATUS_LABEL, deptNam
  * Home dashboard (design: design-previews/home-dashboard-apple.html, signed
  * off 19 Dec 2026). Every figure comes from records in the system: requests
  * from the client store, budgets / purchase orders / deadlines / HR and asset
- * approvals from /api/dashboard/home. Read-only — buttons open the module
- * where the work is actually done.
+ * approvals from /api/dashboard/home. A decision that needs only a yes or a
+ * reason is taken here; other buttons open the module where the work is done.
  */
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -72,6 +73,8 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
   const [alertOpen, setAlertOpen] = useState(true);
   const [home, setHome] = useState<HomeData | null>(null);
   const [homeError, setHomeError] = useState('');
+  const [deciding, setDeciding] = useState<Deciding | null>(null);
+  const [said, setSaid] = useState('');
   const [reload, setReload] = useState(0);
 
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(id); }, []);
@@ -301,9 +304,14 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
           <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2>{known && <span className="h-pill h-amb">{ar ? `${nMe} بانتظارك` : `${nMe} waiting`}</span>}{canOpen(currentUser, 'approvals-inbox') && <button type="button" className="h-link" onClick={() => go('approvals-inbox')}>{t('All approvals', 'كل الاعتمادات')}</button>}</header>
           {decisions.length === 0 ? <p className="h-mute">{known ? t('Nothing is waiting for a decision.', 'لا يوجد ما ينتظر قرارًا.') : work.error ? '—' : t('Loading…', 'جارٍ التحميل…')}</p> : (
             <ul className="h-dl">{decisions.slice(0, 5).map(item => (
-              <li key={item.id}><span className="h-dot h-d-amb" aria-hidden="true" /><div><b>{clean(item.title)}</b><em>{[item.more, item.from, item.asked].filter(Boolean).join(' · ')}</em></div><button type="button" className="h-wb" aria-label={`${t('Review', 'مراجعة')}: ${clean(item.title)}`} onClick={() => go(item.url)}>{t('Review', 'مراجعة')}</button></li>
+              <li key={item.id}><span className="h-dot h-d-amb" aria-hidden="true" /><div><b>{clean(item.title)}</b><em>{[item.more, item.from, item.asked].filter(Boolean).join(' · ')}</em></div>{item.decide
+                ? <button type="button" className="h-wb" aria-label={`${t('Decide', 'قرّر')}: ${clean(item.title)}`} onClick={() => { setSaid(''); setDeciding({ title: clean(item.title), meta: [item.more, item.from, item.asked].filter(Boolean).join(' · '), go: item.url, decide: item.decide! }); }}>{t('Decide', 'قرّر')}</button>
+                : <button type="button" className="h-wb" aria-label={`${t('Review', 'مراجعة')}: ${clean(item.title)}`} onClick={() => go(item.url)}>{t('Review', 'مراجعة')}</button>}</li>
             ))}</ul>
           )}
+          {said && <p className="h-past" role="status">{said}</p>}
+          {deciding && <DecisionDialog key={deciding.go} item={deciding} ar={ar} onClose={() => setDeciding(null)} onOpen={go}
+            onDone={result => { setSaid(`${t(result, RESULT_AR[result])}: ${deciding.title}`); setDeciding(null); refresh(); }} />}
           {others.length > 0 && <button type="button" className="h-link" onClick={() => go('/planner')}>{ar ? `و${others.length} في مهامي (طلب وقت إضافي أو طلب قديم)` : `${others.length} more in My tasks (more time, or an older request)`}</button>}
         </article>
 

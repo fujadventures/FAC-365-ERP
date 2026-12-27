@@ -47,7 +47,7 @@ export function addSources(db: SqlJsDatabase, dept: string, ctx: DeptCtx) {
  * Cards whose rule was corrected in December 2026. They are kept under a new
  * name, so a figure kept by the old rule is never compared with a new one.
  */
-const CORRECTED: Record<string, string[]> = { finance: ['budget', 'commit', 'actual', 'avail', 'cash', 'payable'], events: ['budget', 'spent'] };
+const CORRECTED: Record<string, string[]> = { finance: ['budget', 'commit', 'actual', 'avail', 'cash', 'payable'], events: ['budget', 'spent'], projects: ['done'], marketing: ['active', 'budget', 'spent', 'approvals'], hr: ['docs'], it: ['breach'], services: ['event'], training: ['certs'] };
 const NEW_RULE = '@2';
 const keptName = (dept: string, key: string) => (CORRECTED[dept]?.includes(key) ? key + NEW_RULE : key);
 const comparable = (dept: string, figures: Record<string, number>) => Object.fromEntries(Object.entries(figures)
@@ -65,7 +65,7 @@ export function keepToday(db: SqlJsDatabase, today: string, now: string): number
   let changed = 0;
   for (const [dept, entry] of Object.entries(DEPT_DASHBOARDS)) {
     try {
-      const ctx: DeptCtx = { today, fiscalYear, period: periodOf(today.slice(0, 7), today)!, centre: true, user: { username: 'system', name: 'System', dept: 'Management', role: 'Super Admin' } };
+      const ctx: DeptCtx = { today, now, fiscalYear, period: periodOf(today.slice(0, 7), today)!, centre: true, user: { username: 'system', name: 'System', dept: 'Management', role: 'Super Admin' } };
       addSources(db, dept, ctx);
       const figures = JSON.stringify(Object.fromEntries(entry.build(read, ctx).kpis.flatMap(k => (k.raw === undefined ? [] : [[keptName(dept, k.key), k.raw]]))));
       const old = db.exec('SELECT fiscalYear, figures FROM dept_daily_figures WHERE date = ? AND dept = ?', [today, dept])[0]?.values[0];

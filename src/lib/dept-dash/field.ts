@@ -1,7 +1,7 @@
 import { safeCapacity, visitorsBetween, visitorsOn } from '@/lib/destination-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
-  str, num, live, day, is, isDate, daysBetween, money, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, unpack,
+  LATE_AFTER, openAt, str, num, live, day, is, isDate, daysBetween, money, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, unpack,
 } from './core';
 import { enrich, monthly, periodFor, within } from './period';
 import { checkOn, debriefDue, fixesOf, kitStage, missionLive, notCleared, routeStage, teamStage, WAITING } from '@/lib/exploration-rules';
@@ -39,8 +39,8 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
   const full = crowd.filter(x => x.room && x.v.now / x.room >= 0.85);
 
   const decisions: DeptDecision[] = [
-    ...openInc.filter(i => is(i.status, /reported|new|pending|review/i)).map(i => ({ key: 'in' + i.id, title: L(`Incident · ${str(i.type)}`, `حادث · ${str(i.type)}`), meta: [str(i.destName), str(i.severity), `${ageDays(str(i.dateTime), today)} d`].filter(Boolean).join(' · '), date: day(i.dateTime), late: is(i.severity, /critical|high/i), go: 'destination-incidents', action: REVIEW, tone: (is(i.severity, /critical|high/i) ? 'red' : 'amb') as 'red' | 'amb' })),
-    ...openWo.filter(w => is(w.status, /pending|submitted|approval|requested/i)).map(w => ({ key: 'dw' + w.id, title: L(`Site work order ${str(w.workOrderNo)}`, `أمر عمل موقع ${str(w.workOrderNo)}`), meta: [str(w.destName), str(w.scopeOfWork).slice(0, 50)].filter(Boolean).join(' · '), date: day(w.createdDate), late: false, go: 'destination-maintenance', action: REVIEW, tone: 'gry' as const })),
+    ...openInc.filter(i => is(i.status, /reported|new|pending|review/i)).map(i => ({ key: 'in' + i.id, title: L(`Incident · ${str(i.type)}`, `حادث · ${str(i.type)}`), meta: [str(i.destName), str(i.severity), `${ageDays(str(i.dateTime), today)} d`].filter(Boolean).join(' · '), date: day(i.dateTime), late: is(i.severity, /critical|high/i), go: openAt('/destination/incidents', i.id), action: REVIEW, tone: (is(i.severity, /critical|high/i) ? 'red' : 'amb') as 'red' | 'amb' })),
+    ...openWo.filter(w => is(w.status, /pending|submitted|approval|requested/i)).map(w => ({ key: 'dw' + w.id, title: L(`Site work order ${str(w.workOrderNo)}`, `أمر عمل موقع ${str(w.workOrderNo)}`), meta: [str(w.destName), str(w.scopeOfWork).slice(0, 50)].filter(Boolean).join(' · '), date: day(w.createdDate), late: ageDays(str(w.createdDate), today) > LATE_AFTER, go: 'destination-maintenance', action: REVIEW, tone: 'gry' as const })),
   ];
   const highInc = openInc.filter(i => is(i.severity, /critical|high/i));
   return {
@@ -81,10 +81,10 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
       { kind: 'cols', key: 'visitors-month', title: L('Visitors by month', 'الزوار حسب الشهر'), sub: L('Counted at the gates, last 6 months', 'حسب عد البوابات، آخر 6 أشهر'), empty: L('No visitors counted in the last 6 months.', 'لا زوار مسجلين في آخر 6 أشهر.'), legend: [L('Visitors', 'الزوار')], go: '/destination/sites', cols: monthly(counts, ctx, r => day(r.date), undefined, r => num(r.in)) },
     ],
     deadlines: upcoming([
-      ...insp.map(i => ({ date: day(i.nextInspectionDate), title: str(i.destName), source: L('Inspection due', 'موعد تفتيش') })),
-      ...openWo.map(w => ({ date: day(w.scheduledEnd), title: `${str(w.workOrderNo)} · ${str(w.destName)}`, source: L('Site work due', 'موعد أعمال موقع') })),
-      ...rangers.map(r => ({ date: day(r.certificationExpiry), title: str(r.name), source: L('Ranger certificate expires', 'انتهاء شهادة حارس') })),
-      ...openWarn.map(w => ({ date: day(w.reviewDate), title: str(w.riskDescription).slice(0, 60), source: L('Warning review', 'مراجعة تحذير') })),
+      ...insp.map(i => ({ date: day(i.nextInspectionDate), title: str(i.destName), source: L('Inspection due', 'موعد تفتيش'), go: openAt('/destination/inspections', i.id), due: !insp.some(x => x.destName === i.destName && x.inspectionType === i.inspectionType && day(x.inspectionDate) > day(i.inspectionDate)) })),
+      ...openWo.map(w => ({ date: day(w.scheduledEnd), title: `${str(w.workOrderNo)} · ${str(w.destName)}`, source: L('Site work due', 'موعد أعمال موقع'), go: openAt('/destination/maintenance', w.id), due: true })),
+      ...rangers.map(r => ({ date: day(r.certificationExpiry), title: str(r.name), source: L('Ranger certificate expires', 'انتهاء شهادة حارس'), go: openAt('/destination/rangers', r.id), due: true })),
+      ...openWarn.map(w => ({ date: day(w.reviewDate), title: str(w.riskDescription).slice(0, 60), source: L('Warning review', 'مراجعة تحذير'), due: true })),
     ], today),
     note: sites.length || inc.length || insp.length ? null : L('No destination records are in the system yet (sites, rangers, inspections, incidents). The figures appear here as soon as they are entered.', 'لا سجلات وجهات في النظام بعد (مواقع، حراس، تفتيش، حوادث). تظهر الأرقام هنا فور إدخالها.'),
   };
@@ -114,7 +114,7 @@ export function buildExploration(read: Reader, ctx: DeptCtx): DeptData {
   const danger = finds.filter(f => f.status === 'Needs protection');
   const km = sites.reduce((s, r) => s + num(r.distance), 0);
   const debriefs = missions.filter(m => m.status === 'Debrief');
-  const asked = (rows: Row[], tag: string, en: string, ar: string, name: (r: Row) => string, more: (r: Row) => string): DeptDecision[] => rows.map(r => ({ key: tag + r.id, title: L(`${en} · ${name(r)}`, `${ar} · ${name(r)}`), meta: more(r), date: day(r.waitingSince || r.submittedAt || r.createdAt), late: false, go: '/exploration/approvals', action: REVIEW, tone: 'amb' as const }));
+  const asked = (rows: Row[], tag: string, en: string, ar: string, name: (r: Row) => string, more: (r: Row) => string): DeptDecision[] => rows.map(r => ({ key: tag + r.id, title: L(`${en} · ${name(r)}`, `${ar} · ${name(r)}`), meta: more(r), date: day(r.waitingSince || r.submittedAt || r.createdAt), late: ageDays(str(r.waitingSince || r.submittedAt || r.createdAt), today) > LATE_AFTER, go: '/exploration/approvals', action: REVIEW, tone: 'amb' as const }));
   const waits = (kind: string) => of(kind).filter(r => r.status === WAITING);
   const cost = (r: Row) => num(r.amount) ? `AED ${num(r.amount).toLocaleString('en-US')}` : '';
   const reports = open(read('exploration_reports', ['id', 'missionId', 'status', 'data'])).filter(r => r.status === 'Submitted');
@@ -165,9 +165,9 @@ export function buildExploration(read: Reader, ctx: DeptCtx): DeptData {
         items: blocked.slice(0, 5).map(m => ({ key: str(m.id), title: str(m.name), meta: str(m.role), pill: L('Not cleared', 'غير مصرح'), tone: 'red' as const })) },
     ],
     deadlines: upcoming([
-      ...missions.filter(m => ['In approval', 'Approved'].includes(str(m.status))).map(m => ({ date: day(m.startDate), title: str(m.title), source: L('Mission starts', 'بدء مهمة') })),
-      ...debriefs.map(m => ({ date: debriefDue(m), title: str(m.title), source: L('Debrief due', 'موعد المراجعة') })),
-      ...openInc.flatMap(i => fixesOf(i).filter(fix => !fix.doneAt).map(fix => ({ date: day(fix.due), title: str(fix.text).slice(0, 60), source: L('Incident action due', 'موعد إجراء حادث') }))),
+      ...missions.filter(m => ['In approval', 'Approved'].includes(str(m.status))).map(m => ({ date: day(m.startDate), title: str(m.title), source: L('Mission starts', 'بدء مهمة'), go: openAt('/exploration/missions', m.id) })),
+      ...debriefs.map(m => ({ date: debriefDue(m), title: str(m.title), source: L('Debrief due', 'موعد المراجعة'), go: openAt('/exploration/missions', m.id), due: true })),
+      ...openInc.flatMap(i => fixesOf(i).filter(fix => !fix.doneAt).map(fix => ({ date: day(fix.due), title: str(fix.text).slice(0, 60), source: L('Incident action due', 'موعد إجراء حادث'), go: openAt('/exploration/incidents', i.id), due: true }))),
     ], today),
     note: missions.length || sites.length || finds.length ? null : L('No missions, routes or finds are recorded in the system yet. The figures appear here as soon as the team enters them.', 'لا مهام أو مسارات أو مكتشفات في النظام بعد. تظهر الأرقام هنا فور إدخالها.'),
   };

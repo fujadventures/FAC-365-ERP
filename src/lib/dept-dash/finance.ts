@@ -1,6 +1,6 @@
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, live, day, is, isDate, daysBetween, money, pctLabel, sumBy, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
+  LATE_AFTER, openAt, str, num, live, day, is, isDate, daysBetween, money, pctLabel, sumBy, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
 } from './core';
 import { approvedMoney } from './budget';
 import { enrich, monthly } from './period';
@@ -34,9 +34,9 @@ export function buildFinance(read: Reader, ctx: DeptCtx): DeptData {
 
   const decisions: DeptDecision[] = [
     ...prWaiting.map(p => ({ key: 'pr' + p.id, title: L(`Purchase request · ${str(p.item)}`, `طلب شراء · ${str(p.item)}`), meta: [`AED ${money(num(p.estCost))}`, str(p.dept), str(p.requester)].filter(Boolean).join(' · '), date: day(p.date), late: ageDays(str(p.date), today) > 5, go: '/finance/purchase-requests', action: APPROVE, tone: 'amb' as const })),
-    ...lpoWaiting.map(p => ({ key: 'lpo' + p.id, title: L(`Purchase order ${str(p.lpoNo)}`, `أمر شراء ${str(p.lpoNo)}`), meta: [`AED ${money(num(p.amount))}`, str(p.supplier), str(p.dept)].filter(Boolean).join(' · '), date: day(p.date), late: false, go: '/finance/lpos', action: APPROVE, tone: 'amb' as const })),
+    ...lpoWaiting.map(p => ({ key: 'lpo' + p.id, title: L(`Purchase order ${str(p.lpoNo)}`, `أمر شراء ${str(p.lpoNo)}`), meta: [`AED ${money(num(p.amount))}`, str(p.supplier), str(p.dept)].filter(Boolean).join(' · '), date: day(p.date), late: ageDays(str(p.date), today) > LATE_AFTER, go: openAt('/finance/lpos', p.id), action: APPROVE, tone: 'amb' as const })),
     ...invWaiting.map(i => ({ key: 'inv' + i.id, title: L(`Supplier invoice ${str(i.invoiceNo)}`, `فاتورة مورد ${str(i.invoiceNo)}`), meta: [`AED ${money(num(i.totalAmount))}`, day(i.dueDate) ? `due ${day(i.dueDate)}` : ''].filter(Boolean).join(' · '), date: day(i.date), late: isDate(day(i.dueDate)) && day(i.dueDate) < today, go: '/finance/payables', action: REVIEW, tone: 'gry' as const })),
-    ...payWaiting.map(p => ({ key: 'pay' + p.id, title: L(`Payment ${str(p.paymentNo)}`, `دفعة ${str(p.paymentNo)}`), meta: `AED ${money(num(p.amount))}`, date: day(p.date), late: false, go: '/finance/payables', action: APPROVE, tone: 'amb' as const })),
+    ...payWaiting.map(p => ({ key: 'pay' + p.id, title: L(`Payment ${str(p.paymentNo)}`, `دفعة ${str(p.paymentNo)}`), meta: `AED ${money(num(p.amount))}`, date: day(p.date), late: ageDays(str(p.date), today) > LATE_AFTER, go: openAt('/finance/payables', p.id), action: APPROVE, tone: 'amb' as const })),
   ];
 
   const byDept = sumBy(budgets, b => str(b.dept), b => num(b.allocated));
@@ -95,10 +95,10 @@ export function buildFinance(read: Reader, ctx: DeptCtx): DeptData {
         rows: acts.slice(0, 6).map(a => [day(a.date), str(a.type), str(a.description).slice(0, 70), str(a.dept) || '—', money(num(a.amount))]) },
     ],
     deadlines: upcoming([
-      ...unpaid.map(i => ({ date: day(i.dueDate), title: `${str(i.invoiceNo)} · AED ${money(num(i.totalAmount) - num(i.paidAmount))}`, source: L('Supplier invoice due', 'استحقاق فاتورة مورد') })),
-      ...owed.map(i => ({ date: i.due, title: `${i.who} · AED ${money(i.left)}`, source: L('Customer payment due', 'موعد دفعة عميل') })),
+      ...unpaid.map(i => ({ date: day(i.dueDate), title: `${str(i.invoiceNo)} · AED ${money(num(i.totalAmount) - num(i.paidAmount))}`, source: L('Supplier invoice due', 'استحقاق فاتورة مورد'), go: openAt('/finance/payables', i.id), due: true })),
+      ...owed.map(i => ({ date: i.due, title: `${i.who} · AED ${money(i.left)}`, source: L('Customer payment due', 'موعد دفعة عميل'), go: openAt('/finance/receivables', i.id), due: true })),
       ...cal.map(c => ({ date: day(c.date), title: str(c.title) || str(c.type), source: L(str(c.type) || 'Finance calendar', str(c.type) || 'التقويم المالي') })),
-      ...lpos.filter(p => !is(p.status, /closed|completed|delivered/i)).map(p => ({ date: day(p.deliveryDate), title: `${str(p.lpoNo)} · ${str(p.supplier)}`, source: L('Delivery due', 'موعد التسليم') })),
+      ...lpos.filter(p => !is(p.status, /closed|completed|delivered/i)).map(p => ({ date: day(p.deliveryDate), title: `${str(p.lpoNo)} · ${str(p.supplier)}`, source: L('Delivery due', 'موعد التسليم'), go: openAt('/finance/lpos', p.id), due: !is(p.paymentStatus, /^paid$/i) })),
     ], today),
     note: null,
   };

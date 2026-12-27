@@ -1,6 +1,6 @@
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, day, is, isDate, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, unpack,
+  openAt, str, num, day, is, isDate, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, unpack,
 } from './core';
 import { enrich, monthly } from './period';
 
@@ -35,7 +35,7 @@ export function buildAdministration(read: Reader, ctx: DeptCtx): DeptData {
 
   const decisions: DeptDecision[] = [
     ...toSign.map(l => ({ key: 'lt' + l.id, title: L(`Letter to sign · ${str(l.subject).slice(0, 50)}`, `خطاب للتوقيع · ${str(l.subject).slice(0, 50)}`), meta: [str(l.refNo || l.letterNo), str(l.recipient), `${ageDays(str(l.date), today)} d`].filter(Boolean).join(' · '), date: day(l.date), late: ageDays(str(l.date), today) > 3, go: '/administration/approvals', action: REVIEW, tone: 'amb' as const })),
-    ...lateActions.map(a => ({ key: 'ai' + a.id, title: L(`Meeting action overdue`, `إجراء اجتماع متأخر`), meta: [str(a.description).slice(0, 60), str(a.assignee)].filter(Boolean).join(' · '), date: day(a.dueDate), late: true, go: '/administration/meetings', action: REVIEW, tone: 'red' as const })),
+    ...lateActions.map(a => ({ key: 'ai' + a.id, title: L(`Meeting action overdue`, `إجراء اجتماع متأخر`), meta: [str(a.description).slice(0, 60), str(a.assignee)].filter(Boolean).join(' · '), date: day(a.dueDate), late: true, go: openAt('/administration/meetings', a.meetingId), action: REVIEW, tone: 'red' as const })),
   ];
 
   const alertEn: string[] = [], alertAr: string[] = [];
@@ -81,8 +81,8 @@ export function buildAdministration(read: Reader, ctx: DeptCtx): DeptData {
         rows: logs.slice(0, 6).map(r => [day(r.date), plainWords(r.action), plainWords(r.module) || '—', str(r.actor) || '—']) },
     ],
     deadlines: upcoming([
-      ...nextMeet.map(m => ({ date: day(m.date), title: str(m.title), source: L('Meeting', 'اجتماع') })),
-      ...openActions.map(a => ({ date: day(a.dueDate), title: str(a.description).slice(0, 70), source: L('Meeting action due', 'استحقاق إجراء اجتماع') })),
+      ...nextMeet.map(m => ({ date: day(m.date), title: str(m.title), source: L('Meeting', 'اجتماع'), go: openAt('/administration/meetings', m.id) })),
+      ...openActions.map(a => ({ date: day(a.dueDate), title: str(a.description).slice(0, 70), source: L('Meeting action due', 'استحقاق إجراء اجتماع'), go: openAt('/administration/meetings', a.meetingId), due: true })),
     ], today),
     note: null,
   };

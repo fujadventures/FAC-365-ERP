@@ -44,7 +44,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ dept
     const period = periodOf(req.nextUrl.searchParams.get('period') || periodKey('month', today), today);
     if (!period) return NextResponse.json({ error: 'Choose a month, quarter or year that has started.' }, { status: 400, headers });
     const figures = deptData(db, dept, {
-      today, period, fiscalYear, centre: hasOrganizationAccess(user),
+      today, now: new Date().toISOString(), period, fiscalYear, centre: hasOrganizationAccess(user),
       user: { username: auth.username, name: String(user.name || ''), dept: String(user.dept || ''), role: String(user.role || '') },
     });
     const manages = hasOrganizationAccess(user) || titled || (/manager|supervisor/i.test(String(user.role || '')) && entry.budgetDepts.includes(canonicalBudgetDept(user.dept)));

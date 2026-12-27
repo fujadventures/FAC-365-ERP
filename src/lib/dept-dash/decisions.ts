@@ -1,7 +1,7 @@
 import { ORGANIZATION_AR } from '@/i18n/organization-ar';
 import type { InboxItem } from '@/lib/approval-inbox';
 import { departmentOf } from '@/lib/org-rules';
-import { ageDays, APPROVE, day, type DeptData, type DeptDecision, L, REVIEW, sortDecisions } from './core';
+import { ageDays, day, DECIDE, type DeptData, type DeptDecision, L, LATE_AFTER, openAt, REVIEW, sortDecisions } from './core';
 
 /*
  * "Needs your decision" for one reader. Approvals come from the approval inbox,
@@ -15,7 +15,6 @@ const MODULES: Record<string, string[]> = {
 };
 /** Dashboard items the inbox does not know, by the start of their key. */
 const OWN: Record<string, RegExp> = { it: /./, marketing: /^mr/, assets: /^wo/, administration: /^ai/, destination: /^in/, projects: /^pc/, finance: /^(lpo|pay)/ };
-const LATE_AFTER = 5;
 
 const belongs = (item: InboxItem, dept: string) => !!MODULES[item.module]?.includes(dept) || (!!item.dept && departmentOf(item.dept)?.module === dept);
 
@@ -26,7 +25,7 @@ export function personDecisions(data: DeptData, inbox: InboxItem[], manages = fa
     return {
       key: item.key || `${item.module}|${item.kind}|${item.id}`, title: L(`${item.kind} · ${item.title}`, `${ORGANIZATION_AR[item.kind] || item.kind} · ${item.title}`),
       meta: [item.amount ? `AED ${Math.round(item.amount).toLocaleString('en-US')}` : '', item.submittedBy, item.onBehalfOf ? `↪ ${item.onBehalfOf}` : ''].filter(Boolean).join(' · '),
-      date: day(item.submittedAt), late, go: item.href, action: item.decide ? APPROVE : REVIEW, tone: late ? 'red' : 'amb',
+      date: day(item.submittedAt), late, go: openAt(item.href, item.id), action: item.decide ? DECIDE : REVIEW, ...(item.decide ? { decide: item.decide } : {}), tone: late ? 'red' : 'amb',
     };
   });
   const own = manages ? data.decisions.filter(item => OWN[data.dept]?.test(item.key)) : [];

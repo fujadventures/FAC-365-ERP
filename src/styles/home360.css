@@ -107,7 +107,6 @@
 .h360 .h-rt{position:relative;height:20px}
 .h360 .h-today{position:absolute;top:-8px;bottom:-8px;width:2px;background:var(--ink)}
 .h360 .h-rbar{position:absolute;top:7px;height:6px;border-radius:3px;background:#C9C0A3}
-.h360 .h-rbar.h-late{background:var(--crit)}
 .h360 .h-rdot{position:absolute;top:3px;width:14px;height:14px;margin-inline-start:-7px;border-radius:50%;border:3px solid var(--sun);background:#fff}
 .h360 .h-rl{font-size:12px;font-weight:800;text-align:end}
 
@@ -139,6 +138,7 @@
 .h360 .h-cw{font-size:12px;color:var(--mute)}
 .h360 .h-cd{position:relative;height:32px;display:grid;place-items:center;border-radius:9px;background:#F7F6F2;font-size:12px}
 .h360 .h-cd em{position:absolute;inset-block-start:-5px;inset-inline-end:-4px;background:#fff;color:var(--sun);border-radius:999px;font-size:12px;font-style:normal;font-weight:800;padding:0 5px;box-shadow:0 0 0 1px var(--line)}
+.h360 .h-cd.h-ctoday{background:var(--ink);color:#fff}
 .h360 .h-ctoday{background:var(--ink);color:#fff;font-weight:800}
 .h360 .h-cone{background:#F6E4D6}.h360 .h-chot{background:var(--sun);color:#fff;font-weight:800}.h360 .h-cfin{background:#F2DDD8}
 .h360 .h-dls{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
@@ -313,3 +313,18 @@ body:has(.h360[data-dept]) .fac-module-heading{display:none!important}
 .h360 .h-bs-lines li>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .h360 .h-bs-lines b{font-size:12px;white-space:nowrap}
 .h360 .h-bs-lines em{font-style:normal;font-size:12px;color:var(--mute);text-align:end}
+
+/* Deciding on a dashboard, and rows that open their record. */
+.h360 .h-dlg{width:min(520px,calc(100vw - 32px));margin:auto;padding:20px;border:0;border-radius:18px;background:#fff;color:var(--ink);box-shadow:0 24px 60px rgba(39,37,31,.28)}
+.h360 .h-dlg::backdrop{background:rgba(39,37,31,.45)}
+.h360 .h-dlg h2{margin:0 0 4px;font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.h360 .h-dlg p{margin:0}
+.h360 .h-dlg .h-fld{margin-block:14px 10px}
+.h360 .h-dlg textarea{width:100%;padding:10px 12px;border:1px solid rgba(39,37,31,.45);border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:14px;resize:vertical}
+.h360 .h-dlg-ft{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block-start:14px}
+#app #content .h360 .h-yes,.h360 .h-yes{background:var(--ocean);border-color:var(--ocean);color:#fff}
+#app #content .h360 .h-no,.h360 .h-no{color:var(--crit)}
+#app #content .h360 .h-row,.h360 .h-row{display:block;width:100%;min-height:0;height:auto;padding:0;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.h360 .h-row:hover b{color:var(--ocean);text-decoration:underline;text-underline-offset:3px}
+.h360 .h-row:focus-visible{outline:2px solid var(--ocean);outline-offset:3px}
+@media (max-width:560px){.h360 .h-dlg-ft .h-grow{flex-basis:100%}.h360 .h-dlg-ft .h-btn{flex:1;justify-content:center}}

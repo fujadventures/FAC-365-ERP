@@ -355,13 +355,15 @@ export default function Finance() {
   const [budgetDeptFilter, setBudgetDeptFilter] = useState<string | null>(null);
   const [queue, setQueue] = useState('');
   const purchaseFilter = view === 'purchases' ? queue : '';
+  const [asked, setAsked] = useState('');
+  const [adding, setAdding] = useState(false);
   const [prDept, setPrDept] = useState('');
   const [prRequestor, setPrRequestor] = useState('');
   const [prPeriod, setPrPeriod] = useState('');
   const [prQuery, setPrQuery] = useState('');
   const [prDetail, setPrDetail] = useState<PurchaseRow | null>(null);
   useEffect(() => {
-    const syncQueue = () => setQueue(new URLSearchParams(window.location.search).get('queue') || '');
+    const syncQueue = () => { const params = new URLSearchParams(window.location.search); setQueue(params.get('queue') || ''); setAsked(params.get('open') || ''); setAdding(params.has('add')); };
     syncQueue();
     return subscribeToNavigation(syncQueue);
   }, []);
@@ -553,6 +555,71 @@ export default function Finance() {
   const detailRow = prDetail
     ? scopedRegister.find(p => p.source === prDetail.source && p.id === prDetail.id) ?? null
     : null;
+  /* A dashboard link opens one purchase request (?open=<id>) or the empty form (?add=1), once. */
+  const askedPurchase = view === 'purchases' ? asked : '';
+  const purchaseFound = askedPurchase ? scopedRegister.find(p => p.id === askedPurchase) : undefined;
+  useEffect(() => { if (purchaseFound) { setPrDetail(purchaseFound); navigateTo(window.location.pathname, true); } }, [purchaseFound]);
+  const askedAdd = view === 'purchases' && adding && isFinanceAdmin;
+  useEffect(() => { if (askedAdd) { setEditId(null); setShowForm('purchase'); navigateTo(window.location.pathname, true); } }, [askedAdd]);
+  const purchaseDrawer = () => {
+    if (!detailRow) return null;
+    const commitment = detailRow.source === 'Finance' ? commitments.get(detailRow.id) : undefined;
+    const actions = purchaseActions(detailRow);
+    return (
+      <aside className="fin-drawer" aria-label={`Request ${detailRow.id}`}>
+        <div className="fin-drawer-head">
+          <span className="fin-drawer-title">Request</span>
+          <button type="button" className="fin-close" aria-label="Close details" onClick={() => setPrDetail(null)}>×</button>
+        </div>
+        <div className="fin-drawer-ref">{detailRow.id}</div>
+        <div className="fin-drawer-status">{statusBadge(detailRow.status)}{priorityTag(detailRow.priority)}</div>
+
+        <div className="fin-kv fin-drawer-kv">
+          <span>Item</span><strong>{detailRow.itemName}</strong>
+          <span>Department</span><strong>{detailRow.department}</strong>
+          <span>Quantity</span><strong>{detailRow.quantity}</strong>
+          <span>Unit cost</span><strong>{formatCurrency(detailRow.estimatedCost)}</strong>
+          <span>Total</span><strong>{formatCurrency(detailRow.totalCost)}</strong>
+          <span>Source</span><strong>{detailRow.source}</strong>
+          <span>Requestor</span><strong>{detailRow.requestedBy || '—'}</strong>
+          <span>Requested</span><strong>{detailRow.requestedDate || '—'}</strong>
+          <span>Files</span><strong>{detailRow.attachments.length || '—'}</strong>
+        </div>
+
+        {(detailRow.description || detailRow.notes) && (
+          <div className="fin-drawer-notes">
+            {detailRow.description && <p className="fin-sub">{detailRow.description}</p>}
+            {detailRow.notes && <p className="fin-sub">Notes: {detailRow.notes}</p>}
+          </div>
+        )}
+
+        <div className="fin-timeline">
+          {purchaseTimeline(detailRow, commitment).map(step => (
+            <div key={step.title} className="fin-step" data-state={step.state}>
+              <div className="fin-step-title">{step.title}</div>
+              <div className="fin-step-meta">{step.meta}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="fin-actions fin-drawer-cta">
+          {detailRow.source === 'Procurement' ? (
+            <a className="btn btn-primary" href={viewHref('procurement') + '?request=' + encodeURIComponent(detailRow.id)}>Open in Procurement</a>
+          ) : (
+            <>
+              <Button type="button" variant="primary"
+                onClick={() => { setEditId(detailRow.id); setShowForm('purchase'); }}>Open Request</Button>
+              {actions.map(a => (
+                <Button key={a.label} type="button" size="sm" variant={a.variant as ButtonVariant}
+                  disabled={postingPurchase} onClick={() => void a.run()}>{a.label}</Button>
+              ))}
+            </>
+          )}
+        </div>
+      </aside>
+    );
+  };
+
   const visibleBudgets = queue === 'frozen' ? displayedBudgets.filter(budget => budget.status === 'Frozen') : displayedBudgets;
   const budgetRows = queue === 'frozen'
     ? visibleBudgets.map(budget => ({ department: budget.department, budget }))
@@ -1029,12 +1096,16 @@ export default function Finance() {
 
           {/* â”€â”€â”€ PURCHASE REQUESTS â”€â”€â”€ */}
           {view === 'purchases' && (
+            <div className={detailRow ? 'fin-with-drawer' : undefined}>
             <PurchaseRequests
               rows={register as unknown as import('./finance/PurchaseRequests').PurchaseRow[]}
               year={selectedYear}
               canCreate={isFinanceAdmin}
               onCreate={() => { setEditId(null); setShowForm('purchase'); }}
+              onOpenRow={row => setPrDetail(row as unknown as PurchaseRow)}
             />
+            {purchaseDrawer()}
+            </div>
           )}
           {(view as string) === 'purchases-legacy' && (
             <>
@@ -1175,63 +1246,7 @@ export default function Finance() {
                 totals={{ totalCost: <strong>{formatCurrency(visiblePurchases.reduce((sum, p) => sum + p.totalCost, 0))}</strong> }}
                 emptyMessage="No purchase requests"
               />
-              {detailRow && (() => {
-                const commitment = detailRow.source === 'Finance' ? commitments.get(detailRow.id) : undefined;
-                const actions = purchaseActions(detailRow);
-                return (
-                  <aside className="fin-drawer" aria-label={`Request ${detailRow.id}`}>
-                    <div className="fin-drawer-head">
-                      <span className="fin-drawer-title">Request</span>
-                      <button type="button" className="fin-close" aria-label="Close details" onClick={() => setPrDetail(null)}>×</button>
-                    </div>
-                    <div className="fin-drawer-ref">{detailRow.id}</div>
-                    <div className="fin-drawer-status">{statusBadge(detailRow.status)}{priorityTag(detailRow.priority)}</div>
-
-                    <div className="fin-kv fin-drawer-kv">
-                      <span>Item</span><strong>{detailRow.itemName}</strong>
-                      <span>Department</span><strong>{detailRow.department}</strong>
-                      <span>Quantity</span><strong>{detailRow.quantity}</strong>
-                      <span>Unit cost</span><strong>{formatCurrency(detailRow.estimatedCost)}</strong>
-                      <span>Total</span><strong>{formatCurrency(detailRow.totalCost)}</strong>
-                      <span>Source</span><strong>{detailRow.source}</strong>
-                      <span>Requestor</span><strong>{detailRow.requestedBy || '—'}</strong>
-                      <span>Requested</span><strong>{detailRow.requestedDate || '—'}</strong>
-                      <span>Files</span><strong>{detailRow.attachments.length || '—'}</strong>
-                    </div>
-
-                    {(detailRow.description || detailRow.notes) && (
-                      <div className="fin-drawer-notes">
-                        {detailRow.description && <p className="fin-sub">{detailRow.description}</p>}
-                        {detailRow.notes && <p className="fin-sub">Notes: {detailRow.notes}</p>}
-                      </div>
-                    )}
-
-                    <div className="fin-timeline">
-                      {purchaseTimeline(detailRow, commitment).map(step => (
-                        <div key={step.title} className="fin-step" data-state={step.state}>
-                          <div className="fin-step-title">{step.title}</div>
-                          <div className="fin-step-meta">{step.meta}</div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="fin-actions fin-drawer-cta">
-                      {detailRow.source === 'Procurement' ? (
-                        <a className="btn btn-primary" href={viewHref('procurement') + '?request=' + encodeURIComponent(detailRow.id)}>Open in Procurement</a>
-                      ) : (
-                        <>
-                          <Button type="button" variant="primary"
-                            onClick={() => { setEditId(detailRow.id); setShowForm('purchase'); }}>Open Request</Button>
-                          {actions.map(a => (
-                            <Button key={a.label} type="button" size="sm" variant={a.variant as ButtonVariant}
-                              disabled={postingPurchase} onClick={() => void a.run()}>{a.label}</Button>
-                          ))}
-                        </>
-                      )}
-                    </div>
-                  </aside>
-                );
-              })()}
+              {purchaseDrawer()}
               </div>
             </>
           )}

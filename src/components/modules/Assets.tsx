@@ -27,7 +27,7 @@ const getPath = () => window.location.pathname;
 export default function Assets() {
   const pathname = useSyncExternalStore(subscribeToNavigation, getPath, () => '/assets');
   const redirect = assetRedirectForPath(pathname);
-  useEffect(() => { if (redirect) navigateTo(redirect, true); }, [redirect]);
+  useEffect(() => { if (redirect) navigateTo(redirect + window.location.search, true); }, [redirect]);
   if (redirect) return null;
 
   const view = assetViewFromPath(pathname);

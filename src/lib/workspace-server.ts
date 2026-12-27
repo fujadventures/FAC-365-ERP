@@ -48,7 +48,10 @@ const dubaiDay = (value: unknown) => { const at = Date.parse(text(value)); retur
 export interface FeedItem extends WorkItem {
   /** Written in My Tasks, by the person or by a manager: its status changes here. */
   task: boolean;
-  notes: string; asked: string; more?: string; extension?: string; recurrence?: string;
+  notes: string; asked: string; more?: string;
+  /** The owning module's own approve, return and reject, when a yes or a reason is enough. */
+  decide?: import('@/lib/approval-inbox').Decision;
+  extension?: string; recurrence?: string;
   history?: { title: string; at: string; by: string }[];
   comments?: { who: string; at: string; text: string }[];
 }
@@ -80,7 +83,7 @@ export async function workFeed(db: SqlJsDatabase, me: Me, since = back(dubaiToda
 
   // Decisions. The person's own records wait for somebody else.
   for (const item of await inboxFor({ username: me.username, name: me.name, role: text(me.role), dept: text(me.dept) })) {
-    if (!item.preparedByMe) put({ id: `approval:${item.key}`, title: item.title, from: departmentName(item.dept || item.module), ref: item.id, state: 'To do', approval: true, url: '/approvals-inbox', asked: item.submittedBy, more: item.kind });
+    if (!item.preparedByMe) put({ id: `approval:${item.key}`, title: item.title, from: departmentName(item.dept || item.module), ref: item.id, state: 'To do', approval: true, url: `/approvals-inbox?open=${encodeURIComponent(text(item.key))}`, asked: item.submittedBy, more: item.kind, ...(item.decide ? { decide: item.decide } : {}) });
   }
   const from = since;
   const ledger = await ledgerNow(db, await accountList());

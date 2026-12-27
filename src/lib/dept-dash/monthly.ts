@@ -40,7 +40,7 @@ export function keepMonth(db: SqlJsDatabase, today: string, now: string): { dept
     if (db.exec('SELECT 1 FROM dept_monthly_reports WHERE month = ? AND dept = ?', [month, dept]).length) continue;
     try {
       // As the manager of the department sees it, so nothing of another desk gets into the report.
-      const data = deptData(db, dept, { today, fiscalYear: Number(month.slice(0, 4)), period: periodOf(month, today)!, centre: false, user: { username: 'system', name: 'System', dept: entry.aliases[0], role: 'Manager' } });
+      const data = deptData(db, dept, { today, now, fiscalYear: Number(month.slice(0, 4)), period: periodOf(month, today)!, centre: false, user: { username: 'system', name: 'System', dept: entry.aliases[0], role: 'Manager' } });
       data.period!.choices = [];
       db.run('INSERT INTO dept_monthly_reports (month, dept, data, createdAt) VALUES (?, ?, ?, ?)', [month, dept, JSON.stringify(data), now]);
       made.push({ dept, title: data.title, name: data.period!.name });

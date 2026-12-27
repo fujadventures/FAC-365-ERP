@@ -38,6 +38,7 @@ const VIEW_REDIRECTS: Record<string, AssetView> = {
   '/assets/adventure': 'assets',
   '/assets/adv-equip': 'assets',
   '/assets/history': 'assets',
+  '/assets/assets': 'assets',
   '/assets/calendar': 'maintenance',
   '/assets/vendors': 'warranties',
   '/assets/tags': 'stock-count',

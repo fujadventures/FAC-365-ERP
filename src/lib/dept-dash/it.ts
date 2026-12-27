@@ -1,7 +1,8 @@
+import { PAUSED_STATUSES, stampMs } from '@/lib/it-service-desk';
 import { markText } from '@/lib/it-plan-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, live, day, is, isDate, daysBetween, pctLabel, countBy, bars, lastMonths, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
+  openAt, str, live, day, is, isDate, daysBetween, pctLabel, countBy, bars, lastMonths, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
 } from './core';
 import { enrich, periodFor, within } from './period';
 
@@ -14,10 +15,14 @@ export function buildIt(read: Reader, ctx: DeptCtx): DeptData {
   const tickets = read('tickets', ['id', 'title', 'category', 'priority', 'status', 'requester', 'assignee', 'createdDate', 'createdDateFallback', 'resolvedDate', 'closedDate', 'resolutionDue', 'dueDate', 'slaStatus']);
   const opened = (t: Record<string, unknown>) => day(t.createdDate || t.createdDateFallback);
   const open = tickets.filter(t => !CLOSED_T.test(str(t.status)));
-  const dueOf = (t: Record<string, unknown>) => day(t.resolutionDue || t.dueDate);
-  const breached = open.filter(t => is(t.slaStatus, /breach/i) || (isDate(dueOf(t)) && dueOf(t) < today));
+  // As on the Tickets page: late from the minute it was due, and the clock stops while a ticket waits for somebody else.
+  const now = Date.parse(ctx.now || `${today}T00:00:00+04:00`);
+  const dueAt = (t: Record<string, unknown>) => stampMs(str(t.resolutionDue || t.dueDate));
+  const dueOf = (t: Record<string, unknown>) => { const at = dueAt(t); return Number.isNaN(at) ? '' : new Date(at + 4 * 36e5).toISOString().slice(0, 10); };
+  const breached = open.filter(t => !PAUSED_STATUSES.includes(str(t.status)) && (dueOf(t) ? dueAt(t) < now : is(t.slaStatus, /breach/i)));
   const dueToday = open.filter(t => dueOf(t) === today);
-  const resolvedMonth = tickets.filter(t => day(t.resolvedDate || t.closedDate).startsWith(ym));
+  const solved = tickets.filter(t => !is(t.status, /^cancel+ed$/i));
+  const resolvedMonth = solved.filter(t => day(t.resolvedDate || t.closedDate).startsWith(ym));
   const access = read('it_access_requests', ['id', 'requestNo', 'userName', 'system', 'requestedRole', 'provisioningStatus', 'approvedBy', 'createdDate', 'effectiveDate']);
   const accessWaiting = access.filter(a => !str(a.approvedBy) && !is(a.provisioningStatus, /done|completed?|provisioned|rejected|revoked/i));
   const requests = read('it_requests', ['id', 'requestNo', 'requester', 'dept', 'type', 'requiredItem', 'status', 'dueDate', 'requiredDate', 'createdDate']).filter(q => is(q.status, /^(submitted|under review|pending approval|approved|assigned|in progress)$/i));
@@ -31,8 +36,8 @@ export function buildIt(read: Reader, ctx: DeptCtx): DeptData {
   const licences = read('it_licences', ['id', 'name', 'vendor', 'renewalDate', 'qtyPurchased', 'qtyAllocated']);
   const certs = read('it_certificates', ['id', 'name', 'owner', 'expiryDate', 'renewalStatus']);
   const expired = [
-    ...licences.map(l => ({ key: 'lic' + l.id, name: str(l.name), date: day(l.renewalDate), kind: L('Licence expired', 'ترخيص منتهٍ'), who: str(l.vendor) })),
-    ...certs.filter(c => !is(c.renewalStatus, /^renewed$/i)).map(c => ({ key: 'crt' + c.id, name: str(c.name), date: day(c.expiryDate), kind: L('Certificate expired', 'شهادة منتهية'), who: str(c.owner) })),
+    ...licences.map(l => ({ key: 'lic' + l.id, id: l.id, name: str(l.name), date: day(l.renewalDate), kind: L('Licence expired', 'ترخيص منتهٍ'), who: str(l.vendor) })),
+    ...certs.filter(c => !is(c.renewalStatus, /^renewed$/i)).map(c => ({ key: 'crt' + c.id, id: c.id, name: str(c.name), date: day(c.expiryDate), kind: L('Certificate expired', 'شهادة منتهية'), who: str(c.owner) })),
   ].filter(x => isDate(x.date) && x.date < today);
   const plan = ctx.itPlan;
   const monthName = plan ? lastMonths(`${plan.month}-01`, 1)[0].label : L('', '');
@@ -40,11 +45,11 @@ export function buildIt(read: Reader, ctx: DeptCtx): DeptData {
   const failedBackups = (plan?.backups || []).filter(b => !b.ok);
 
   const decisions: DeptDecision[] = [
-    ...expired.map(x => ({ key: x.key, title: L(`${x.kind.en} · ${x.name}`, `${x.kind.ar} · ${x.name}`), meta: [x.date, x.who].filter(Boolean).join(' · '), date: x.date, late: true, go: '/it/assets', action: REVIEW, tone: 'red' as const })),
-    ...requestsWaiting.map(q => { const due = day(q.dueDate || q.requiredDate); const late = isDate(due) && due < today; return { key: 'rq' + q.id, title: L(`IT request · ${str(q.requiredItem) || str(q.type)}`, `طلب تقنية · ${str(q.requiredItem) || str(q.type)}`), meta: [str(q.requestNo), str(q.requester), `${ageDays(str(q.createdDate), today)} d`].filter(Boolean).join(' · '), date: day(q.createdDate), late, go: '/it/requests', action: REVIEW, tone: late ? 'red' as const : 'amb' as const }; }),
-    ...changes.map(c => { const late = isDate(day(c.plannedStart)) && day(c.plannedStart) < today; return { key: 'ch' + c.id, title: L(`Change · ${str(c.title)}`, `تغيير · ${str(c.title)}`), meta: [str(c.changeNo), str(c.owner)].filter(Boolean).join(' · '), date: day(c.createdDate), late, go: '/it/changes', action: REVIEW, tone: late ? 'red' as const : 'amb' as const }; }),
-    ...accessWaiting.map(a => ({ key: 'acc' + a.id, title: L(`Access request · ${str(a.system)}`, `طلب صلاحية · ${str(a.system)}`), meta: [str(a.userName), str(a.requestedRole), `${ageDays(str(a.createdDate), today)} d`].filter(Boolean).join(' · '), date: day(a.createdDate), late: ageDays(str(a.createdDate), today) > 2, go: 'it-security', action: APPROVE, tone: 'amb' as const })),
-    ...open.filter(t => !str(t.assignee)).map(t => ({ key: 'tk' + t.id, title: L(`Ticket not assigned · ${str(t.title).slice(0, 50)}`, `تذكرة غير مُسندة · ${str(t.title).slice(0, 50)}`), meta: [str(t.priority), str(t.requester)].filter(Boolean).join(' · '), date: opened(t), late: breached.includes(t), go: 'it-tickets', action: REVIEW, tone: (breached.includes(t) ? 'red' : 'gry') as 'red' | 'gry' })),
+    ...expired.map(x => ({ key: x.key, title: L(`${x.kind.en} · ${x.name}`, `${x.kind.ar} · ${x.name}`), meta: [x.date, x.who].filter(Boolean).join(' · '), date: x.date, late: true, go: openAt('/it/assets', x.id), action: REVIEW, tone: 'red' as const })),
+    ...requestsWaiting.map(q => { const due = day(q.dueDate || q.requiredDate); const late = isDate(due) && due < today; return { key: 'rq' + q.id, title: L(`IT request · ${str(q.requiredItem) || str(q.type)}`, `طلب تقنية · ${str(q.requiredItem) || str(q.type)}`), meta: [str(q.requestNo), str(q.requester), `${ageDays(str(q.createdDate), today)} d`].filter(Boolean).join(' · '), date: day(q.createdDate), late, go: openAt('/it/requests', q.id), action: REVIEW, tone: late ? 'red' as const : 'amb' as const }; }),
+    ...changes.map(c => { const late = isDate(day(c.plannedStart)) && day(c.plannedStart) < today; return { key: 'ch' + c.id, title: L(`Change · ${str(c.title)}`, `تغيير · ${str(c.title)}`), meta: [str(c.changeNo), str(c.owner)].filter(Boolean).join(' · '), date: day(c.createdDate), late, go: openAt('/it/changes', c.id), action: REVIEW, tone: late ? 'red' as const : 'amb' as const }; }),
+    ...accessWaiting.map(a => ({ key: 'acc' + a.id, title: L(`Access request · ${str(a.system)}`, `طلب صلاحية · ${str(a.system)}`), meta: [str(a.userName), str(a.requestedRole), `${ageDays(str(a.createdDate), today)} d`].filter(Boolean).join(' · '), date: day(a.createdDate), late: ageDays(str(a.createdDate), today) > 2, go: openAt('/it/security', a.id), action: APPROVE, tone: 'amb' as const })),
+    ...open.filter(t => !str(t.assignee)).map(t => ({ key: 'tk' + t.id, title: L(`Ticket not assigned · ${str(t.title).slice(0, 50)}`, `تذكرة غير مُسندة · ${str(t.title).slice(0, 50)}`), meta: [str(t.priority), str(t.requester)].filter(Boolean).join(' · '), date: opened(t), late: breached.includes(t), go: openAt('/it/tickets', t.id), action: REVIEW, tone: (breached.includes(t) ? 'red' : 'gry') as 'red' | 'gry' })),
   ];
   const months = periodFor(ctx).spans;
   const alertEn: string[] = [], alertAr: string[] = [];
@@ -76,7 +81,7 @@ export function buildIt(read: Reader, ctx: DeptCtx): DeptData {
       open: { go: '/it/tickets', better: 'down', level: { rows: tickets.filter(t => !is(t.status, /^cancel+ed$/i)), from: opened, open: t => !CLOSED_T.test(str(t.status)), to: t => day(t.resolvedDate || t.closedDate) } },
       breach: { go: '/it/tickets', better: 'down', of: { part: breached.length, whole: open.length } },
       today: { go: '/it/tickets', dayOnly: true },
-      resolved: { go: '/it/tickets', better: 'up', label: L('Tickets resolved', 'تذاكر محلولة'), flow: { rows: tickets, date: t => day(t.resolvedDate || t.closedDate) } },
+      resolved: { go: '/it/tickets', better: 'up', label: L('Tickets resolved', 'تذاكر محلولة'), flow: { rows: solved, date: t => day(t.resolvedDate || t.closedDate) } },
       requests: { go: '/it/requests' },
       assets: { go: '/it/assets', of: { part: assigned, whole: itAssets.length } },
       plan: { go: '/it/reports', dayOnly: true, of: { part: plan?.score ?? 0, whole: plan && plan.score !== null ? 1 : 0 } },
@@ -85,10 +90,10 @@ export function buildIt(read: Reader, ctx: DeptCtx): DeptData {
     decisions: sortDecisions(decisions),
     panels: [
       { kind: 'cols', key: 'flow', title: L('Tickets opened and resolved', 'التذاكر المفتوحة والمحلولة'), sub: L('Last 6 months', 'آخر 6 أشهر'), empty: L('No tickets recorded in the last 6 months.', 'لا تذاكر مسجلة في آخر 6 أشهر.'), legend: [L('Resolved', 'محلولة'), L('Opened', 'مفتوحة')], go: 'it-tickets',
-        cols: months.map(m => ({ label: m.label, a: tickets.filter(t => within(day(t.resolvedDate || t.closedDate), m)).length, b: tickets.filter(t => within(opened(t), m)).length })) },
+        cols: months.map(m => ({ label: m.label, a: solved.filter(t => within(day(t.resolvedDate || t.closedDate), m)).length, b: tickets.filter(t => within(opened(t), m)).length })) },
       { kind: 'bars', key: 'priority', title: L('Open tickets by priority', 'التذاكر المفتوحة حسب الأولوية'), sub: L('Not yet resolved', 'غير محلولة بعد'), empty: L('No open tickets.', 'لا تذاكر مفتوحة.'), rows: bars(countBy(open, t => str(t.priority)), String, k => PRI_AR[k] || k) },
       { kind: 'list', key: 'breach', title: L('Closest to the SLA', 'الأقرب لتجاوز مستوى الخدمة'), sub: L('Open tickets by resolution due time', 'التذاكر المفتوحة حسب موعد الحل'), empty: L('No open tickets with a due time.', 'لا تذاكر مفتوحة بموعد حل.'), go: 'it-tickets',
-        items: open.filter(t => isDate(dueOf(t))).sort((a, b) => dueOf(a).localeCompare(dueOf(b))).slice(0, 5).map(t => ({ key: str(t.id), title: str(t.title), meta: [str(t.priority), str(t.assignee) || '—'].join(' · '), pill: L(dueOf(t), dueOf(t)), tone: dueOf(t) < today ? 'red' as const : 'amb' as const })) },
+        items: open.filter(t => isDate(dueOf(t))).sort((a, b) => dueAt(a) - dueAt(b)).slice(0, 5).map(t => ({ key: str(t.id), title: str(t.title), meta: [str(t.priority), str(t.assignee) || '—'].join(' · '), pill: L(dueOf(t), dueOf(t)), tone: breached.includes(t) ? 'red' as const : 'amb' as const })) },
       { kind: 'bars', key: 'equip', title: L('IT equipment by location', 'المعدات التقنية حسب الموقع'), sub: L('From the asset register', 'من سجل الأصول'), empty: L('No IT equipment in the register.', 'لا معدات تقنية في السجل.'), go: 'it-assets', rows: bars(countBy(itAssets.filter(a => str(a.location).trim()), a => str(a.location)), String, undefined, 5) },
       { kind: 'list', key: 'plan', title: L('Operational plan', 'الخطة التشغيلية'), sub: L(`Marks out of 100, lowest first · ${monthName.en}`, `الدرجة من 100، الأقل أولًا · ${monthName.ar}`), go: '/it/reports',
         empty: plan?.count ? L('Nothing is measured for this month yet.', 'لم يُقس شيء لهذا الشهر بعد.') : L(`No plan for ${today.slice(0, 4)} yet. Import it in IT reports.`, `لا خطة لسنة ${today.slice(0, 4)} بعد. استوردها من تقارير التقنية.`),
@@ -102,10 +107,10 @@ export function buildIt(read: Reader, ctx: DeptCtx): DeptData {
         ] },
     ],
     deadlines: upcoming([
-      ...requests.map(q => ({ date: day(q.dueDate || q.requiredDate), title: str(q.requiredItem) || str(q.type), source: L('IT request due', 'موعد طلب تقنية') })),
-      ...open.map(t => ({ date: dueOf(t), title: str(t.title), source: L('Ticket resolution due', 'موعد حل تذكرة') })),
-      ...licences.map(l => ({ date: day(l.renewalDate), title: str(l.name), source: L('Licence renewal', 'تجديد ترخيص') })),
-      ...certs.map(c => ({ date: day(c.expiryDate), title: str(c.name), source: L('Certificate expires', 'انتهاء شهادة') })),
+      ...requests.map(q => ({ date: day(q.dueDate || q.requiredDate), title: str(q.requiredItem) || str(q.type), source: L('IT request due', 'موعد طلب تقنية'), go: openAt('/it/requests', q.id), due: true })),
+      ...open.map(t => ({ date: dueOf(t), title: str(t.title), source: L('Ticket resolution due', 'موعد حل تذكرة'), go: openAt('/it/tickets', t.id), due: true })),
+      ...licences.map(l => ({ date: day(l.renewalDate), title: str(l.name), source: L('Licence renewal', 'تجديد ترخيص'), go: openAt('/it/assets', l.id), due: true })),
+      ...certs.filter(c => !is(c.renewalStatus, /^renewed$/i)).map(c => ({ date: day(c.expiryDate), title: str(c.name), source: L('Certificate expires', 'انتهاء شهادة'), go: openAt('/it/assets', c.id), due: true })),
     ], today),
     note: tickets.length ? null : L('No IT tickets are recorded yet. Ticket and SLA figures appear here once tickets are logged; IT equipment comes from the asset register.', 'لا تذاكر تقنية مسجلة بعد. تظهر أرقام التذاكر ومستوى الخدمة عند تسجيلها؛ المعدات من سجل الأصول.'),
   };

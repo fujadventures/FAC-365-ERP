@@ -2,20 +2,22 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
-import { navigateTo } from '@/lib/erp-routes';
+import { modulePath, navigateTo } from '@/lib/erp-routes';
 import { CALENDARS, canOpen } from '@/lib/can-open';
 import { periodKey } from '@/lib/dept-dash/period';
 import { deltaText, deptReport, reportTitle } from '@/lib/dept-dash/report';
-import { money, type DeptData, type DeptKpi, type DeptPanel, type L } from '@/lib/dept-dash/core';
+import { money, openAt, type DeptData, type DeptKpi, type DeptPanel, type L } from '@/lib/dept-dash/core';
 import { keepNames } from '@/i18n/sentence-case';
+import type { ModuleId } from '@/types';
+import DecisionDialog, { RESULT_AR, type Deciding } from './DecisionDialog';
 import { reqGroup, isOverdue, lastTouch, holderOf, catName } from './requestModel';
 
 /**
  * Department dashboard in the Home dashboard's design (home-dashboard-apple.html,
  * signed off 19 Dec 2026). Every department uses this one template; the
  * figures come from /api/dashboard/dept/<id>, built from that department's
- * own tables. My work comes from the request store, as on Home. Read-only:
- * buttons open the page where the work is done.
+ * own tables. My work comes from the request store, as on Home. A decision that
+ * needs only a yes or a reason is taken here; everything else opens its record.
  */
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -89,6 +91,8 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const [period, setPeriod] = useState('');
   const [making, setMaking] = useState(false);
   const [savedError, setSavedError] = useState('');
+  const [deciding, setDeciding] = useState<Deciding | null>(null);
+  const [said, setSaid] = useState('');
   const hasSaved = !!data?.saved;
   // The alert about a new report links straight to the list.
   useEffect(() => { if (hasSaved && window.location.hash === '#saved-reports') document.getElementById('saved-reports')?.scrollIntoView({ block: 'center' }); }, [hasSaved]);
@@ -106,6 +110,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   }, [dept, reload, period]);
   const refresh = useCallback(() => { setNow(new Date()); setReload(x => x + 1); }, []);
   const go = (to: string) => { if (to.startsWith('/')) navigateTo(to); else setActiveModule(to); };
+  const opener = (to?: string) => (to && canOpen(currentUser, to, dept) ? () => go(to) : undefined);
 
   // My work, from the request store (same rules as Home).
   const w = useMemo(() => {
@@ -141,9 +146,9 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
       key: 'r' + r.id, late: isOverdue(r, now), date: String(r.date || '').slice(0, 10),
       title: `${catName(r.category || r.type || '', ar) || t('Request', 'طلب')} · ${r.id}`,
       meta: `${isOverdue(r, now) ? t('Overdue', 'متأخر') + ' · ' : ''}${holderOf(r)} · ${ageDays(r.date)} ${t('days', 'يوم')}`,
-      go: 'requests', action: t('Review', 'مراجعة'), tone: isOverdue(r, now) ? 'red' : 'amb',
+      go: openAt('/requests', r.id), action: t('Review', 'مراجعة'), tone: isOverdue(r, now) ? 'red' : 'amb', decide: undefined,
     }));
-    const fromSrv = (data?.decisions || []).map(d => ({ key: d.key, late: d.late, date: d.date, title: tl(d.title), meta: d.meta, go: d.go, action: tl(d.action), tone: d.tone }));
+    const fromSrv = (data?.decisions || []).map(d => ({ key: d.key, late: d.late, date: d.date, title: tl(d.title), meta: d.meta, go: d.go, action: tl(d.action), tone: d.tone, decide: d.decide }));
     return [...fromReq, ...fromSrv].sort((a, b) => Number(b.late) - Number(a.late) || a.date.localeCompare(b.date));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w.toAnswer, data, now, ar]);
@@ -158,7 +163,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const asOf = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const nMe = w.needsMe.length;
   const deadlines = data?.deadlines || [];
-  const soon = deadlines.filter(d => d.days <= 3);
+  const soon = deadlines.filter(d => d.days >= 0 && d.days <= 3);
   const alertText = [tl(data?.alert), w.lateDept.length ? (ar ? `${w.lateDept.length} طلب متأخر` : `${w.lateDept.length} ${w.lateDept.length === 1 ? 'request' : 'requests'} overdue`) : '', soon.length ? (ar ? `${soon.length} مواعيد خلال 3 أيام` : `${soon.length} ${soon.length === 1 ? 'deadline' : 'deadlines'} within 3 days`) : ''].filter(Boolean);
 
   const alertCount = alertText.join(' · ').split(' · ').length;
@@ -171,8 +176,8 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const tall = (p: DeptPanel) => (p.kind === 'cols' ? 4 : p.kind === 'bars' ? (p.rows.length + (p.extra?.rows.length ? p.extra.rows.length + 1 : 0)) / 2 : p.kind === 'list' ? Math.min(5, p.items.length) : 0);
   const flow = (data?.panels || []).filter(p => p.kind !== 'table' && !isEmpty(p)).sort((a, b) => tall(b) - tall(a));
   const tables = (data?.panels || []).filter(p => p.kind === 'table' && !isEmpty(p));
-  const cards: React.ReactNode[] = flow.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} />);
-  cards.push(<DeadlinesCard key="deadlines" deadlines={deadlines} now={now} ar={ar} go={go} calendarGo={CALENDARS[dept]} />);
+  const cards: React.ReactNode[] = flow.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} opener={opener} />);
+  cards.push(<DeadlinesCard key="deadlines" deadlines={deadlines} now={now} ar={ar} go={go} opener={opener} calendarGo={CALENDARS[dept]} />);
   const noBudget = data?.budget?.status === 'none';
   if (data?.budget && !noBudget) cards.push(<BudgetCard key="budget" b={data.budget} ar={ar} go={go} canOpenBudget={canOpen(currentUser, data.budget.go, dept)} />);
   // Rows of three; a lone last card would leave a wide empty row, so the last four split 2 + 2.
@@ -258,6 +263,9 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
       )}
       {error && <p className="h-err" role="alert">{error} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
       {shown && !shown.running && <p className="h-past" role="status">{t(`Showing ${shown.name.en}. Cards marked Today, the lists, deadlines and budget show today's position.`, `تعرض ${shown.name.ar}. البطاقات المشار إليها بـ«اليوم» والقوائم والمواعيد والميزانية تعرض وضع اليوم.`)}</p>}
+      {said && <p className="h-past" role="status">{said}</p>}
+      {deciding && <DecisionDialog key={deciding.go} item={deciding} ar={ar} onClose={() => setDeciding(null)} onOpen={go}
+        onDone={result => { setSaid(`${t(result, RESULT_AR[result])}: ${deciding.title}`); setDeciding(null); refresh(); }} />}
       {data?.note && <div className="h-card h-note h-dnote"><span className="h-nic"><Icon name="info" size={22} /></span><p className="h-def">{tl(data.note)}</p></div>}
 
       <section className="h-kpis" aria-label={t('Key figures', 'الأرقام الرئيسية')}>
@@ -298,15 +306,15 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
             <div className="h-clear">
               <div className="h-clear-ok"><span className="h-clear-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.2 4.2L19 7" /></svg></span><div><b>{t('All clear', 'لا شيء معلق')}</b><em>{t('Nothing here is waiting for your decision.', 'لا يوجد هنا ما ينتظر قرارك.')}</em></div></div>
               {deadlines.length > 0 && <>
-                <p className="h-clear-h">{t('Coming up next', 'القادم')}</p>
+                <p className="h-clear-h">{deadlines[0].days < 0 ? t('Late and coming up', 'المتأخر والقادم') : t('Coming up next', 'القادم')}</p>
                 <ul className="h-dl">{deadlines.slice(0, 3).map((d, i) => (
-                  <li key={d.date + i}><span className={`h-dot h-d-${d.days <= 3 ? 'red' : d.days <= 7 ? 'amb' : 'gry'}`} aria-hidden="true" /><div><b>{d.title}</b><em>{tl(d.source)} · {d.date}</em></div><span className="h-mute">{d.days === 0 ? t('Today', 'اليوم') : ar ? `${d.days} يوم` : `${d.days} d`}</span></li>
+                  <li key={d.date + i}><span className={`h-dot h-d-${d.days <= 3 ? 'red' : d.days <= 7 ? 'amb' : 'gry'}`} aria-hidden="true" /><RowText title={d.title} meta={`${tl(d.source)} · ${d.date}`} open={opener(d.go)} /><span className="h-mute">{daysText(d.days, ar)}</span></li>
                 ))}</ul>
               </>}
             </div>
           )) : (
             <ul className="h-dl">{decisions.slice(0, 5).map(d => (
-              <li key={d.key}><span className={`h-dot h-d-${d.tone}`} aria-hidden="true" /><div><b>{d.title}</b><em>{d.meta}</em></div><button type="button" className="h-wb" onClick={() => go(d.go)}>{d.action}</button></li>
+              <li key={d.key}><span className={`h-dot h-d-${d.tone}`} aria-hidden="true" /><RowText title={d.title} meta={d.meta} open={d.decide ? opener(d.go) : undefined} /><button type="button" className="h-wb" aria-label={`${d.action}: ${d.title}`} onClick={() => { const { decide } = d; if (decide) { setSaid(''); setDeciding({ title: d.title, meta: d.meta, go: d.go, decide }); } else go(d.go); }}>{d.action}</button></li>
             ))}</ul>
           )}
         </article>
@@ -321,7 +329,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
 
       <h2 className="h-sec">{data ? (ar ? `نظرة على ${data.title.ar}` : `${data.title.en} overview`) : '\u00a0'} <small>{t('Every figure from department records', 'كل رقم من سجلات الوحدة')}</small></h2>
       {rows.map((r, i) => <section key={i} className={r.length === 3 ? 'h-r3' : r.length === 2 ? 'h-r2' : 'h-r1'}>{r}</section>)}
-      {tables.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} />)}
+      {tables.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} opener={opener} />)}
       {data?.saved && (
         <article className="h-card" id="saved-reports">
           <header className="h-ch"><div><h2>{t('Saved monthly reports', 'التقارير الشهرية المحفوظة')}</h2><p>{t('The ERP makes one in the first days of each month. Its figures stay as they were.', 'يُعدّ النظام تقريرًا في الأيام الأولى من كل شهر، وتبقى أرقامه كما كانت.')}</p></div></header>
@@ -361,7 +369,19 @@ function KpiCard({ k, ar, open }: { k: DeptKpi; ar: boolean; open?: () => void }
   return open ? <button type="button" className="h-kpi h-kgo" data-kpi={k.key} onClick={open}>{inside}</button> : <div className="h-kpi" data-kpi={k.key}>{inside}</div>;
 }
 
-function PanelCard({ p, ar, go }: { p: DeptPanel; ar: boolean; go: (to: string) => void }) {
+/** Days from today in words; below zero is late. */
+const daysText = (n: number, ar: boolean) => n === 0 ? (ar ? 'اليوم' : 'Today') : n < 0 ? (ar ? `متأخر ${-n} يوم` : `${-n} ${n === -1 ? 'day' : 'days'} late`) : ar ? `${n} يوم` : `${n} ${n === 1 ? 'day' : 'days'}`;
+
+/** The two lines of a list row. They open the record when the reader may see its page. */
+function RowText({ title, meta, open }: { title: string; meta: string; open?: () => void }) {
+  const lines = <><b>{title}</b><em>{meta}</em></>;
+  return <div>{open ? <button type="button" className="h-row" onClick={open}>{lines}</button> : lines}</div>;
+}
+
+type Opener = (to?: string) => (() => void) | undefined;
+const pagePath = (to: string) => (to.startsWith('/') ? to : modulePath(to as ModuleId));
+
+function PanelCard({ p, ar, go, opener }: { p: DeptPanel; ar: boolean; go: (to: string) => void; opener: Opener }) {
   const either = (x: string | L) => typeof x === 'string' ? x : ar ? x.ar : x.en;
   const tl = (x: L | null | undefined) => (x ? (ar ? x.ar : x.en) : '');
   const t = (en: string, a: string) => (ar ? a : en);
@@ -392,7 +412,7 @@ function PanelCard({ p, ar, go }: { p: DeptPanel; ar: boolean; go: (to: string) 
   } else if (p.kind === 'list') {
     body = p.items.length === 0 ? <p className="h-mute">{tl(p.empty)}</p> : (
       <ul className="h-dl">{p.items.slice(0, 5).map(it => (
-        <li key={it.key}><span className={`h-dot h-d-${it.tone === 'red' ? 'red' : it.tone === 'amb' ? 'amb' : 'gry'}`} aria-hidden="true" /><div><b>{either(it.title)}</b><em>{either(it.meta)}</em></div>{it.pill && <span className={`h-pill h-${it.tone === 'red' ? 'redp' : it.tone === 'grn' ? 'ok' : it.tone === 'blu' ? 'blu' : it.tone === 'amb' ? 'amb' : 'gry'}`}>{tl(it.pill)}</span>}</li>
+        <li key={it.key}><span className={`h-dot h-d-${it.tone === 'red' ? 'red' : it.tone === 'amb' ? 'amb' : 'gry'}`} aria-hidden="true" /><RowText title={either(it.title)} meta={either(it.meta)} open={opener(it.go || (p.go && openAt(pagePath(p.go), it.key)))} />{it.pill && <span className={`h-pill h-${it.tone === 'red' ? 'redp' : it.tone === 'grn' ? 'ok' : it.tone === 'blu' ? 'blu' : it.tone === 'amb' ? 'amb' : 'gry'}`}>{tl(it.pill)}</span>}</li>
       ))}</ul>
     );
   } else if (p.kind === 'table') {
@@ -406,22 +426,25 @@ function PanelCard({ p, ar, go }: { p: DeptPanel; ar: boolean; go: (to: string) 
   return <article className="h-card" data-panel={p.key}>{head}{body}{p.note && <p className="h-def">{tl(p.note)}</p>}</article>;
 }
 
-function DeadlinesCard({ deadlines, now, ar, go, calendarGo }: { deadlines: DeptData['deadlines']; now: Date; ar: boolean; go: (to: string) => void; calendarGo?: string }) {
+function DeadlinesCard({ deadlines, now, ar, go, opener, calendarGo }: { deadlines: DeptData['deadlines']; now: Date; ar: boolean; go: (to: string) => void; opener: Opener; calendarGo?: string }) {
   const t = (en: string, a: string) => (ar ? a : en);
+  const late = deadlines.filter(d => d.days < 0), next = deadlines.filter(d => d.days >= 0);
+  // Late work comes first, but never hides everything that is still ahead.
+  const shown = [...late.slice(0, Math.max(2, 4 - next.length)), ...next].slice(0, 4);
   const marks = new Map<string, number>();
   for (const d of deadlines) marks.set(d.date, (marks.get(d.date) || 0) + 1);
   const s0 = new Date(now); s0.setDate(now.getDate() - now.getDay() - 7);
   const days = Array.from({ length: 21 }, (_, i) => { const d = new Date(s0); d.setDate(s0.getDate() + i); const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return { d, iso, n: marks.get(iso) || 0, today: d.toDateString() === now.toDateString() }; });
   return (
     <article className="h-card">
-      <header className="h-ch"><div><h2>{t('Upcoming deadlines', 'المواعيد القادمة')}</h2><p>{t('Next 30 days · calendar for 3 weeks', 'الأيام الـ30 القادمة · تقويم 3 أسابيع')}</p></div>{calendarGo && <button type="button" className="h-link" onClick={() => go(calendarGo)}>{t('Calendar', 'التقويم')}</button>}</header>
+      <header className="h-ch"><div><h2>{t('Upcoming deadlines', 'المواعيد القادمة')}</h2><p>{t('Late first, then the next 30 days', 'المتأخر أولًا ثم الأيام الـ30 القادمة')}</p></div>{late.length > 0 && <span className="h-pill h-redp">{t(`${late.length} late`, `${late.length} متأخرة`)}</span>}{calendarGo && <button type="button" className="h-link" onClick={() => go(calendarGo)}>{t('Calendar', 'التقويم')}</button>}</header>
       <div className="h-cal">
         {(ar ? ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).map(d => <span key={d} className="h-cw">{d}</span>)}
         {days.map(c => <span key={c.iso} className={`h-cd ${c.today ? 'h-ctoday' : ''} ${c.n ? (c.n > 1 ? 'h-chot' : 'h-cone') : ''}`}>{c.d.getDate()}{c.n > 0 && <em>{c.n}</em>}</span>)}
       </div>
       {deadlines.length === 0 ? <p className="h-mute">{t('No deadlines in the next 30 days.', 'لا مواعيد في الأيام الـ30 القادمة.')}</p> : (
-        <ul className="h-dls">{deadlines.slice(0, 4).map(d => (
-          <li key={d.date + d.source.en + d.title}><span className="h-dd">{ar ? MONTH_AR[Number(d.date.slice(5, 7)) - 1] : MONTH_EN[Number(d.date.slice(5, 7)) - 1].toUpperCase()}<b>{Number(d.date.slice(8))}</b></span><div><b>{d.title}</b><em>{ar ? d.source.ar : d.source.en}</em></div><span className={`h-pill ${d.days <= 1 ? 'h-amb' : ''}`}>{d.days === 0 ? t('Today', 'اليوم') : ar ? `${d.days} يوم` : `${d.days} ${d.days === 1 ? 'day' : 'days'}`}</span></li>
+        <ul className="h-dls">{shown.map((d, i) => (
+          <li key={i + d.date + d.title}><span className="h-dd">{ar ? MONTH_AR[Number(d.date.slice(5, 7)) - 1] : MONTH_EN[Number(d.date.slice(5, 7)) - 1].toUpperCase()}<b>{Number(d.date.slice(8))}</b></span><RowText title={d.title} meta={ar ? d.source.ar : d.source.en} open={opener(d.go)} /><span className={`h-pill ${d.days < 0 ? 'h-redp' : d.days <= 1 ? 'h-amb' : ''}`}>{daysText(d.days, ar)}</span></li>
         ))}</ul>
       )}
     </article>

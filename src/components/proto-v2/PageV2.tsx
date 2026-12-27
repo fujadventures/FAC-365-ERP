@@ -160,6 +160,13 @@ export function compactTileValue(value: unknown): string {
 }
 
 const askedRecord = () => new URLSearchParams(window.location.search).get('open') || '';
+const askedForm = () => new URLSearchParams(window.location.search).has('add');
+/** The same address without one word of its query. */
+const dropParam = (name: string) => {
+  const params = new URLSearchParams(window.location.search);
+  params.delete(name);
+  navigateTo(window.location.pathname + (params.size ? '?' + params : ''), true);
+};
 
 export default function PageV2<T>({ config, rows, loading, error }: {
   config: PageConfig<T>;
@@ -408,12 +415,24 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const asked = useSyncExternalStore(subscribeToNavigation, askedRecord, () => '');
   useEffect(() => {
     if (!asked || loading) return;
-    if (rows.some(r => config.idOf(r) === asked)) { setOpenId(asked); setDrawerTab('d'); }
-    const params = new URLSearchParams(window.location.search);
-    params.delete('open');
-    navigateTo(window.location.pathname + (params.size ? '?' + params : ''), true);
+    // An approvals page lists a record as "kind:id"; the one already decided stays behind "done:".
+    const ids = rows.map(r => config.idOf(r));
+    const found = ids.includes(asked) ? asked : ids.find(id => id.endsWith(':' + asked) && !id.startsWith('done:'));
+    if (found) { setOpenId(found); setDrawerTab('d'); dropParam('open'); return; }
+    // Some pages do not say that they are loading: their rows may still be on the way.
+    const timer = setTimeout(() => dropParam('open'), 15000);
+    return () => clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asked, loading]);
+  }, [asked, loading, rows.length]);
+  /* A dashboard's quick action opens the empty form: ?add=1. Only for a person who has the button. */
+  const create = () => { config.onCreate?.(); openForm(config.createPreset); };
+  const wantsForm = useSyncExternalStore(subscribeToNavigation, askedForm, () => false);
+  useEffect(() => {
+    if (!wantsForm || loading) return;
+    if (config.onCreate) create();
+    dropParam('add');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsForm, loading]);
   /** What the design calls this record; the stored status may have another name. */
   const stageText = (row: T) => config.stageOf?.(row) ?? config.statusOf(row);
   const flow = open && config.flow ? typeof config.flow === 'function' ? config.flow(open) : config.flow : [];
@@ -657,7 +676,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             </button>
           ))}
           {config.onCreate ? (
-            <button className="btn btn-primary btn-xs" onClick={() => { config.onCreate?.(); openForm(config.createPreset); }}>
+            <button className="btn btn-primary btn-xs" onClick={create}>
               <Icon name="plus" size={15} />{config.createLabel || 'New'}
             </button>
           ) : null}

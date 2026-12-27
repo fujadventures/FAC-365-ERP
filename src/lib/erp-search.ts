@@ -26,7 +26,7 @@ const REGISTERS: Register[] = [
   { module: 'it', label: 'IT', table: 'tickets', url: '/it/tickets', title: ['title'], ref: ['id'], sub: ['status'] },
   { module: 'it', label: 'IT', table: 'it_requests', url: '/it/requests', title: ['type'], ref: ['requestNo', 'id'], sub: ['status'] },
   { module: 'projects', label: 'Projects', table: 'projects', url: '/projects/projects', title: ['name'], ref: ['code', 'projectNumber'], sub: ['status'] },
-  { module: 'assets', label: 'Assets', table: 'assets', url: '/assets/assets', title: ['name'], ref: ['id'], sub: ['status'] },
+  { module: 'assets', label: 'Assets', table: 'assets', url: '/assets/register', title: ['name'], ref: ['id'], sub: ['status'] },
   { module: 'events', label: 'Events', table: 'events', url: '/events/all', title: ['title'], ref: ['eventNo'], sub: ['status'] },
   { module: 'marketing', label: 'Marketing', table: 'campaigns', url: '/marketing/campaigns', title: ['name'], ref: ['ref'], sub: ['status'] },
   { module: 'training', label: 'Training', table: 'training_courses', url: '/training/courses', title: ['name'], ref: ['code'], sub: ['status'] },
