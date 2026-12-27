@@ -444,6 +444,7 @@ export interface ERPRequest {
 export interface Notification {
   id: string;
   message: string;
+  messageAr?: string;
   user: string;
   read: boolean;
   date: string;

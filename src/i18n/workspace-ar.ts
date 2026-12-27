@@ -5,6 +5,8 @@
  */
 export const WORKSPACE_AR: Record<string, string> = {
   'My workspace': 'مساحة عملي', 'My Tasks': 'مهامي', 'My Requests': 'طلباتي',
+  // Summaries the ERP sends by itself
+  'Morning summary': 'ملخص الصباح', 'Weekly team summary': 'ملخص الفريق الأسبوعي',
   // My Tasks
   'My workspace · everything waiting for me from every department in one list, earliest due first, plus my own to-dos': 'مساحة عملي · كل ما ينتظرني من جميع الإدارات في قائمة واحدة، الأقرب موعدًا أولًا، مع مهامي الخاصة',
   'Tasks': 'المهام', 'Task': 'المهمة', 'Priority': 'الأولوية', 'Repeat': 'التكرار', 'Notes': 'ملاحظات', 'Overdue': 'متأخرة', 'Due today': 'مستحقة اليوم', 'To do': 'للتنفيذ', 'Done': 'منجز',

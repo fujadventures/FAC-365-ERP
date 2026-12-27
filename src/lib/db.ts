@@ -633,6 +633,10 @@ export function ensureProjectSchema(db: SqlJsDatabase) {
   db.run(`CREATE TABLE IF NOT EXISTS dept_daily_figures (
     date TEXT NOT NULL, dept TEXT NOT NULL, fiscalYear INTEGER NOT NULL, figures TEXT NOT NULL, updatedAt TEXT NOT NULL, PRIMARY KEY (date, dept)
   )`);
+  // The monthly report of each department, written once (lib/dept-dash/monthly.ts).
+  db.run(`CREATE TABLE IF NOT EXISTS dept_monthly_reports (
+    month TEXT NOT NULL, dept TEXT NOT NULL, data TEXT NOT NULL, createdAt TEXT NOT NULL, PRIMARY KEY (month, dept)
+  )`);
   db.run(`CREATE TABLE IF NOT EXISTS project_workspace_records (
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, recordId TEXT NOT NULL, projectId TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL
   )`);

@@ -34,7 +34,7 @@ function priorityOf(item: InboxItem): Priority {
 }
 
 export default function ActionCentre({ className = '', only = 'all' }: { departments?: string[]; className?: string; only?: 'all' | 'notifications' }) {
-  const { notifications, currentUser, markNotifRead } = useERP();
+  const { notifications, currentUser, markNotifRead, lang } = useERP();
   const [items, setItems] = useState<InboxItem[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [filter, setFilter] = useState<string>('all');
@@ -70,13 +70,13 @@ export default function ActionCentre({ className = '', only = 'all' }: { departm
         key: `notif-${n.id}`,
         priority: /critical|urgent|overdue|reject/.test(`${n.type} ${n.message}`.toLowerCase()) ? 'critical' : 'reminder',
         module: n.type || 'system',
-        title: n.message,
+        title: lang === 'ar' && n.messageAr || n.message,
         meta: n.date,
         onOpen: () => markNotifRead(n.id),
       }));
 
     return [...approvalRows, ...notifRows].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
-  }, [items, notifications, currentUser?.username, markNotifRead]);
+  }, [items, notifications, currentUser?.username, markNotifRead, lang]);
 
   // Cross-department intelligence: how many open actions sit in each module.
   const byModule = useMemo(() => {

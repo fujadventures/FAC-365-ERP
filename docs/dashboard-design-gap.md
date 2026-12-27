@@ -58,6 +58,10 @@ Still open: month-end close (Finance), Team on duty today, maps, marketing reach
 - Fines and permit revenue now count the period on screen, not the fiscal year.
 - `src/lib/pdf-export.ts`: several tables in one report; in Arabic the spaces beside numbers are kept and the header no longer overlaps on an upright page.
 
+### Saved monthly reports (`src/lib/dept-dash/monthly.ts`, table `dept_monthly_reports`)
+
+In the first seven days of a month the ERP makes last month's report of every department, once, as the manager of the department sees it. It is never written again. Managers of the department and organisation accounts read the list on the dashboard and take the PDF (`/api/dashboard/dept/<dept>?saved=YYYY-MM`); other staff get 403. Each manager gets one alert. A server that was off the whole first week leaves that month without a kept report; the "Monthly report" button still works for it.
+
 ### Daily figures (`src/lib/dept-dash/daily.ts`, table `dept_daily_figures`)
 
 - The ERP server keeps the cards of all 13 departments by itself: one row a department a day, renewed each hour, so the row holds the last known position of the day. No one has to press anything.

@@ -88,6 +88,10 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   /** '' = the running month; otherwise '2026-11', '2026-Q4' or '2026'. */
   const [period, setPeriod] = useState('');
   const [making, setMaking] = useState(false);
+  const [savedError, setSavedError] = useState('');
+  const hasSaved = !!data?.saved;
+  // The alert about a new report links straight to the list.
+  useEffect(() => { if (hasSaved && window.location.hash === '#saved-reports') document.getElementById('saved-reports')?.scrollIntoView({ block: 'center' }); }, [hasSaved]);
 
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(id); }, []);
   useEffect(() => {
@@ -179,6 +183,8 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const today = data?.today || '';
   const shown = data?.period;
   const pickGrain = (grain: 'month' | 'quarter' | 'year') => setPeriod(grain === 'month' ? '' : periodKey(grain, today));
+  const shortDay = (iso: string, arabic: boolean) => `${Number(iso.slice(8, 10))} ${(arabic ? MONTH_AR : MONTH_EN)[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+  const firstReport = (() => { const [y, m] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))]; const day = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`; return { en: shortDay(day, false), ar: shortDay(day, true) }; })();
   const report = async () => {
     if (!data?.period || making) return;
     setMaking(true); setError('');
@@ -186,6 +192,19 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
       const { exportToPdf } = await import('@/lib/pdf-export');
       await exportToPdf(deptReport(data, ar, myName || me, decisions.map(d => ({ title: d.title, meta: d.meta }))));
     } catch { setError(t('The report could not be made. Please try again.', 'تعذّر إنشاء التقرير. حاول مرة أخرى.')); }
+    setMaking(false);
+  };
+  /** A report the ERP kept: printed from its own figures, never from today's. */
+  const savedPdf = async (month: string) => {
+    if (making) return;
+    setMaking(true); setSavedError('');
+    try {
+      const answer = await fetch(`/api/dashboard/dept/${encodeURIComponent(dept)}?saved=${month}`, { credentials: 'same-origin', cache: 'no-store' });
+      if (!answer.ok) throw new Error();
+      const kept = await answer.json() as DeptData;
+      const { exportToPdf } = await import('@/lib/pdf-export');
+      await exportToPdf(deptReport(kept, ar, myName || me, kept.decisions.map(d => ({ title: tl(d.title), meta: d.meta }))));
+    } catch { setSavedError(t('The report could not be opened. Please try again.', 'تعذّر فتح التقرير. حاول مرة أخرى.')); }
     setMaking(false);
   };
   const exportCsv = () => {
@@ -301,6 +320,17 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
       <h2 className="h-sec">{data ? (ar ? `نظرة على ${data.title.ar}` : `${data.title.en} overview`) : '\u00a0'} <small>{t('Every figure from department records', 'كل رقم من سجلات الوحدة')}</small></h2>
       {rows.map((r, i) => <section key={i} className={r.length === 3 ? 'h-r3' : r.length === 2 ? 'h-r2' : 'h-r1'}>{r}</section>)}
       {tables.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} />)}
+      {data?.saved && (
+        <article className="h-card" id="saved-reports">
+          <header className="h-ch"><div><h2>{t('Saved monthly reports', 'التقارير الشهرية المحفوظة')}</h2><p>{t('The ERP makes one in the first days of each month. Its figures stay as they were.', 'يُعدّ النظام تقريرًا في الأيام الأولى من كل شهر، وتبقى أرقامه كما كانت.')}</p></div></header>
+          {savedError && <p className="h-err" role="alert">{savedError}</p>}
+          {data.saved.length === 0 ? <p className="h-mute">{t(`The first report is made on ${firstReport.en}.`, `يُعدّ أول تقرير في ${firstReport.ar}.`)}</p> : (
+            <ul className="h-dl h-saved">{data.saved.map(r => (
+              <li key={r.key}><span className="h-dot h-d-grn" aria-hidden="true" /><div><b>{tl(r.name)}</b><em>{t(`Made on ${shortDay(r.madeOn, false)}`, `أُعدّ في ${shortDay(r.madeOn, true)}`)}</em></div><button type="button" className="h-wb" disabled={making} aria-label={`PDF: ${tl(r.name)}`} onClick={() => void savedPdf(r.key)}>PDF</button></li>
+            ))}</ul>
+          )}
+        </article>
+      )}
       {data && (bare.length > 0 || noBudget) && (
         <article className="h-card h-bare">
           <h2 className="h-h2">{t('Nothing to show yet', 'لا شيء لعرضه بعد')}</h2>

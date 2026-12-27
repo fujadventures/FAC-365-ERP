@@ -22,9 +22,10 @@ const bell = () => window.dispatchEvent(new Event('erp:reload-notifications'));
 
 export default function UpdatesV2() {
   const page = useWorkspace('updates', EMPTY);
-  const { currentUser } = useERP();
+  const { currentUser, lang } = useERP();
   const { data, send } = page;
-  const { items, muted, email, emailProblem, sources } = data;
+  const { muted, email, emailProblem, sources } = data;
+  const items = useMemo(() => lang === 'ar' ? data.items.map(row => row.titleAr ? { ...row, title: row.titleAr } : row) : data.items, [data.items, lang]);
 
   const config = useMemo<PageConfig<UpdateRow>>(() => {
     const today = todayIso();

@@ -107,6 +107,16 @@ Every employee can open the page (before 27 December 2026 only people with HR ac
 - A late step gives one alert.
 - HR sees the progress of everybody. The person who started a journey, or HR, can stop it; the record stays in the database.
 
+## Summaries the ERP sends by itself
+
+`src/lib/workspace-summaries.ts` (words in `workspace-summary-rules.ts`), started by `workspace-jobs.ts` after 07:00 on working days. Alerts in the bell only, no email of their own. Each alert carries its Arabic words (`messageAr`).
+
+- Morning summary: late work, work due today, decisions waiting, meetings. Not sent to a person on approved leave, with nothing to do, or who muted "Morning summary". Not sent after 12:00. The new one marks the older ones as read.
+- Weekly team summary: on the first working day of the week, to managers with something to tell: finished last week, late now, on leave this week. Private to-dos and the kind of leave are never in it.
+- Late work: a task given to somebody else that is three days late is told once to the person who gave it, and again only when a new due date is missed. "On Hold" does not count.
+- Monthly report: see `dashboard-design-gap.md`.
+- An alert in the bell now opens its page.
+
 ## Menu, addresses and search
 
 - "My workspace" is the first group under Tools for every person, with the same eight pages (`src/data/workspace-navigation.ts`). HR Announcements has no door of its own there: everybody reads them in Announcements & Alerts, and HR writes them in the HR menu.

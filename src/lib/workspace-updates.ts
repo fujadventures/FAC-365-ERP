@@ -18,7 +18,7 @@ import type { Me } from '@/lib/workspace-server';
  */
 
 export interface UpdateRow {
-  id: string; kind: UpdateKind; title: string; body: string; from: string; at: string; url: string;
+  id: string; kind: UpdateKind; title: string; titleAr?: string; body: string; from: string; at: string; url: string;
   status: 'Must confirm' | 'Unread' | 'Read' | 'Confirmed' | 'Muted';
   needs: string; notice: boolean; ref: string; by: string; type: string; urgent: boolean; until: string; doneAt: string;
   files: { name: string; size: number; url: string }[];
@@ -47,7 +47,7 @@ export async function updateRows(db: SqlJsDatabase, me: Me): Promise<UpdateRow[]
     const from = alertSource(alert);
     const link = text(alert.link);
     return {
-      id: text(alert.id), notice: false, kind: isSafetyAlert(alert) ? 'Safety' : 'Alert', title: text(alert.message) || text(alert.title), body: '', from, at: text(alert.date), url: /^\/(?!\/)/.test(link) ? link : PLACES[from] || '',
+      id: text(alert.id), notice: false, kind: isSafetyAlert(alert) ? 'Safety' : 'Alert', title: text(alert.message) || text(alert.title), ...(alert.messageAr ? { titleAr: text(alert.messageAr) } : {}), body: '', from, at: text(alert.date), url: /^\/(?!\/)/.test(link) ? link : PLACES[from] || '',
       status: alert.read ? 'Read' : alertMuted(alert, muted) ? 'Muted' : 'Unread', needs: '', ref: '', by: '', type: '', urgent: false, until: '', doneAt: text(alert.readAt), files: [],
     };
   });
@@ -62,6 +62,6 @@ export async function updatesOf(db: SqlJsDatabase, me: Me): Promise<Row> {
     items: items as unknown as Row[], muted: settings.muted, email: settings.email,
     // Only the reason leaves the server, never the address.
     emailProblem: !isEmailConfigured() ? 'The ERP has no mail server set up yet. Ask IT.' : !(await resolveSystemUser(me.username))?.email ? 'Your account has no email address. Ask IT to add it.' : '',
-    sources: [...new Set([...items.filter(row => !row.notice).map(row => row.from), ...settings.muted])].sort(),
+    sources: [...new Set(['Morning summary', ...items.filter(row => !row.notice).map(row => row.from), ...settings.muted])].sort(),
   };
 }

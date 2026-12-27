@@ -4,14 +4,14 @@ import { getDb } from '@/lib/db';
 import { hasOrganizationAccess } from '@/lib/access-policy';
 import { explorationDoors } from '@/lib/exploration-server';
 import { DEPT_DASHBOARDS, mayReadDept } from '@/lib/dept-dash/registry';
-import type { DeptCtx } from '@/lib/dept-dash/core';
-import { buildBudgetSnapshot } from '@/lib/dept-dash/budget';
-import { choices, periodKey, periodOf, periodWords } from '@/lib/dept-dash/period';
-import { addSources, dubaiDay, fiscalYearOf, keptFigures, readerOf } from '@/lib/dept-dash/daily';
+import { periodKey, periodOf } from '@/lib/dept-dash/period';
+import { dubaiDay, fiscalYearOf } from '@/lib/dept-dash/daily';
+import { deptData, mayReadSaved, savedReport, savedReports } from '@/lib/dept-dash/monthly';
 
 /**
  * Department dashboard figures, read-only. One route for every department;
  * the registry names which departments' accounts may read each one.
+ * ?saved=2026-12 gives the report the ERP kept of that month, to managers.
  */
 export const dynamic = 'force-dynamic';
 const headers = { 'Cache-Control': 'private, no-store, max-age=0', Vary: 'Cookie, Authorization' };
@@ -25,23 +25,26 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ dept
   const user = auth.user;
   // The Exploration manager is named by job title and may sit in another department.
   const byTitle = async () => dept === 'exploration' && explorationDoors(await getDb(), { ...user, username: auth.username }).includes(dept);
-  if (!mayReadDept(user, dept) && !(await byTitle())) return NextResponse.json({ error: 'This dashboard is restricted to its department.' }, { status: 403, headers });
+  const titled = await byTitle();
+  if (!mayReadDept(user, dept) && !titled) return NextResponse.json({ error: 'This dashboard is restricted to its department.' }, { status: 403, headers });
+  const saved = mayReadSaved(user, dept, titled);
+  const month = req.nextUrl.searchParams.get('saved');
   try {
     const db = await getDb();
-    const read = readerOf(db);
+    if (month !== null) {
+      if (!saved) return NextResponse.json({ error: 'Saved reports are for the manager of the department.' }, { status: 403, headers });
+      const report = savedReport(db, dept, month);
+      return report ? NextResponse.json(report, { headers }) : NextResponse.json({ error: 'There is no saved report for this month.' }, { status: 404, headers });
+    }
     const fiscalYear = fiscalYearOf(db);
     const today = dubaiDay();
     const period = periodOf(req.nextUrl.searchParams.get('period') || periodKey('month', today), today);
     if (!period) return NextResponse.json({ error: 'Choose a month, quarter or year that has started.' }, { status: 400, headers });
-    const ctx: DeptCtx = {
+    const data = deptData(db, dept, {
       today, period, fiscalYear, centre: hasOrganizationAccess(user),
       user: { username: auth.username, name: String(user.name || ''), dept: String(user.dept || ''), role: String(user.role || '') },
-    };
-    addSources(db, dept, ctx);
-    ctx.history = keptFigures(db, dept, period.spans[0].from, period.to);
-    const data = periodWords(entry.build(read, ctx), period);
-    data.period = { key: period.key, grain: period.grain, name: period.name, running: period.running, choices: choices(period.grain, today).map(({ key, name }) => ({ key, name })) };
-    data.budget = buildBudgetSnapshot(read, ctx, entry.budgetDepts, data.title, dept === 'finance' ? '/finance/budget' : 'my-budget');
+    });
+    if (saved) data.saved = savedReports(db, dept);
     return NextResponse.json(data, { headers });
   } catch (e) {
     console.error('[dept-dashboard] data unavailable', dept, e instanceof Error ? e.message : '');

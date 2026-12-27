@@ -54,9 +54,9 @@ export function Header() {
                 {myNotifs.length === 0 ? (
                   <div style={{ padding: '24px 16px', textAlign: 'center', fontSize: 12, color: 'var(--text-sub)' }}>No notifications yet</div>
                 ) : myNotifs.map(n => (
-                  <div key={n.id} style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', background: n.read ? 'transparent' : 'var(--row-hover)', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'flex-start' }} onClick={() => { markNotifRead(n.id); if ((n as { module?: string }).module === 'my-job') setActiveModule('my-job' as any); if (n.requestId) { if (n.type === 'letters') { setActiveModule('requests' as any); } else { setActiveModule('requests' as any); } setFocusRequestId(n.requestId); } setNotifOpen(false); }}>
+                  <div key={n.id} style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', background: n.read ? 'transparent' : 'var(--row-hover)', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'flex-start' }} onClick={() => { markNotifRead(n.id); if ((n as { module?: string }).module === 'my-job') setActiveModule('my-job' as any); if (n.requestId) { if (n.type === 'letters') { setActiveModule('requests' as any); } else { setActiveModule('requests' as any); } setFocusRequestId(n.requestId); } else if (/^\/(?!\/)/.test(n.link || '')) navigateTo(n.link!); setNotifOpen(false); }}>
                     <div style={{ width: 6, height: 6, borderRadius: '50%', background: n.read ? 'transparent' : 'var(--rust)', flexShrink: 0, marginTop: 5 }} />
-                    <div style={{ flex: 1, fontSize: 12, lineHeight: 1.4, color: n.read ? 'var(--text-sub)' : 'var(--text-main)' }}>{n.message}</div>
+                    <div style={{ flex: 1, fontSize: 12, lineHeight: 1.4, color: n.read ? 'var(--text-sub)' : 'var(--text-main)' }}>{lang === 'ar' && n.messageAr || n.message}</div>
                   </div>
                 ))}
               </div>

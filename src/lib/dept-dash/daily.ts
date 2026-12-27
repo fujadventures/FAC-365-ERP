@@ -66,7 +66,10 @@ let started = false;
 export function startDailyFigures(every = 60 * 60 * 1000) {
   if (started) return;
   started = true;
-  const tick = () => runDailyFigures().catch(cause => console.error('[dashboards] daily figures failed:', cause));
+  const tick = async () => {
+    await runDailyFigures().catch(cause => console.error('[dashboards] daily figures failed:', cause));
+    await import('./monthly').then(monthly => monthly.runMonthlyReports()).catch(cause => console.error('[dashboards] monthly reports failed:', cause));
+  };
   setTimeout(tick, 150 * 1000).unref?.();
   setInterval(tick, every).unref?.();
 }

@@ -7,9 +7,10 @@ import { text } from '@/lib/org-rules';
 import { alertSettings, saveWorkspaceRecord, settingsId } from '@/lib/workspace-records';
 import { sendNotices } from '@/lib/workspace-commands';
 import { runJourneys } from '@/lib/workspace-journeys';
+import { daySummaries } from '@/lib/workspace-summaries';
 import { updateRows } from '@/lib/workspace-updates';
 
-/* Journeys that start by themselves, and one email a day, only to people who turned it on, and only when something is new or must be confirmed. */
+/* Journeys that start by themselves, the summaries of the day and the week (workspace-summaries.ts), and one email a day, only to people who turned it on, and only when something is new or must be confirmed. */
 
 const MAX_LINES = 25;
 const FIRST_HOUR = 7;
@@ -48,6 +49,7 @@ export async function dailyJourneys(today = dubaiToday()): Promise<number> {
 let started = false;
 let running = false;
 let journeysOn = '';
+let summariesOn = '';
 /** Inside the ERP server: looks every half hour, and sends from 07:00. */
 export function startWorkspaceJobs(every = 30 * 60 * 1000) {
   if (started) return;
@@ -56,6 +58,8 @@ export function startWorkspaceJobs(every = 30 * 60 * 1000) {
     if (running || dubaiHour() < FIRST_HOUR) return;
     running = true;
     try { if (journeysOn !== dubaiToday()) { await dailyJourneys(); journeysOn = dubaiToday(); } } catch (cause) { console.error('[workspace] journeys failed:', cause); }
+    // Before the email, so that the email can carry the morning.
+    try { if (summariesOn !== dubaiToday()) { await daySummaries(dubaiToday(), dubaiHour()); summariesOn = dubaiToday(); } } catch (cause) { console.error('[workspace] summaries failed:', cause); }
     try { if (isEmailConfigured()) await sendDailyUpdates(); } catch (cause) { console.error('[workspace] daily emails failed:', cause); } finally { running = false; }
   };
   setTimeout(tick, 4 * 60 * 1000).unref?.();

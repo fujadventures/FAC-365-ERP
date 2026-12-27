@@ -101,6 +101,8 @@ export interface DeptData {
   note: L | null;
   /** The period on screen and the ones that can be chosen (added by the route). */
   period?: { key: string; grain: 'month' | 'quarter' | 'year'; name: L; running: boolean; choices: { key: string; name: L }[] };
+  /** Monthly reports the ERP kept, newest first. Only for the people who may read them. */
+  saved?: { key: string; name: L; madeOn: string }[];
   /** The department's own budget for the fiscal year (added by the route for every dashboard). */
   budget?: import('./budget').DeptBudget | null;
 }
