@@ -157,3 +157,12 @@ Approved design: 3 images shown to the owner on 27 December. One address per dep
 - After a change the dashboard sends `<dept>-records-changed`, so lists the module keeps loaded are read again.
 - "Quick actions" moved into the overview. "My work" has no period and no monthly report, because it is about today.
 - Home: "IT help" opens `/it` for people outside IT.
+
+## One row at the top (28 December 2026)
+
+The owner chose design 1 of 3 images. All 13 department dashboards: name, day and "Updated" on one side; Whole unit / My work,
+the period, Download and Refresh on the other.
+
+- `HeadMenu` in `DeptParts.tsx` opens the longer choices. Period: Month, Quarter, Year and the list. Download: Excel, PDF and the report of the period.
+- "Updated" is the time the figures were read, not the clock.
+- The greeting, the role words and the department description left the header. The first cards already say what waits.

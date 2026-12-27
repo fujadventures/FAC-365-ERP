@@ -35,7 +35,6 @@ describe('the manager', () => {
   it('opens on the whole unit: decisions, late work and people first, then the seven figures', async () => {
     await show(MANAGER);
     expect(screen.getByRole('button', { name: 'Whole unit' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/Manager view · 1 decision waits for you, 2 jobs are late/)).toBeInTheDocument();
     expect(document.querySelectorAll('[data-kpi]')).toHaveLength(7);
     const order = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
     expect(order.slice(0, 3)).toEqual(['Needs your decision', 'Late in the unit', 'Team workload']);
@@ -54,7 +53,9 @@ describe('the manager', () => {
     await show(MANAGER);
     fireEvent.click(screen.getByRole('button', { name: 'My work' }));
     expect(document.querySelectorAll('[data-kpi]')).toHaveLength(4);
-    expect(screen.queryByRole('group', { name: 'Period' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Period/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    expect(screen.getByRole('button', { name: /^Excel/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /report/i })).toBeNull();
   });
 });
@@ -64,7 +65,6 @@ describe('the officer', () => {
     erp.role = 'Employee';
     await show(OFFICER);
     expect(screen.getByRole('button', { name: 'My work' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/Officer view · 1 job is yours, 0 to finish today/)).toBeInTheDocument();
     expect(within(card('My jobs, in order')).getByRole('button', { name: 'Continue: My ticket' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Whole unit' }));
     expect(document.querySelectorAll('[data-kpi]')).toHaveLength(7);

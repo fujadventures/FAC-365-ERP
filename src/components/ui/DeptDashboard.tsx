@@ -10,7 +10,7 @@ import { money, openAt, type DeptData, type DeptKpi, type DeptPanel, type L } fr
 import { keepNames } from '@/i18n/sentence-case';
 import type { ModuleId } from '@/types';
 import DecisionDialog, { RESULT_AR, type Deciding } from './DecisionDialog';
-import { daysText, Icon, KpiCard, RowText, type IconName } from './DeptParts';
+import { daysText, HeadMenu, Icon, KpiCard, RowText, type IconName } from './DeptParts';
 import { OwnWork, UnitRow } from './DeptRoles';
 import { reqGroup, isOverdue, lastTouch, holderOf, catName } from './requestModel';
 
@@ -50,6 +50,8 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
 
   const [now, setNow] = useState(() => new Date());
   const [data, setData] = useState<DeptData | null>(null);
+  /** When the figures on the screen were read. */
+  const [readAt, setReadAt] = useState<Date | null>(null);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [alertOpen, setAlertOpen] = useState(true);
@@ -71,7 +73,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
     setError('');
     fetch(`/api/dashboard/dept/${encodeURIComponent(dept)}${period ? `?period=${period}` : ''}`, { credentials: 'same-origin', cache: 'no-store' })
       .then(async r => (r.ok ? r.json() : Promise.reject((await r.json().catch(() => ({})))?.error || r.status)))
-      .then(d => { if (alive) setData(d); })
+      .then(d => { if (alive) { setData(d); setReadAt(new Date()); } })
       .catch(e => { if (alive) setError(typeof e === 'string' ? e : t('Dashboard figures could not be loaded.', 'تعذّر تحميل أرقام لوحة المتابعة.')); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,20 +108,13 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
 
   if (!currentUser) return null;
 
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Dubai' }).format(now));
-  const greet = ar ? (hour < 12 ? 'صباح الخير' : 'مساء الخير') : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const dateLine = ar ? `${DAY_AR[now.getDay()]} ${now.getDate()} ${MONTH_AR[now.getMonth()]} ${now.getFullYear()}` : `${DAY_EN[now.getDay()]} ${now.getDate()} ${MONTH_LONG[now.getMonth()]} ${now.getFullYear()}`;
   const nDec = decisions.length;
   const work = data?.work;
   // Before the figures arrive the role on the account already says which view comes.
   const usual = data ? (data.manages || !data.member ? 'unit' : 'mine') : /manager|admin|supervisor/i.test(String(currentUser.role || '')) ? 'unit' : 'mine';
   const view = data && !work ? 'unit' : chosen || usual;
-  const n = (count: number, one: string, many: string) => count === 0 ? `no ${many}` : `${count} ${count === 1 ? one : many}`;
-  const role = !data ? '' : data.manages ? t('Manager view', 'عرض المدير') : data.member ? t('Officer view', 'عرض الموظف المختص') : '';
-  const summary = [role, !data ? '' : view === 'mine' && work
-    ? t(`${n(work.mine.open, 'job is', 'jobs are')} yours, ${work.mine.today} to finish today`, `أعمالك: ${work.mine.open}، يُنجز اليوم: ${work.mine.today}`)
-    : [t(nDec ? `${nDec} ${nDec === 1 ? 'decision waits' : 'decisions wait'} for you` : 'no decision waits for you', nDec ? `قرارات بانتظارك: ${nDec}` : 'لا قرار بانتظارك'), work?.unit ? t(n(work.unit.late, 'job is', 'jobs are') + ' late', `أعمال متأخرة: ${work.unit.late}`) : ''].filter(Boolean).join(t(', ', '، '))].filter(Boolean).join(' · ');
-  const asOf = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const updated = readAt ? `${String(readAt.getHours()).padStart(2, '0')}:${String(readAt.getMinutes()).padStart(2, '0')}` : '';
   const deadlines = data?.deadlines || [];
   const soon = deadlines.filter(d => d.days >= 0 && d.days <= 3);
   const alertText = [tl(data?.alert), w.lateDept.length ? (ar ? `${w.lateDept.length} طلب متأخر` : `${w.lateDept.length} ${w.lateDept.length === 1 ? 'request' : 'requests'} overdue`) : '', soon.length ? (ar ? `${soon.length} مواعيد خلال 3 أيام` : `${soon.length} ${soon.length === 1 ? 'deadline' : 'deadlines'} within 3 days`) : ''].filter(Boolean);
@@ -177,6 +172,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const either = (x: string | L) => typeof x === 'string' ? x : tl(x);
   const today = data?.today || '';
   const shown = data?.period;
+  const periodName = !shown ? '' : shown.grain === 'month' ? `${(ar ? MONTH_AR : MONTH_LONG)[Number(shown.key.slice(5, 7)) - 1]} ${shown.key.slice(0, 4)}` : tl(shown.name);
   const pickGrain = (grain: 'month' | 'quarter' | 'year') => setPeriod(grain === 'month' ? '' : periodKey(grain, today));
   const shortDay = (iso: string, arabic: boolean) => `${Number(iso.slice(8, 10))} ${(arabic ? MONTH_AR : MONTH_EN)[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
   const firstReport = (() => { const [y, m] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))]; const day = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`; return { en: shortDay(day, false), ar: shortDay(day, true) }; })();
@@ -231,27 +227,29 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
 
   return (
     <div className="h360" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'} data-dept={dept}>
-      <header className="h-head">
+      <header className="h-head h-one">
         <div>
           <h1>{data ? tl(data.title) : '\u00a0'}</h1>
-          <p className="h-sub">{greet}{myName ? (ar ? '، ' : ', ') + myName : ''} · {dateLine}{summary && ` · ${summary}`}</p>
+          <p className="h-sub">{dateLine}{updated && ` · ${t('Updated', 'آخر تحديث')} ${updated}`}</p>
         </div>
-        <p className="h-asof">{t(`Data as of today ${asOf}, from records in the system`, `البيانات حتى اليوم ${asOf}، من سجلات النظام`)}</p>
+        <div className="h-ctl" role="toolbar" aria-label={t('Dashboard actions', 'إجراءات لوحة المتابعة')}>
+          {work && <div className="h-seg" role="group" aria-label={t('View', 'العرض')}>
+            {(['unit', 'mine'] as const).map(v => <button type="button" key={v} aria-pressed={view === v} onClick={() => setChosen(v)}>{v === 'unit' ? t('Whole unit', 'الوحدة كاملة') : t('My work', 'عملي')}</button>)}
+          </div>}
+          {view === 'unit' && shown && <HeadMenu icon="cal" text={periodName} label={`${t('Period', 'الفترة')}: ${periodName}`}>{close => <>
+            <div className="h-seg" role="group" aria-label={t('Length of the period', 'مدة الفترة')}>
+              {(['month', 'quarter', 'year'] as const).map(g => <button type="button" key={g} aria-pressed={shown.grain === g} onClick={() => pickGrain(g)}>{g === 'month' ? t('Month', 'شهر') : g === 'quarter' ? t('Quarter', 'ربع') : t('Year', 'سنة')}</button>)}
+            </div>
+            <div className="h-when" role="group" aria-label={t('Choose the period', 'اختر الفترة')}>{shown.choices.map(c => <button type="button" key={c.key} aria-pressed={c.key === shown.key} onClick={() => { setPeriod(c.key); close(); }}>{tl(c.name)}</button>)}</div>
+          </>}</HeadMenu>}
+          <HeadMenu icon="download" text={making ? t('Preparing…', 'جارٍ الإعداد…') : t('Download', 'تنزيل')} disabled={!data || making}>{close => <div className="h-get">
+            <button type="button" onClick={() => { close(); exportCsv(); }}><b>Excel</b><em>{view === 'mine' ? t('The list of your jobs', 'قائمة أعمالك') : t('All figures as a table', 'كل الأرقام في جدول')}</em></button>
+            <button type="button" onClick={() => { close(); window.print(); }}><b>PDF</b><em>{t('This page as you see it', 'هذه الصفحة كما تراها')}</em></button>
+            {view === 'unit' && shown && <button type="button" onClick={() => { close(); report(); }}><b>{tl(reportTitle(shown.grain))}</b><em>{t('A finished PDF for', 'ملف PDF جاهز لـ')} {periodName}</em></button>}
+          </div>}</HeadMenu>
+          <button type="button" className="h-btn h-sq" aria-label={t('Refresh', 'تحديث')} title={t('Refresh', 'تحديث')} onClick={refresh}><Icon name="refresh" /></button>
+        </div>
       </header>
-      <div className="h-ctl" role="toolbar" aria-label={t('Dashboard actions', 'إجراءات لوحة المتابعة')}>
-        {work && <div className="h-seg" role="group" aria-label={t('View', 'العرض')}>
-          {(['unit', 'mine'] as const).map(v => <button type="button" key={v} aria-pressed={view === v} onClick={() => setChosen(v)}>{v === 'unit' ? t('Whole unit', 'الوحدة كاملة') : t('My work', 'عملي')}</button>)}
-        </div>}
-        {view === 'unit' && <><div className="h-seg" role="group" aria-label={t('Period', 'الفترة')}>
-          {(['month', 'quarter', 'year'] as const).map(g => <button type="button" key={g} aria-pressed={(shown?.grain || 'month') === g} disabled={!data} onClick={() => pickGrain(g)}>{g === 'month' ? t('Month', 'شهر') : g === 'quarter' ? t('Quarter', 'ربع') : t('Year', 'سنة')}</button>)}
-        </div>
-        {shown && <select className="h-btn" aria-label={t('Choose the period', 'اختر الفترة')} value={shown.key} onChange={ev => setPeriod(ev.target.value)}>{shown.choices.map(c => <option key={c.key} value={c.key}>{tl(c.name)}</option>)}</select>}</>}
-        <span className="h-grow" />
-        <button type="button" className="h-btn" onClick={refresh}><Icon name="refresh" />{t('Refresh', 'تحديث')}</button>
-        <button type="button" className="h-btn h-xls" onClick={exportCsv} disabled={!data}><Icon name="file" />Excel</button>
-        <button type="button" className="h-btn h-pdf" onClick={() => window.print()}><Icon name="file" />PDF</button>
-        {view === 'unit' && <button type="button" className="h-btn h-report" onClick={report} disabled={!shown || making}><Icon name="file" />{making ? t('Preparing…', 'جارٍ الإعداد…') : tl(reportTitle(shown?.grain || 'month'))}</button>}
-      </div>
 
       {error && <p className="h-err" role="alert">{error} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
       {said && <p className="h-past" role="status">{said}</p>}

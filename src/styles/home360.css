@@ -258,7 +258,6 @@ body:has(.h360) #app header.topbar :is(.icon-btn,.lang-select):hover{background:
 .h360 .h-r1{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .h360 .h-brow4{grid-template-columns:minmax(110px,1.15fr) minmax(0,1.5fr) auto auto}
 .h360 .h-brow4 em{font-style:normal;font-size:12px;white-space:nowrap}
-.h360 .h-ctl .h-dsub{margin:0;align-self:center}
 .h360 .h-dnote{display:flex;gap:12px;align-items:center}
 @media (max-width:900px){.h360 .h-r2{grid-template-columns:1fr}}
 .h360 .h-brow4>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -273,14 +272,12 @@ body:has(.h360) #app header.topbar :is(.icon-btn,.lang-select):hover{background:
 .h360 .h-ktr i{flex:1;border-radius:2px;background:#C9C0A3}.h360 .h-ktr i:last-child{background:var(--ocean)}
 .h360 .h-kbar{display:block;height:6px;border-radius:999px;background:#ECE9E1;overflow:hidden;margin-block-start:auto}
 .h360 .h-kbar i{display:block;height:100%;border-radius:999px;background:var(--ocean)}.h360 .h-kbar .h-kover{background:var(--crit)}
-#app #content .h360 .h-report,.h360 .h-report{background:var(--sun);border-color:var(--sun);color:#fff}
-.h360 .h-report:hover{background:#8F481C}.h360 .h-btn:disabled{opacity:.55;cursor:default}
+.h360 .h-btn:disabled{opacity:.55;cursor:default}
 .h360 .h-past{margin:0;padding:9px 14px;border-radius:12px;background:#E3EEF3;color:var(--ocean);font-size:13px;font-weight:600}
 .h360 .h-bare ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
 .h360 .h-bare li{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 12px;border-radius:12px;background:var(--fill);font-size:12px;color:var(--mute)}
 .h360 .h-bare li b{font-size:13px;color:var(--ink)}
 @media print{.h360 .h-kpis{grid-template-columns:repeat(4,1fr)}}
-.h360 .h-ctl>.h-sub{flex:0 1 auto;min-width:0;max-width:230px}
 #app #content .h360 .h-bare .h-link,.h360 .h-bare .h-link{padding:0;min-height:0;height:auto}
 /* On a phone each panel takes the full width, so its bars and notes stay on the screen. */
 @media (max-width:560px){.h360 .h-r3{grid-template-columns:minmax(0,1fr)}}
@@ -345,3 +342,16 @@ body:has(.h360[data-dept]) .fac-module-heading{display:none!important}
 @media (max-width:1100px){.h360 .h-k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.h360 .h-k3{grid-template-columns:minmax(0,1fr)}.h360 .h-k3 .h-kpi{min-height:0}.h360 .h-team .h-who{min-height:32px}}
 @media (max-width:900px){.h360 .h-seg{height:auto;min-height:36px;align-items:center}}
+/* The top of a department dashboard: its name and four controls in one row. The longer choices open under their button. */
+.h360 .h-one{align-items:center}
+.h360 .h-one .h-ctl{align-items:center}
+#app #content .h360 .h-sq,.h360 .h-sq{width:36px;padding:0;justify-content:center}
+.h360 .h-menu{position:relative}
+.h360 .h-pop{position:absolute;inset-block-start:calc(100% + 6px);inset-inline-end:0;z-index:30;width:264px;padding:10px;display:grid;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 40px -16px rgba(39,37,31,.35)}
+.h360 .h-pop .h-seg{background:var(--fill);justify-content:stretch}.h360 .h-pop .h-seg button{flex:1}
+.h360 .h-when{display:grid;grid-template-columns:1fr 1fr;gap:4px}.h360 .h-get{display:grid;gap:4px}
+#app #content .h360 .h-when button,#app #content .h360 .h-get button,.h360 .h-when button,.h360 .h-get button{display:block;min-height:36px;height:auto;padding:8px 10px;border:0;border-radius:10px!important;background:transparent;color:var(--ink);font-size:13px!important;font-weight:600;text-align:start;white-space:normal}
+#app #content .h360 .h-when button:hover,#app #content .h360 .h-get button:hover{background:var(--fill)}
+#app #content .h360 .h-when button[aria-pressed="true"]{background:var(--ocean);color:#fff}
+.h360 .h-get b,.h360 .h-get em{display:block}.h360 .h-get em{font-style:normal;font-weight:400;font-size:12px;color:var(--mute)}
+@media (max-width:560px){.h360 .h-one .h-ctl{position:relative;width:100%}.h360 .h-menu{position:static}.h360 .h-pop{inset-inline:0;width:auto}.h360 .h-when button,.h360 .h-get button{min-height:44px}}

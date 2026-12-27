@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { deltaText } from '@/lib/dept-dash/report';
 import type { DeptKpi, L } from '@/lib/dept-dash/core';
 
@@ -33,6 +34,8 @@ export const ICONS = {
   file: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5zM14 3v5h5',
   alert: 'M12 9v4M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
   x: 'M6 6l12 12M18 6 6 18',
+  down: 'M6 9l6 6 6-6',
+  download: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14',
   info: 'M12 8v4M12 16h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
 } as const;
 export type IconName = keyof typeof ICONS;
@@ -64,4 +67,21 @@ export const daysText = (n: number, ar: boolean) => n === 0 ? (ar ? 'اليوم'
 export function RowText({ title, meta, open }: { title: string; meta: string; open?: () => void }) {
   const lines = <><b>{title}</b><em>{meta}</em></>;
   return <div>{open ? <button type="button" className="h-row" onClick={open}>{lines}</button> : lines}</div>;
+}
+
+/** A button that opens a small panel under it. Escape and a click elsewhere close it. */
+export function HeadMenu({ icon, text, label, disabled, children }: { icon: IconName; text: string; label?: string; disabled?: boolean; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus(); } };
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('keydown', key); document.addEventListener('mousedown', away); document.addEventListener('focusin', away);
+    return () => { document.removeEventListener('keydown', key); document.removeEventListener('mousedown', away); document.removeEventListener('focusin', away); };
+  }, [open]);
+  return <div className="h-menu" ref={box}>
+    <button type="button" className="h-btn" ref={button} aria-label={label} aria-expanded={open} disabled={disabled} onClick={() => setOpen(x => !x)}><Icon name={icon} />{text}<Icon name="down" size={16} /></button>
+    {open && <div className="h-pop">{children(() => { setOpen(false); button.current?.focus(); })}</div>}
+  </div>;
 }
