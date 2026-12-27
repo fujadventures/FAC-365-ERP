@@ -145,10 +145,11 @@ Approved design: 3 images shown to the owner on 27 December. One address per dep
 
 | Reader | First view | Where it is built |
 |---|---|---|
-| Manager of the department, organisation manager | **Whole unit**: Needs your decision, Late in the unit, Team workload, then the 7 figures and the overview | `UnitRow` in `DeptRoles.tsx` |
+| Manager of the department, organisation manager | **Whole unit**: the 7 figures, the alert, then Needs your decision, Late in the unit, Team workload, and the overview | `UnitRow` in `DeptRoles.tsx` |
 | Officer of the department | **My work**: 4 figures, My jobs in order, Not assigned yet, Waiting for others. "Whole unit" shows the figures | `OwnWork` in `DeptRoles.tsx` |
 | Everybody else | **My view**: own requests to the department, ways to ask it, notices and guides. No figure of the department | `DeptStaff`, `/api/dashboard/dept/<id>/mine` |
 
+- The 7 figures stand straight under the title, as in the approved dashboards. Owner's decision, 28 December 2026: the three cards had been put above them.
 - `src/lib/dept-dash/work.ts` turns each register into one list of jobs (`deptJobs`) and cuts it to the reader (`unitWork`).
   Nothing is stored. Names and jobs of other people leave the server only for a manager.
 - Take and Remind send the owning module's own command. A job that cannot be taken that way has "Open". A manager gives a job on its own page.

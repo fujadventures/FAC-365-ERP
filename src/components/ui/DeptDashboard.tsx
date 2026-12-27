@@ -261,7 +261,11 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
         {work ? <OwnWork work={work} {...shared} /> : <section className="h-kpis h-k4" aria-label={t('My figures', 'أرقامي')}>{blank(4)}</section>}
       </> : <>
       {shown && !shown.running && <p className="h-past" role="status">{t(`Showing ${shown.name.en}. Cards marked Today, the lists, deadlines and budget show today's position.`, `تعرض ${shown.name.ar}. البطاقات المشار إليها بـ«اليوم» والقوائم والمواعيد والميزانية تعرض وضع اليوم.`)}</p>}
-      {work?.unit && <UnitRow unit={work.unit} decisions={decisionCard} {...shared} />}
+      <section className="h-kpis" aria-label={t('Key figures', 'الأرقام الرئيسية')}>
+        {data ? data.kpis.map(k => (
+          <KpiCard key={k.key} k={k} ar={ar} open={k.go && canOpen(currentUser, k.go, dept) ? () => go(k.go!) : undefined} />
+        )) : blank(7)}
+      </section>
       {alertText.length > 0 && alertOpen && (
         <div className="h-alert" role="status">
           <span className="h-aic"><Icon name="alert" /></span>
@@ -271,12 +275,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
         </div>
       )}
       {data?.note && <div className="h-card h-note h-dnote"><span className="h-nic"><Icon name="info" size={22} /></span><p className="h-def">{tl(data.note)}</p></div>}
-
-      <section className="h-kpis" aria-label={t('Key figures', 'الأرقام الرئيسية')}>
-        {data ? data.kpis.map(k => (
-          <KpiCard key={k.key} k={k} ar={ar} open={k.go && canOpen(currentUser, k.go, dept) ? () => go(k.go!) : undefined} />
-        )) : blank(7)}
-      </section>
+      {work?.unit && <UnitRow unit={work.unit} decisions={decisionCard} {...shared} />}
 
       <h2 className="h-sec">{data ? (ar ? `نظرة على ${data.title.ar}` : `${data.title.en} overview`) : '\u00a0'} <small>{t('Every figure from department records', 'كل رقم من سجلات الوحدة')}</small></h2>
       {rows.map((r, i) => <section key={i} className={r.length === 3 ? 'h-r3' : r.length === 2 ? 'h-r2' : 'h-r1'}>{r}</section>)}

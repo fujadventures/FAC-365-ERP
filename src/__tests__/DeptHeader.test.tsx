@@ -18,8 +18,8 @@ const answer = (key: string) => {
     period: { key: p.key, grain: p.grain, running: p.running, name: p.name, choices: choices(p.grain, TODAY).map(c => ({ key: c.key, name: c.name })) } } as unknown as DeptData;
 };
 const asked = vi.fn();
-const show = async () => {
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => { asked(url); return new Response(JSON.stringify(answer(new URL(url, 'http://x').searchParams.get('period') || '2026-12'))); }));
+const show = async (more: object = {}) => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => { asked(url); return new Response(JSON.stringify({ ...answer(new URL(url, 'http://x').searchParams.get('period') || '2026-12'), ...more })); }));
   render(<DeptDashboard dept="it" actions={[]} />);
   await screen.findByText('Figure 0');
 };
@@ -36,6 +36,11 @@ describe('the top of a department dashboard', () => {
     expect(head).toHaveTextContent('Monday 28 December 2026 · Updated 09:14');
     expect(within(head).getAllByRole('button').map(b => b.getAttribute('aria-label') || b.textContent)).toEqual(['Period: December 2026', 'Download', 'Refresh']);
     expect(head).not.toHaveTextContent('Tickets and systems');
+  });
+  it('has the figures straight under the title, then the alert, then the work of the unit', async () => {
+    await show({ alert: L('1 ticket is late'), work: { mine: { jobs: [], open: 0, waiting: [], late: 0, today: 0, doneWeek: 0, doneLast: 0 }, free: [], freeCount: 0, unit: { jobs: [], late: 0, unassigned: 0, people: [] } } });
+    const parts = [...document.querySelector('.h360')!.children];
+    expect(parts.slice(0, 4).map(e => e.getAttribute('aria-label') || e.className)).toEqual(['h-head h-one', 'Key figures', 'h-alert', 'What needs you']);
   });
   it('says when the figures were read, not what time it is now', async () => {
     await show();
