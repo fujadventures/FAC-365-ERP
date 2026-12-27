@@ -77,8 +77,18 @@ function detailTable(rows: { label: string; value: string }[]): string {
   return `<div class="details"><table>${rows.map(r => `<tr><td>${r.label}</td><td>${r.value}</td></tr>`).join('')}</table></div>`;
 }
 
-function btn(text: string, url?: string): string {
-  return `<div class="btn-block"><a class="btn" href="${url || '#'}">${text}</a></div>`;
+/**
+ * A button that opens an ERP page. A mailbox needs the full address, so the
+ * button is left out when the server address is not set (or is not a web address).
+ * `path` must be a route of the app: see EmailButtonLinks.test.ts.
+ * `openId` names one record; pages built on PageV2 open it, others ignore it.
+ */
+function btn(text: string, path: string, openId?: string): string {
+  let url: URL;
+  try { url = new URL(path, process.env.NEXT_PUBLIC_APP_URL?.trim()); } catch { return ''; }
+  if (!/^https?:$/.test(url.protocol)) return '';
+  const href = url.href + (openId ? `?open=${encodeURIComponent(openId)}` : '');
+  return `<div class="btn-block"><a class="btn" href="${href}">${text}</a></div>`;
 }
 
 function infoCard(text: string): string {
@@ -102,7 +112,7 @@ export function requestSubmitted(empName: string, reqId: string, reqType: string
       { label: 'Status', value: statusBadge(status) },
     ])}
     <p style="font-size:14px;color:${MUTED}">You will receive another notification once your request has been reviewed.</p>
-    ${btn('View Request', `#/requests/${reqId}`)}
+    ${btn('View Request', '/requests', reqId)}
   `);
 }
 
@@ -124,7 +134,7 @@ export function managerApprovalRequired(mgrName: string, empName: string, empDep
       { label: 'Action Required', value: '<span style="color:#b83128;font-weight:600">Approve or Reject</span>' },
     ])}
     ${infoCard('Please log in to the ERP system to review the request details and approve or reject it.')}
-    ${btn('Review & Approve', `#/requests/${reqId}`)}
+    ${btn('Review & Approve', '/requests', reqId)}
   `);
 }
 
@@ -145,7 +155,7 @@ export function requestApproved(empName: string, reqId: string, reqType: string,
       { label: 'Status', value: statusBadge('Approved') },
     ])}
     ${infoCard('The next steps will be processed by the relevant department. You will be updated as your request progresses.')}
-    ${btn('View Request', `#/requests/${reqId}`)}
+    ${btn('View Request', '/requests', reqId)}
   `);
 }
 
@@ -166,7 +176,7 @@ export function requestRejected(empName: string, reqId: string, reqType: string,
     ])}
     ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
     <p style="font-size:14px;color:${MUTED}">You may submit a new request after addressing the comments above, if applicable.</p>
-    ${btn('View Details', `#/requests/${reqId}`)}
+    ${btn('View Details', '/requests', reqId)}
   `);
 }
 
@@ -187,7 +197,7 @@ export function requestCompleted(empName: string, reqId: string, reqType: string
       { label: 'Status', value: statusBadge('Completed') },
     ])}
     <p style="font-size:14px;color:${MUTED}">If you have any questions about the completed work, please contact the relevant department.</p>
-    ${btn('View Details', `#/requests/${reqId}`)}
+    ${btn('View Details', '/requests', reqId)}
   `);
 }
 
@@ -208,7 +218,7 @@ export function assetAssigned(empName: string, assetName: string, assetTag: stri
       ...(returnDate ? [{ label: 'Return Date', value: returnDate }] : []),
     ])}
     ${infoCard('Please take care of the assigned asset. Report any damages or issues to the Asset Management team immediately.')}
-    ${btn('View Asset Details', `#/assets`)}
+    ${btn('View Asset Details', '/assets')}
   `);
 }
 
@@ -228,7 +238,7 @@ export function itTicketCreated(empName: string, ticketNo: string, priority: str
       { label: 'Status', value: statusBadge(status) },
     ])}
     <p style="font-size:14px;color:${MUTED}">The IT team will work on your ticket. You will receive updates as progress is made.</p>
-    ${btn('View Ticket', `#/it/tickets/${ticketNo}`)}
+    ${btn('View Ticket', '/it/tickets', ticketNo)}
   `);
 }
 
@@ -247,7 +257,7 @@ export function itTicketAssigned(empName: string, ticketNo: string, engineerName
       { label: 'Priority', value: statusBadge(priority) },
       { label: 'Status', value: statusBadge('In Progress') },
     ])}
-    ${btn('Track Progress', `#/it/tickets/${ticketNo}`)}
+    ${btn('Track Progress', '/it/tickets', ticketNo)}
   `);
 }
 
@@ -267,7 +277,7 @@ export function itTicketResolved(empName: string, ticketNo: string, resolution: 
     ])}
     ${resolution ? infoCard(`Resolution: ${resolution}`) : ''}
     <p style="font-size:14px;color:${MUTED}">If your issue is not fully resolved, please reply to reopen the ticket.</p>
-    ${btn('View Ticket', `#/it/tickets/${ticketNo}`)}
+    ${btn('View Ticket', '/it/tickets', ticketNo)}
   `);
 }
 
@@ -287,7 +297,7 @@ export function systemMaintenance(empName: string, startTime: string, endTime: s
     ])}
     ${details ? infoCard(details) : ''}
     <p style="font-size:14px;color:#b83128;font-weight:600">The ERP system may be unavailable during this period. Please save your work before the maintenance window.</p>
-    ${btn('View Schedule', `#/notifications`)}
+    ${btn('View Schedule', '/hr-announcements')}
   `);
 }
 
@@ -308,7 +318,7 @@ export function leaveApproved(empName: string, leaveType: string, startDate: str
       { label: 'Status', value: statusBadge('Approved') },
     ])}
     ${infoCard('Please ensure a proper handover of your responsibilities before your leave starts.')}
-    ${btn('View Leave Details', `#/hr/leave`)}
+    ${btn('View Leave Details', '/hr/self-service')}
   `);
 }
 
@@ -328,7 +338,7 @@ export function leaveCancelled(empName: string, leaveType: string, startDate: st
       { label: 'Status', value: statusBadge('Cancelled') },
     ])}
     <p style="font-size:14px;color:${MUTED}">If you believe this was done in error, please contact your manager or HR.</p>
-    ${btn('View Details', `#/hr/leave`)}
+    ${btn('View Details', '/hr/self-service')}
   `);
 }
 
@@ -349,7 +359,7 @@ export function attendanceNotification(empName: string, notificationType: string
       { label: 'Date', value: date },
     ])}
     <p style="font-size:14px;color:${MUTED}">Please log in to the ERP system to view details or submit a justification.</p>
-    ${btn('View Attendance', `#/hr/attendance`)}
+    ${btn('View Attendance', '/hr/self-service')}
   `);
 }
 
@@ -367,7 +377,7 @@ export function salarySlipAvailable(empName: string, month: string, year: number
       { label: 'Status', value: statusBadge('Processed') },
     ])}
     ${infoCard('You can download your salary slip from the HR &gt; Payroll section of the ERP portal.')}
-    ${btn('Download Salary Slip', `#/hr/payroll`)}
+    ${btn('Download Salary Slip', '/hr/self-service')}
   `);
 }
 
@@ -387,7 +397,7 @@ export function probationConfirmation(empName: string, dept: string, joinDate: s
       { label: 'Status', value: statusBadge('In Progress') },
     ])}
     ${infoCard('Your manager will be conducting a performance review to confirm your permanent employment status.')}
-    ${btn('View Details', `#/hr/employees`)}
+    ${btn('View Details', '/hr/self-service')}
   `);
 }
 
@@ -408,7 +418,7 @@ export function documentExpiry(empName: string, docName: string, expiryDate: str
       { label: 'Days Remaining', value: `<span style="color:${color};font-weight:700;font-size:16px">${daysLeft}</span>` },
       { label: 'Urgency', value: daysLeft <= 7 ? statusBadge('Overdue') : daysLeft <= 30 ? statusBadge('Pending') : statusBadge('Info') },
     ])}
-    ${btn('View Documents', `#/hr/documents`)}
+    ${btn('View Documents', '/hr/self-service')}
   `);
 }
 
@@ -445,7 +455,7 @@ export function announcement(title: string, bodyText: string, category: string, 
       { label: 'Category', value: category },
     ])}
     <p style="font-size:14px;color:${MUTED}">Please check the ERP portal for more information.</p>
-    ${btn('View Full Announcement', `#/notifications`)}
+    ${btn('View Full Announcement', '/hr-announcements')}
   `);
 }
 
@@ -471,7 +481,7 @@ export function purchaseRequestStage(empName: string, reqId: string, stage: stri
     ])}
     ${stageDescription ? infoCard(stageDescription) : ''}
     <p style="font-size:14px;color:${MUTED}">You will be notified at each stage of the procurement process.</p>
-    ${btn('Track Purchase Request', `#/finance/purchases/${reqId}`)}
+    ${btn('Track Purchase Request', '/finance/purchase-requests')}
   `);
 }
 
@@ -491,7 +501,7 @@ export function expenseClaimSubmitted(empName: string, claimId: string, amount: 
       { label: 'Submitted On', value: date },
       { label: 'Status', value: statusBadge('Pending') },
     ])}
-    ${btn('View Claim', `#/finance/expenses/${claimId}`)}
+    ${btn('View Claim', '/finance/requests', claimId)}
   `);
 }
 
@@ -513,7 +523,7 @@ export function paymentApproved(empName: string, refId: string, refType: string,
       { label: 'Status', value: statusBadge('Approved') },
     ])}
     <p style="font-size:14px;color:${MUTED}">Payment will be processed according to the standard payment cycle.</p>
-    ${btn('View Details', `#/finance`)}
+    ${btn('View Details', '/finance')}
   `);
 }
 
@@ -533,7 +543,7 @@ export function invoiceReady(empName: string, invoiceNo: string, amount: string,
       { label: 'Due Date', value: dueDate },
       { label: 'Status', value: statusBadge('Pending') },
     ])}
-    ${btn('View Invoice', `#/finance/invoices/${invoiceNo}`)}
+    ${btn('View Invoice', '/finance/receivables')}
   `);
 }
 
@@ -554,7 +564,7 @@ export function assetRequestSubmitted(empName: string, requestId: string, assetC
       { label: 'Submitted On', value: date },
       { label: 'Status', value: statusBadge('Pending') },
     ])}
-    ${btn('View Request', `#/assets/requests/${requestId}`)}
+    ${btn('View Request', '/assets/requests', requestId)}
   `);
 }
 
@@ -573,7 +583,7 @@ export function assetRequestApproved(empName: string, requestId: string, assetCa
       { label: 'Approved By', value: approvedBy },
       { label: 'Status', value: statusBadge('Approved') },
     ])}
-    ${btn('View Status', `#/assets/requests/${requestId}`)}
+    ${btn('View Status', '/assets/requests', requestId)}
   `);
 }
 
@@ -593,7 +603,7 @@ export function assetReturnReminder(empName: string, assetName: string, assetTag
       { label: 'Status', value: statusBadge('Overdue') },
     ])}
     ${infoCard('Please return the asset to the Asset Management team by the due date to avoid any penalties.')}
-    ${btn('View Asset Details', `#/assets`)}
+    ${btn('View Asset Details', '/assets')}
   `);
 }
 
@@ -614,7 +624,7 @@ export function warrantyExpiry(empName: string, assetName: string, assetTag: str
       { label: 'Days Remaining', value: `<span style="color:${color};font-weight:700">${daysLeft}</span>` },
     ])}
     <p style="font-size:14px;color:${MUTED}">Please arrange for any warranty claims or service contracts before the expiry date.</p>
-    ${btn('View Asset', `#/assets`)}
+    ${btn('View Asset', '/assets')}
   `);
 }
 
@@ -636,7 +646,7 @@ export function vehicleBookingConfirmed(empName: string, bookingId: string, vehi
       { label: 'Status', value: statusBadge('Booked') },
     ])}
     ${infoCard('Please ensure the vehicle is returned on time and in good condition. Report any issues immediately.')}
-    ${btn('View Booking', `#/admin/vehicle-bookings`)}
+    ${btn('View Booking', '/requests')}
   `);
 }
 
@@ -656,7 +666,7 @@ export function meetingRoomConfirmed(empName: string, room: string, date: string
       { label: 'Time', value: `${startTime} &mdash; ${endTime}` },
       { label: 'Status', value: statusBadge('Booked') },
     ])}
-    ${btn('View Booking', `#/admin/meetings`)}
+    ${btn('View Booking', '/administration/meetings')}
   `);
 }
 
@@ -677,7 +687,7 @@ export function visitorApproved(empName: string, visitorName: string, company: s
       { label: 'Status', value: statusBadge('Approved') },
     ])}
     ${infoCard('Please inform your visitor to bring a valid ID for registration at the reception.')}
-    ${btn('View Details', `#/admin/visitors`)}
+    ${btn('Open Requests', '/requests')}
   `);
 }
 
@@ -701,7 +711,7 @@ export function loginAlert(name: string, username: string, time: string, dept: s
     <div style="background:#fef2f0;border-radius:8px;padding:12px 16px;margin:16px 0;border-left:4px solid #b83128">
       <p style="font-size:14px;color:#b83128;font-weight:600">If this was not you, please contact IT immediately at it@fujairahadventures.ae.</p>
     </div>
-    ${btn('Review Account Activity', `#/profile`)}
+    ${btn('Open the ERP', '/dashboard')}
   `);
 }
 
@@ -722,7 +732,7 @@ export function newUserCreated(adminName: string, newUsername: string, newName: 
       { label: 'Status', value: statusBadge('Active') },
     ])}
     <p style="font-size:14px;color:${MUTED}">Please ensure the new user receives their login credentials securely through the standard onboarding process.</p>
-    ${btn('View User Details', `#/admin/users`)}
+    ${btn('View User Details', '/hr/users')}
   `);
 }
 
@@ -741,7 +751,7 @@ export function employeeDocumentsExpiring(empName: string, docs: { name: string;
       ${docs.map(d => `<tr><td>${d.name}</td><td>${d.expiryDate}</td><td><span style="color:${d.daysLeft <= 7 ? '#b83128' : d.daysLeft <= 30 ? '#914103' : '#005172'};font-weight:700">${d.daysLeft}</span></td></tr>`).join('')}
     </table></div>
     ${urgentCount > 0 ? `<div style="background:#fef2f0;border-radius:8px;padding:12px 16px;margin:16px 0;border-left:4px solid #b83128"><p style="font-size:14px;color:#b83128;font-weight:600">${urgentCount} document(s) require immediate attention.</p></div>` : ''}
-    ${btn('View All Documents', `#/hr/documents`)}
+    ${btn('View All Documents', '/hr/self-service')}
   `);
 }
 
@@ -757,7 +767,7 @@ export function officeAnnouncement(title: string, bodyText: string, date: string
       { label: 'Date', value: date },
       { label: 'Department', value: category },
     ])}
-    ${btn('View Details', `#/notifications`)}
+    ${btn('View Details', '/hr-announcements')}
   `);
 }
 
@@ -775,7 +785,7 @@ export function itTicketUpdate(empName: string, ticketNo: string, newStatus: str
       { label: 'New Status', value: statusBadge(newStatus) },
     ])}
     ${updateMsg ? infoCard(updateMsg) : ''}
-    ${btn('View Ticket', `#/it/tickets/${ticketNo}`)}
+    ${btn('View Ticket', '/it/tickets', ticketNo)}
   `);
 }
 
@@ -795,7 +805,7 @@ export function workReportSubmitted(empName: string, reportNo: string, periodTyp
       { label: 'Status', value: statusBadge('Pending Administration Review') },
     ])}
     <p style="font-size:14px;color:${MUTED}">The report is awaiting review by the Administration Department. Please verify the content and forward it to the assigned Manager.</p>
-    ${btn('Open My Work Reports', '#/my-work-reports')}
+    ${btn('Open My Work Reports', '/my-work-reports')}
   `);
 }
 
@@ -812,7 +822,7 @@ export function workReportReturned(empName: string, reportNo: string, period: st
     ])}
     ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
     <p style="font-size:14px;color:${MUTED}">Please update the report and resubmit it. Previous review history is preserved.</p>
-    ${btn('Open My Work Reports', '#/my-work-reports')}
+    ${btn('Open My Work Reports', '/my-work-reports')}
   `);
 }
 
@@ -828,7 +838,7 @@ export function workReportForwarded(mgrName: string, empName: string, reportNo: 
       { label: 'Status', value: statusBadge('Pending Manager Approval') },
     ])}
     <p style="font-size:14px;color:${MUTED}">Please review the report and approve, reject, or return it for revision.</p>
-    ${btn('Open My Work Reports', '#/my-work-reports')}
+    ${btn('Open My Work Reports', '/my-work-reports')}
   `);
 }
 
@@ -845,7 +855,7 @@ export function workReportApproved(empName: string, reportNo: string, period: st
       { label: 'Decision Date', value: date },
       { label: 'Status', value: statusBadge('Approved') },
     ])}
-    ${btn('Open My Work Reports', '#/my-work-reports')}
+    ${btn('Open My Work Reports', '/my-work-reports')}
   `);
 }
 
@@ -863,7 +873,7 @@ export function workReportRejected(empName: string, reportNo: string, period: st
     ])}
     ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
     <p style="font-size:14px;color:${MUTED}">Please contact your Manager or the Administration Department if you believe this was a mistake.</p>
-    ${btn('Open My Work Reports', '#/my-work-reports')}
+    ${btn('Open My Work Reports', '/my-work-reports')}
   `);
 }
 
@@ -880,7 +890,7 @@ export function workReportManagerReturned(empName: string, reportNo: string, per
     ])}
     ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
     <p style="font-size:14px;color:${MUTED}">Please revise the report and resubmit it. Your previous submission history remains attached.</p>
-    ${btn('Open My Work Reports', '#/my-work-reports')}
+    ${btn('Open My Work Reports', '/my-work-reports')}
   `);
 }
 
@@ -897,7 +907,7 @@ export function workReportDeadlineReminder(empName: string, periodType: string, 
       { label: 'Reporting Period', value: period },
       { label: 'Deadline', value: kind === 'overdue' ? 'Overdue — submit now' : deadline },
     ])}
-    ${btn('Open My Work Reports', '#/my-work-reports')}
+    ${btn('Open My Work Reports', '/my-work-reports')}
   `);
 }
 
@@ -917,7 +927,7 @@ export function taskAssigned(empName: string, taskTitle: string, givenBy: string
       { label: 'Priority', value: priority },
     ])}
     ${description ? `<div class="details"><p style="font-size:13px">${description}</p></div>` : ''}
-    ${btn('Open My Tasks & Daily Work', '#/planner')}
+    ${btn('Open My Tasks & Daily Work', '/planner')}
   `);
 }
 
@@ -931,7 +941,7 @@ export function taskDueSoon(empName: string, taskTitle: string, dueDate: string)
       { label: 'Task', value: taskTitle },
       { label: 'Due Date', value: dueDate },
     ])}
-    ${btn('Open My Tasks & Daily Work', '#/planner')}
+    ${btn('Open My Tasks & Daily Work', '/planner')}
   `);
 }
 
@@ -946,7 +956,7 @@ export function taskOverdue(empName: string, taskTitle: string, dueDate: string)
       { label: 'Due Date', value: dueDate },
       { label: 'Status', value: 'Overdue' },
     ])}
-    ${btn('Open My Tasks & Daily Work', '#/planner')}
+    ${btn('Open My Tasks & Daily Work', '/planner')}
   `);
 }
 
@@ -960,7 +970,7 @@ export function dailyReportMissing(empName: string, date: string): string {
       { label: 'Date', value: date },
       { label: 'Deadline', value: '23:00 same day' },
     ])}
-    ${btn('Write the daily report', '#/planner')}
+    ${btn('Write the daily report', '/planner')}
   `);
 }
 
@@ -976,7 +986,7 @@ export function taskComment(empName: string, fromName: string, taskTitle: string
       { label: 'Written By', value: fromName },
       { label: 'Date', value: date },
     ])}
-    ${btn('Open My Tasks & Daily Work', '#/planner')}
+    ${btn('Open My Tasks & Daily Work', '/planner')}
   `);
 }
 
@@ -995,7 +1005,7 @@ export function dailyReportDecision(empName: string, period: string, decision: '
       { label: 'Decided By', value: decidedBy },
     ])}
     ${comment ? `<div class="details"><table><tr><td style="width:120px">COMMENT</td><td>${comment}</td></tr></table></div>` : ''}
-    ${btn('Open My Tasks & Daily Work', '#/planner')}
+    ${btn('Open My Tasks & Daily Work', '/planner')}
   `);
 }
 
