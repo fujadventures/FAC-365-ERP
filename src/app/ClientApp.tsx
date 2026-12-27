@@ -79,7 +79,7 @@ import Administration from '@/components/modules/Administration';
 
 import StrategyPlatform from '@/components/modules/StrategyPlatform';
 
-import MyTasksDailyWork from '@/components/modules/MyTasksDailyWork';
+import MyWorkspace from '@/components/modules/MyWorkspace';
 
 import Designers from '@/components/modules/Designers';
 
@@ -524,7 +524,7 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'strategy': return <StrategyPlatform />;
 
-    case 'planner': return <MyTasksDailyWork />;
+    case 'planner': return <MyWorkspace />;
 
     case 'exploration': case 'exploration-approvals': return <Exploration />;
 

@@ -20,14 +20,15 @@ const TONE: Record<string, Tone> = { 'Waiting approval': 'at', 'In progress': 'i
 const REASON: FormField = { name: 'reason', label: 'Reason', kind: 'textarea', required: true };
 const answersOf = (value: unknown): Record<string, string> => { try { return typeof value === 'string' ? JSON.parse(value || '{}') : (value as Record<string, string>) || {}; } catch { return {}; } };
 
-export default function RequestsV2() {
+/** `mine` is My workspace · My Requests (02-My-workspace--my-requests.html): the same records and buttons, only what this person sent. */
+export default function RequestsV2({ mine = false }: { mine?: boolean }) {
   const page = useOrganization('requests');
   const { focusRequestId, setFocusRequestId } = useERP();
   const { params } = useRouteSegment('requests');
   const wanted = params.get('service') || '';
   const fresh = params.has('new') || !!wanted;
   const { data, today, save, person, people, isMe, waitsFor } = page;
-  const rows = useMemo(() => listOf(data.requests), [data]);
+  const rows = useMemo(() => listOf(data.requests).filter(r => !mine || isMe(r.submittedBy)), [data, mine, isMe]);
   const services = useMemo(() => listOf(data.services).filter(s => s.who !== WHO[1] || page.manager || page.org), [data, page.manager, page.org]);
   const names = useMemo(() => labelsOf(services.map(s => ({ ...s, ref: s.dept })), s => text(s.name)), [services]);
 
@@ -36,6 +37,7 @@ export default function RequestsV2() {
     const at = (...stages: string[]) => (r: Rec) => stages.includes(face(r));
     const own = (r: Rec) => isMe(r.submittedBy);
     const newer = (r: Rec) => !!r.serviceId;
+    const sentOn = (r: Rec) => day(r.sentAt) || day(r.date) || day(r.submittedDate) || day(r.createdAt);
     const heads = (r: Rec) => page.org || (page.manager && r.toDept === data.dept);
     const works = (r: Rec) => newer(r) && (heads(r) || isMe(r.assignedTo));
     const running = (r: Rec) => newer(r) && requestStage(r) === 'In progress';
@@ -57,9 +59,9 @@ export default function RequestsV2() {
     ];
     const pack = (v: Values): Rec => ({ ...v, service: names.id(v.service), answers: answersOf(v.answers) });
     const guard = (v: Values, action: string, more: Rec = {}, message?: string) => service(v.service)?.link ? { error: 'This service has its own form. Use the button above.' } : save('requests', { ...pack(v), ...more, action }, message);
-    return {
+    const full: PageConfig<Rec> = {
       title: 'Requests', purpose: 'Organization · requests between departments, each from a catalogue service with its own approval and due date', crumb: 'Requests', home: HOME, icon: 'inbox', titleFirst: true, onRefresh: page.reload,
-      idOf: r => text(r.id), detailRef: r => text(r.id), detailTitle: r => text(r.title), statusOf: face, statusTone: TONE, dateOf: r => day(r.sentAt) || day(r.date) || day(r.submittedDate) || day(r.createdAt), searchText: r => [r.id, r.title, r.serviceName, r.category, r.fromDept, r.toDept, person(r.submittedBy), r.description].map(text).join(' '),
+      idOf: r => text(r.id), detailRef: r => text(r.id), detailTitle: r => text(r.title), statusOf: face, statusTone: TONE, dateOf: sentOn, searchText: r => [r.id, r.title, r.serviceName, r.category, r.fromDept, r.toDept, person(r.submittedBy), r.description].map(text).join(' '),
       listTitle: 'Requests', emptyText: 'No requests yet. Start with New request.',
       columns: [
         { key: 'title', label: 'Request', clamp: true }, { key: 'id', label: 'Ref', kind: 'ref' }, { key: 'service', label: 'Service', value: r => text(r.serviceName) || text(r.category) || '—' }, { key: 'fromDept', label: 'From', value: r => text(r.fromDept) || '—' }, { key: 'toDept', label: 'To', value: r => text(r.toDept) || '—' },
@@ -89,7 +91,7 @@ export default function RequestsV2() {
       views: [{ label: 'Board', render: (list, open) => <BoardView rows={list} open={open} stages={['Waiting approval', 'In progress', 'Waiting for requester', 'Late', 'Done']} stageOf={face} face={r => ({ id: text(r.id), title: text(r.title), status: face(r), tone: TONE[face(r)], lines: [['Service', text(r.serviceName) || text(r.category) || '—'], ['To', text(r.toDept) || '—'], ['Assigned', r.assignedTo ? person(r.assignedTo) : '—'], ['Due', due(r)]] })} /> }],
       flow: r => newer(r) ? ['Submitted', 'Approval', 'Assigned', 'In progress', 'Done', 'Rated'] : [], flowStage: r => r.rating ? 'Rated' : ({ Draft: 'Submitted', 'Waiting approval': 'Approval', 'Waiting for requester': 'In progress', Done: 'Done', 'In progress': r.assignedTo ? 'In progress' : 'Assigned' } as Record<string, string>)[requestStage(r)] || requestStage(r),
       extraButtons: [{ label: 'Service catalogue', icon: 'grid', run: () => goto('/services-catalogue') }], createLabel: 'New request', onCreate: () => undefined,
-      start: fresh ? { key: `new-${wanted}-${params.get('new') || ''}`, form: { service: names.label(wanted) }, done: () => navigateTo('/requests', true) } : focusRequestId ? { key: focusRequestId, id: rows.find(r => r.id === focusRequestId || text(r.notes) === `LINKED_LETTER:${focusRequestId}`)?.id as string | undefined, done: () => setFocusRequestId('') } : undefined,
+      start: fresh ? { key: `new-${wanted}-${params.get('new') || ''}`, form: { service: names.label(wanted) }, done: () => navigateTo(mine ? '/requests?mine=1' : '/requests', true) } : focusRequestId ? { key: focusRequestId, id: rows.find(r => r.id === focusRequestId || text(r.notes) === `LINKED_LETTER:${focusRequestId}`)?.id as string | undefined, done: () => setFocusRequestId('') } : undefined,
       form: {
         title: 'New request', submit: 'Send request', flowNote: 'Submitted → Approval → Assigned → In progress → Done → Rated', sections: [{ legend: 'Request', fields }], onValue: name => name === 'service' ? { answers: '' } : ({} as Record<string, string>),
         hint: v => {
@@ -132,7 +134,36 @@ export default function RequestsV2() {
         ]);
       },
     };
-  }, [page, data, rows, today, save, person, people, isMe, waitsFor, services, names, fresh, wanted, params, focusRequestId, setFocusRequestId]);
+    if (!mine) return full;
+    const toMe = (r: Rec) => requestStage(r) === 'Waiting for requester';
+    const withWhom = (r: Rec) => !requestOpen(r) ? '—' : toMe(r) ? 'Me' : waitsFor(r.id)?.holders || (r.assignedTo ? person(r.assignedTo) : text(r.toDept)) || '—';
+    const unrated = (r: Rec) => newer(r) && requestStage(r) === 'Done' && !r.rating;
+    return {
+      ...full, title: 'My Requests', purpose: 'My workspace · every request I sent, where it is right now and when it is due', crumb: 'My Requests', home: { label: 'My workspace', href: '/' }, icon: 'send', emptyText: 'You sent no request yet. Start with New request.',
+      columns: [
+        { key: 'title', label: 'Request', clamp: true }, { key: 'id', label: 'Ref', kind: 'ref' }, { key: 'service', label: 'Service', value: r => text(r.serviceName) || text(r.category) || '—' }, { key: 'toDept', label: 'To', value: r => text(r.toDept) || '—' },
+        { key: 'sent', label: 'Sent', value: r => dayText(sentOn(r)) }, { key: 'now', label: 'Now with', value: withWhom }, { key: 'due', label: 'Due', value: due }, { key: 'status', label: 'Status', kind: 'status', value: face },
+      ],
+      kpis: list => {
+        const open = list.filter(requestOpen).length;
+        const waits = list.filter(toMe).length;
+        const late = list.filter(r => requestLate(r, today)).length;
+        const done = list.filter(r => requestStage(r) === 'Done' && requestDoneOn(r) >= addDays(today, -30));
+        const times = done.filter(r => sentOn(r)).map(r => Math.max(0, daysBetween(sentOn(r), requestDoneOn(r))));
+        const rate = list.filter(unrated).length;
+        return [
+          { label: 'Open', value: String(open), note: open ? 'Not finished yet' : 'Nothing open', tone: 'ok', icon: 'inbox' },
+          { label: 'Waiting for me', value: String(waits), note: waits ? 'Your answer is needed' : 'None', tone: waits ? 'at' : 'ok', icon: 'msg', tab: 'Waiting for me' },
+          { label: 'Late', value: String(late), note: late ? 'Past the due date' : 'None', tone: late ? 'cr' : 'ok', icon: 'clock' },
+          { label: 'Done · 30 days', value: String(done.length), note: done.length ? 'Finished requests' : 'Nothing finished yet', tone: 'ok', icon: 'check', tab: 'Done' },
+          { label: 'Average time', value: times.length ? `${average(times).toFixed(1)} days` : '—', note: times.length ? 'From sent to done' : 'Nothing finished yet', tone: times.length ? 'ok' : 'nu', icon: 'clock' },
+          { label: 'Not rated yet', value: String(rate), note: rate ? 'Tell us how it went' : 'None', tone: rate ? 'at' : 'ok', icon: 'star' },
+        ];
+      },
+      tabs: [{ label: 'Waiting for me', match: toMe }, { label: 'With my manager', match: r => requestStage(r) === 'Waiting approval' }, { label: 'With department', match: r => requestStage(r) === 'In progress' }, { label: 'Done', match: at('Done') }],
+      filters: full.filters?.filter(f => f.key !== 'from'),
+    };
+  }, [mine, page, data, rows, today, save, person, people, isMe, waitsFor, services, names, fresh, wanted, params, focusRequestId, setFocusRequestId]);
 
-  return <ProtoV2 label="Requests"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} /></ProtoV2>;
+  return <ProtoV2 label={mine ? 'My Requests' : 'Requests'}><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} /></ProtoV2>;
 }

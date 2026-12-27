@@ -31,6 +31,15 @@ describe('Arabic on the Organization pages', () => {
     expect(words.length).toBeGreaterThan(400);
     expect(missing(words)).toEqual([]);
   });
+  it('has a word for every sentence of My workspace', () => {
+    at('/planner');
+    const words = readdirSync('src/components/modules/workspace/').flatMap(file => [...readFileSync('src/components/modules/workspace/' + file, 'utf8').replace(/^import.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map(m => m[1]))
+      .filter(word => /^[A-Z].*[a-z]/.test(word) && !['Daily report', 'New task', 'Due soon', 'On Hold', 'Completed', 'In Progress'].includes(word));
+    expect(words.length).toBeGreaterThan(60);
+    expect(missing([...words, ...[...readFileSync('src/lib/workspace-server.ts', 'utf8').matchAll(/(?:more|from): '([A-Z][^']+)'/g)].map(m => m[1])])).toEqual([]);
+    expect(orgWordAr('Today · Sunday 27 Dec', known)).toBe('اليوم · الأحد 27 Dec');
+    expect(orgWordAr('5 Jan 2027 · 3 days late', known)).toBe('5 Jan 2027 · أيام التأخير: 3');
+  });
   it('has a word for every refusal of the server', () => {
     at('/requests');
     const words = ['src/lib/org-commands.ts', 'src/app/api/org/reassign/route.ts', 'src/app/api/approvals/delegations/route.ts'].flatMap(file => [...readFileSync(file, 'utf8').matchAll(/'([A-Z][^'\n]+\.)'/g)].map(m => m[1]));

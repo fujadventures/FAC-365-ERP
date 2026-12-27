@@ -13,6 +13,7 @@ import { authenticate } from '@/lib/auth';
 import { getAllTasks, sentKeysFor, listInAppNotifications } from '@/lib/my-task-store';
 import { alertReminder } from '@/lib/my-task-notify';
 import { actorOf, canSeeTask, missingDailyReportReminder, taskReminders, todayInDubai } from '@/lib/my-tasks';
+import { listNotifications } from '@/lib/notification-store';
 import { getAllReports } from '@/lib/work-report-store';
 import type { TaskReminder } from '@/types/my-tasks';
 
@@ -44,8 +45,10 @@ export async function GET(req: NextRequest) {
      decision) are shown in the same inbox. */
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const seen = new Set(fresh.map(r => r.key));
+  // The page puts each alert in the bell as `alert:<key>`: one that is there already is not sent again.
+  const inBell = new Set((await listNotifications(actor.username, false)).map(n => n.requestId));
   const alerts = (await listInAppNotifications(actor.username, since))
-    .filter(n => !seen.has(n.eventKey) && !['task-due', 'task-overdue', 'report-missing'].includes(n.kind))
+    .filter(n => !inBell.has(`alert:${n.eventKey}`) && !seen.has(n.eventKey) && !['task-due', 'task-overdue', 'report-missing'].includes(n.kind))
     .slice(0, 20)
     .map(n => {
       let message = '';

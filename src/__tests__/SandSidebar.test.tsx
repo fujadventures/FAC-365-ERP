@@ -59,12 +59,12 @@ describe('sand sidebar count tiles', () => {
     expect(screen.getByRole('button', { name: 'Approvals' })).toBeInTheDocument();
   });
 
-  it('my tasks falls back to the planner without My tasks', () => {
+  it('my tasks opens the one list of all departments', () => {
     mockApi();
     const allowed = getAllowedModules(hrStaff.dept, hrStaff.role);
     const ctx = renderAs(hrStaff, '/hr');
     fireEvent.click(screen.getByRole('button', { name: 'My tasks' }));
-    expect(ctx.setActiveModule).toHaveBeenCalledWith(allowed.includes('projects-mytasks') ? 'projects-mytasks' : 'planner');
+    expect(ctx.setActiveModule).toHaveBeenCalledWith(allowed.includes('planner') ? 'planner' : 'projects-mytasks');
   });
 
   it('alerts are left to the header bell, not repeated in the sidebar', () => {

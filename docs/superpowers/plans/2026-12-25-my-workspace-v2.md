@@ -61,3 +61,7 @@ Another person's payslip, leave reason, task or calendar entry; a bank change wi
 
 1. HR writes the journeys.
 2. HR approves every change to a person's own details.
+
+## Progress
+
+- 2026-12-27: stage 1 built (My Tasks, My Requests, with Arabic). See `docs/my-workspace-v2.md`. The look still has to be compared with the design files.

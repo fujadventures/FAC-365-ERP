@@ -1,9 +1,10 @@
 /**
- * Arabic for the seven Organization pages. The words are used only on those
+ * Arabic for the seven Organization pages and My workspace. The words are used only on those
  * addresses: "Set", "Watch" or "Head" mean something else in other departments.
  * Titles, notes and history lines stay as somebody typed or saved them.
  */
 import { SERVICES_AR } from './services-ar';
+import { WORKSPACE_AR } from './workspace-ar';
 
 /** Names of the pages in the menu and on their links: the same everywhere. */
 export const ORG_MENU_AR: Record<string, string> = {
@@ -17,6 +18,7 @@ const SHARED_KEYS = ['General Manager', 'Services Manager', 'Done', 'Ref', 'None
   'Send for approval', 'Send', 'Kind', 'Person', 'None yet', 'Scheduled', 'Waiting approval', 'Needed by', 'Nothing open', 'Edit request', 'Draft saved', 'Assign', 'Answer', 'Comment', 'Asked by', 'Sent', 'Answered', 'Fine', 'Refund', 'Letter', 'Permits', 'Permit'];
 
 export const ORGANIZATION_AR: Record<string, string> = {
+  ...WORKSPACE_AR,
   ...Object.fromEntries(SHARED_KEYS.map(key => [key, SERVICES_AR[key]])),
   // General
   'Organization': 'المؤسسة', 'Item': 'البند', 'Items': 'البنود', 'Waiting': 'قيد الانتظار', 'Today': 'اليوم', 'Withdrawn': 'مسحوب', 'Step': 'الخطوة', 'Change': 'التغيير', 'By': 'بواسطة', 'Head': 'الرئيس', 'Why': 'السبب', 'Group': 'المجموعة', 'About': 'نبذة', 'Form': 'النموذج', 'Money': 'المال', 'People': 'الأفراد',
@@ -144,7 +146,9 @@ const SHAPES: [RegExp, (m: RegExpMatchArray, ar: Word) => string][] = [
   [new RegExp(`^(?:(${AED}) is available in this line\\. ?)?(?:This needs (Finance)( and the General Manager)?\\.)?$`), m => [m[1] ? `المتاح في هذا البند ${m[1]}.` : '', m[2] ? m[3] ? 'يلزم اعتماد المالية والمدير العام.' : 'يلزم اعتماد المالية.' : ''].filter(Boolean).join(' ')],
   [new RegExp(`^(${AED}) · committed (${AED}) · spent (${AED})$`), m => `${m[1]} · الملتزم به ${m[2]} · المصروف ${m[3]}`], [/^(\d+) budget lines? waiting in Finance$/, m => `بنود ميزانية بانتظار المالية: ${m[1]}`], [new RegExp(`^(${AED}), of which (${AED}) is paid$`), m => `${m[1]}، المدفوع منها ${m[2]}`],
   [new RegExp(`^Up to (${AED}): Finance only$`), m => `حتى ${m[1]}: المالية فقط`], [/^Finance, then the General Manager$/, () => 'المالية ثم المدير العام'], [/^When (\d+)% of a budget is used$/, m => `عند استخدام ${m[1]}% من الميزانية`], [/^Above (\d+)% a new LPO needs the General Manager$/, m => `فوق ${m[1]}% يحتاج أمر الشراء الجديد إلى المدير العام`], [/^Watch above (\d+)%$/, m => `المتابعة فوق ${m[1]}%`],
-  [/^(Approve|Return|Reject|Withdraw|Edit|Delete) (BT-\S+|TR-\S+)$/, (m, ar) => `${m[1] === 'Edit' ? 'عدّل' : ar(m[1])} ${m[2]}`], [new RegExp(`^Only (${AED}) is free in (.+)$`), (m, ar) => `المتاح ${m[1]} فقط في ${ar(m[2].replace(/\.$/, ''))}.`],
+  [/^(Approve|Return|Reject|Withdraw|Edit|Delete) (BT-\S+|TR-\S+|T-\S+)$/, (m, ar) => `${m[1] === 'Edit' ? 'عدّل' : ar(m[1])} ${m[2]}`], [new RegExp(`^Only (${AED}) is free in (.+)$`), (m, ar) => `المتاح ${m[1]} فقط في ${ar(m[2].replace(/\.$/, ''))}.`],
+  // My Tasks
+  [/^(Today) · ((?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} \w{3})$/, (m, ar) => `${ar(m[1])} · ${m[2].replace(/^\w+/, name => ar(name))}`],
   // Departments and reports
   [/^Status is worked out from the numbers, not typed: .+ above (\d+)% or requests are late\.$/, m => `تُحسب الحالة من الأرقام ولا تُكتب يدويًا: «معرّض للخطر» عند تجاوز الميزانية أو عندما يكون أقل من نصف المؤشرات محققًا للمستهدف؛ و«تحت المتابعة» عندما تتجاوز الميزانية ${m[1]}% أو تتأخر الطلبات.`],
   [/^Budget above (\d+)%$/, m => `الميزانية فوق ${m[1]}%`], [/^(\d+) requests? late$/, m => `الطلبات المتأخرة: ${m[1]}`], [/^(\d+) KPIs? · (\d+) with a target and a reading$/, m => `المؤشرات: ${m[1]} · لها مستهدف وقراءة: ${m[2]}`], [/^KPIs · (.+)$/, (m, ar) => `المؤشرات · ${ar(m[1])}`], [/^Now and (\w+ \d{4})$/, m => `الآن مقارنةً بـ ${m[1]}`],
@@ -153,7 +157,7 @@ const SHAPES: [RegExp, (m: RegExpMatchArray, ar: Word) => string][] = [
 
 /** Service names were typed with small or capital letters over the years. */
 const ANY_CASE = new Map(Object.entries(ORGANIZATION_AR).map(([key, ar]) => [key.toLowerCase(), ar]));
-const VIEWS = /^\/(approvals-inbox|delegations|services-catalogue|requests|budget-management|department-status|reports)\/?$/;
+const VIEWS = /^\/(approvals-inbox|delegations|services-catalogue|requests|budget-management|department-status|reports|planner)\/?$/;
 const onOrganization = () => typeof window !== 'undefined' && VIEWS.test(window.location.pathname) && !new URLSearchParams(window.location.search).has('legacy');
 
 /** The Arabic for one label, or null. `known` is the lookup of the other dictionaries. */

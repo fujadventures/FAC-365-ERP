@@ -543,9 +543,9 @@ export function Sidebar() {
       ? { id: 'approvals-inbox', label: 'Approvals', icon: <Inbox size={17} aria-hidden="true"/>, onClick: () => openModule('approvals-inbox'), badge: counts.approvals, active: activeModule === 'approvals-inbox', ariaLabel: counts.approvals ? `Approvals, ${counts.approvals} waiting` : 'Approvals' }
       : null,
     visible('projects-mytasks') || visible('planner')
-      ? { id: 'tasks', label: 'Tasks', ariaLabel: 'My tasks', icon: <ListTodo size={17} aria-hidden="true"/>, onClick: () => openModule(visible('projects-mytasks') ? 'projects-mytasks' : 'planner'), active: activeModule === 'projects-mytasks' || activeModule === 'planner' }
+      ? { id: 'tasks', label: 'Tasks', ariaLabel: 'My tasks', icon: <ListTodo size={17} aria-hidden="true"/>, onClick: () => openModule(visible('planner') ? 'planner' : 'projects-mytasks'), active: activeModule === 'projects-mytasks' || activeModule === 'planner' }
       : null,
-    visible('requests') ? { id: 'requests', label: 'Requests', ariaLabel: 'My requests', icon: <Send size={17} aria-hidden="true"/>, onClick: () => openModule('requests'), active: activeModule === 'requests' } : null,
+    visible('requests') ? { id: 'requests', label: 'Requests', ariaLabel: 'My requests', icon: <Send size={17} aria-hidden="true"/>, onClick: () => { openModule('requests'); navigateTo('/requests?mine=1', true); }, active: activeModule === 'requests' } : null,
     visible('official-letters') ? { id: 'letters', label: 'Letters', icon: <Mail size={17} aria-hidden="true"/>, onClick: () => openModule('official-letters'), active: activeModule === 'official-letters' } : null,
     toolGroups.length ? { id: 'tools', label: 'Tools', icon: <PanelsTopLeft size={17} aria-hidden="true"/>, onClick: () => choose('tools'), active: selected === 'tools', ariaLabel: 'Tools & Services' } : null,
   ].filter(Boolean).slice(0, 6) as QuickItem[];

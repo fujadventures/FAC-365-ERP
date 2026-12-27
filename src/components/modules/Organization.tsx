@@ -32,6 +32,7 @@ function OwnRequestScreen({ open }: { open: string }) {
 export default function Organization({ page }: { page: OrganizationPage }) {
   const { params } = useRouteSegment(page);
   if (page === 'requests' && params.has('legacy')) return <OwnRequestScreen open={params.get('open') || ''} />;
+  if (page === 'requests' && params.has('mine')) return <div className="module-content"><RequestsV2 key="mine" mine /></div>;
   const Page = PAGES[page];
   return <div className="module-content"><Page /></div>;
 }
