@@ -114,6 +114,13 @@ describe('ClientApp - Role-based Dashboard Routing', () => {
     expect(screen.getByTestId('my-work')).toBeInTheDocument();
   });
 
+  it('shows a person their own requests on the address of another department, never its dashboard', async () => {
+    (useERP as any).mockReturnValue(createMockERPContext({ loggedIn: true, currentUser: { ...mockEmployeeUser, dept: 'Services' }, activeModule: 'events' }));
+    render(<ClientApp />);
+    expect(await screen.findByText('My view')).toBeInTheDocument();
+    expect(screen.queryByTestId('my-work')).toBeNull();
+  });
+
   it('shows sidebar and header when logged in', () => {
     (useERP as any).mockReturnValue(createMockERPContext({ loggedIn: true }));
     render(<ClientApp />);

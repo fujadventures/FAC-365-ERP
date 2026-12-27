@@ -109,6 +109,10 @@ export interface DeptData {
   decisions: DeptDecision[];
   /** The reader manages this department or the organisation (added by the route). */
   manages?: boolean;
+  /** Who does what, cut to what this reader may see (added by the route, never part of a kept report). */
+  work?: import('./work').UnitWork;
+  /** The reader does the work of this department, so the page opens on their own jobs. */
+  member?: boolean;
   panels: DeptPanel[];
   deadlines: DeptDeadline[];
   /** Plain statement shown when the department has no records yet. */

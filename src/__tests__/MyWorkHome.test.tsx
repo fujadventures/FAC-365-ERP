@@ -72,7 +72,8 @@ describe('My work, the Home of an employee', () => {
     expect(await screen.findByText('Nothing waits for you today.')).toBeInTheDocument();
     expect(screen.getByText('Your account is not linked to an employee record. Ask HR to put your work email on it.')).toBeInTheDocument();
     expect(screen.queryByText('0%')).toBeNull();
-    expect(screen.getByRole('link', { name: 'IT help' })).toHaveAttribute('href', '/services-catalogue');
+    // IT's address shows this person the ways to ask IT and where the earlier requests are.
+    expect(screen.getByRole('link', { name: 'IT help' })).toHaveAttribute('href', '/it');
   });
   it('says when it cannot load and tries again', async () => {
     globalThis.fetch = vi.fn(async () => new Response('{"error":"No connection"}', { status: 500 })) as unknown as typeof fetch;

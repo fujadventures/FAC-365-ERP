@@ -2,13 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { hasOrganizationAccess } from '@/lib/access-policy';
-import { explorationDoors } from '@/lib/exploration-server';
+import { accountList, explorationDoors } from '@/lib/exploration-server';
 import { DEPT_DASHBOARDS, mayReadDept } from '@/lib/dept-dash/registry';
 import { periodKey, periodOf } from '@/lib/dept-dash/period';
 import { dubaiDay, fiscalYearOf } from '@/lib/dept-dash/daily';
 import { personDecisions } from '@/lib/dept-dash/decisions';
 import { inboxFor } from '@/lib/approval-inbox';
 import { canonicalBudgetDept } from '@/lib/budget-plan';
+import { inUnit } from '@/lib/dept-dash/work';
+import { workOf } from '@/lib/dept-dash/work-source';
 import { deptData, mayReadSaved, savedReport, savedReports } from '@/lib/dept-dash/monthly';
 
 /**
@@ -43,12 +45,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ dept
     const today = dubaiDay();
     const period = periodOf(req.nextUrl.searchParams.get('period') || periodKey('month', today), today);
     if (!period) return NextResponse.json({ error: 'Choose a month, quarter or year that has started.' }, { status: 400, headers });
-    const figures = deptData(db, dept, {
-      today, now: new Date().toISOString(), period, fiscalYear, centre: hasOrganizationAccess(user),
-      user: { username: auth.username, name: String(user.name || ''), dept: String(user.dept || ''), role: String(user.role || '') },
-    });
+    const now = new Date().toISOString();
+    const reader = { username: auth.username, name: String(user.name || ''), dept: String(user.dept || ''), role: String(user.role || '') };
+    const figures = deptData(db, dept, { today, now, period, fiscalYear, centre: hasOrganizationAccess(user), user: reader });
     const manages = hasOrganizationAccess(user) || titled || (/manager|supervisor/i.test(String(user.role || '')) && entry.budgetDepts.includes(canonicalBudgetDept(user.dept)));
-    const data = personDecisions(figures, await inboxFor({ username: auth.username, name: String(user.name || ''), role: String(user.role || ''), dept: String(user.dept || '') }), manages);
+    const data = personDecisions(figures, await inboxFor(reader), manages);
+    data.member = inUnit(user.dept, dept) || titled;
+    // Somebody who only reads the figures of another department gets no list of its work.
+    if (manages || data.member) data.work = await workOf(db, dept, reader, await accountList(), manages, today, now);
     if (saved) data.saved = savedReports(db, dept);
     return NextResponse.json(data, { headers });
   } catch (e) {

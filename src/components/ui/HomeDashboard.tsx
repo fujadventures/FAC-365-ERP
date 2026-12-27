@@ -6,7 +6,7 @@ import type { HomeData } from '@/lib/home-dashboard';
 import { navigateTo } from '@/lib/erp-routes';
 import { CALENDARS, canOpen } from '@/lib/can-open';
 import { DEPT_HOME } from './DeptHome';
-import { ICONS } from './DeptDashboard';
+import { ICONS } from './DeptParts';
 import DecisionDialog, { RESULT_AR, type Deciding } from './DecisionDialog';
 import { keepNames } from '@/i18n/sentence-case';
 import type { FeedItem } from '@/lib/workspace-server';

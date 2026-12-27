@@ -5,7 +5,7 @@ import { accountList } from '@/lib/exploration-server';
 import { profileReach, profileSnapshot, WITHDRAWN } from '@/lib/hr-profile';
 import { dubaiToday, tableRows } from '@/lib/marketing-server';
 import { isPerson, orgRecords, requestRows } from '@/lib/org-records';
-import { day, departmentName, requestDoneOn, requestDue, requestLate, requestOpen, requestStage, serviceOpen, text } from '@/lib/org-rules';
+import { day, departmentName, departmentOf, requestDoneOn, requestDue, requestLate, requestOpen, requestStage, serviceOpen, text } from '@/lib/org-rules';
 import type { Row } from '@/lib/project-records';
 import { hoursOf, learnedOn } from '@/lib/training-rules';
 import { calendarItems } from '@/lib/workspace-calendar';
@@ -57,11 +57,12 @@ function hrRequest(item: HrItem): HomeRequest {
   return { id: item.id, ref: item.ref, title: item.title, due: '', late: false, holder: end || !item.pending ? '' : steps[at], needs: '', url: `/hr/self-service?open=${encodeURIComponent(item.id)}`, steps, at, end };
 }
 
-async function requestsOf(db: SqlJsDatabase, me: Me, hr: HrItem[], today: string): Promise<HomeRequest[]> {
+/** `module` keeps only what was sent to that department. */
+export async function requestsOf(db: SqlJsDatabase, me: Me, hr: HrItem[], today: string, module = ''): Promise<HomeRequest[]> {
   const people = await accountList();
   const nameOf = (id: unknown) => people.find(user => isPerson(user, id))?.name || text(id);
   const since = addDaysISO(today, -RECENT);
-  const sent = requestRows(db).filter(r => isPerson(me, r.submittedBy) && requestStage(r) !== 'Draft' && (requestOpen(r) || requestDoneOn(r) >= since)).map((r): HomeRequest => {
+  const sent = requestRows(db).filter(r => isPerson(me, r.submittedBy) && (!module || departmentOf(r.targetDept)?.module === module) && requestStage(r) !== 'Draft' && (requestOpen(r) || requestDoneOn(r) >= since)).map((r): HomeRequest => {
     const track = requestTrack(r);
     const needs = r.status === 'On Hold' ? 'answer' : /^Returned/.test(text(r.status)) ? 'correct' : requestStage(r) === 'Done' && r.serviceId && !r.rating ? 'rate' : '';
     return {

@@ -93,7 +93,7 @@ export default function MyWorkHome({ showOverviewLink = false }: { showOverviewL
 
   const quick: [string, IconName, string][] = [
     [t('Apply for leave', 'طلب إجازة'), 'cal', '/hr/self-service?new=leave'],
-    [t('IT help', 'مساعدة تقنية'), 'monitor', data.help ? `/requests?mine=1&service=${encodeURIComponent(data.help)}` : '/services-catalogue'],
+    [t('IT help', 'مساعدة تقنية'), 'monitor', !canOpen(currentUser, 'it') ? '/it' : data.help ? `/requests?mine=1&service=${encodeURIComponent(data.help)}` : '/services-catalogue'],
     [t('Salary certificate', 'شهادة راتب'), 'file', '/hr/self-service?new=letter'],
     [t('Report a fault', 'الإبلاغ عن عطل'), 'tool', '/assets/report-fault'],
     [t('Add my own task', 'إضافة مهمة خاصة'), 'plus', '/planner?new=1'],

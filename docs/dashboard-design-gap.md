@@ -138,3 +138,22 @@ In the first seven days of a month the ERP makes last month's report of every de
 - **Changed figures** (kept days start again, see `CORRECTED` in `daily.ts`): projects done, marketing active, budget, spent
   and approvals, HR documents, IT breached tickets, event permits, training certificates.
 - `/assets/assets` opened the dashboard instead of the register; links now use `/assets/register` and the old address is sent on.
+
+## Three views by role (28 December 2026)
+
+Approved design: 3 images shown to the owner on 27 December. One address per department, three views.
+
+| Reader | First view | Where it is built |
+|---|---|---|
+| Manager of the department, organisation manager | **Whole unit**: Needs your decision, Late in the unit, Team workload, then the 7 figures and the overview | `UnitRow` in `DeptRoles.tsx` |
+| Officer of the department | **My work**: 4 figures, My jobs in order, Not assigned yet, Waiting for others. "Whole unit" shows the figures | `OwnWork` in `DeptRoles.tsx` |
+| Everybody else | **My view**: own requests to the department, ways to ask it, notices and guides. No figure of the department | `DeptStaff`, `/api/dashboard/dept/<id>/mine` |
+
+- `src/lib/dept-dash/work.ts` turns each register into one list of jobs (`deptJobs`) and cuts it to the reader (`unitWork`).
+  Nothing is stored. Names and jobs of other people leave the server only for a manager.
+- Take and Remind send the owning module's own command. A job that cannot be taken that way has "Open". A manager gives a job on its own page.
+- A private to-do never appears in a unit. A request with an IT ticket is counted once, as the ticket.
+- Finance and HR records name no person, so they show as "Not assigned" and open their page.
+- After a change the dashboard sends `<dept>-records-changed`, so lists the module keeps loaded are read again.
+- "Quick actions" moved into the overview. "My work" has no period and no monthly report, because it is about today.
+- Home: "IT help" opens `/it` for people outside IT.

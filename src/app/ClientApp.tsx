@@ -2,6 +2,9 @@
 
 import MyWorkHome from '@/components/ui/MyWorkHome';
 import HomeDashboard from '@/components/ui/HomeDashboard';
+import { DEPT_HOME } from '@/components/ui/DeptHome';
+import { DeptStaff } from '@/components/ui/DeptRoles';
+import type { ModuleId } from '@/types';
 import ArabicShell from '@/components/layout/ArabicShell';
 import NativeTableExports from '@/components/ui/NativeTableExports';
 
@@ -323,7 +326,8 @@ function ModuleContent({ module }: { module: string }) {
     // Out of office (B4b): the screens of the people being covered for stay reachable.
     if (loggedIn && financeManager && !coveringLoaded || ownAddress) return;
     const covered = coveringFor.flatMap(u => getAllowedModules(u.dept, u.role));
-    if (loggedIn && financeManager && !['finance','planner','journeys','calendar','notifications','my-work-reports','hr-self-service','my-job','employee-grievances','hr-announcements',...ORGANIZATION_SIDEBAR_VIEWS.map(view => view.id),'projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('strategy-')) ? ['strategy'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...(doors.includes('it-plan-reports') ? ['it', 'it-reports'] : []), ...covered].includes(activeModule)) {
+    const visiting = Object.hasOwn(DEPT_HOME, activeModule) && !getAllowedModules('Finance', 'Manager').includes(activeModule as ModuleId);
+    if (loggedIn && financeManager && !visiting && !['finance','planner','journeys','calendar','notifications','my-work-reports','hr-self-service','my-job','employee-grievances','hr-announcements',...ORGANIZATION_SIDEBAR_VIEWS.map(view => view.id),'projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('strategy-')) ? ['strategy'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...(doors.includes('it-plan-reports') ? ['it', 'it-reports'] : []), ...covered].includes(activeModule)) {
 
       setActiveModule('finance');
 
@@ -364,6 +368,8 @@ function ModuleContent({ module }: { module: string }) {
   if (['it', 'it-reports'].includes(activeModule) && !allowedIds.includes('it') && doors.includes('it-plan-reports')) return <div className="module-content"><PlanReportsV2 /></div>;
   if (activeModule === 'strategy' && !allowedIds.includes('strategy') && doors.some(id => id.startsWith('strategy-'))) return <StrategyPlatform doors={doors} />;
 
+  // Another department's address: what this person asked it for, never its figures.
+  if (!allowedIds.includes(activeModule) && Object.hasOwn(DEPT_HOME, activeModule)) return <div className="module-content"><DeptStaff key={activeModule} dept={activeModule} /></div>;
   if (!allowedIds.includes(activeModule)) return mgrDash;
 
   if (activeModule === 'projects-budget' && !allowedIds.includes('projects')) return <><ProjectFinancePanel standalone /><AssignedProjectApprovals embedded /></>;

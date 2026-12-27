@@ -162,7 +162,10 @@ export function useItDataset<T extends { id: string }>(table: string, initial: T
         .catch(() => { if (!cancelled) setError('Could not reach the data service'); setHydrated(true); });
     };
     load();
-    return () => { cancelled = true; };
+    // The dashboard takes and decides work on the server while these registers stay loaded.
+    const again = () => load();
+    window.addEventListener('it-records-changed', again);
+    return () => { cancelled = true; window.removeEventListener('it-records-changed', again); };
   }, [endpoint]);
 
   const pushRow = useCallback((row: T) => {
