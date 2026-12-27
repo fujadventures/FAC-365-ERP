@@ -154,6 +154,21 @@ export function journeyState(steps: JourneyStep[], today: string) {
   return { status, done: steps.length - left.length, total: steps.length, overdue: late.length, next: late[0] || left[0] || null };
 }
 
+/** Who a journey is for, and what starts it. HR chooses both. */
+export const JOURNEY_FOR = ['All staff', 'New staff', 'New managers', 'Managers', 'Back from leave'];
+export const LONG_LEAVE = 30;
+export const JOURNEY_STARTS = ['By hand', 'When somebody joins', 'When somebody becomes a manager', 'Back after 30 days of leave or more'];
+/** The first kind is ticked by the person; the ERP sees the others by itself. */
+export const STEP_KINDS = ['Open a page', 'Pass a course', 'Confirm a notice', 'Fill in my details', 'Send a work report', 'Ask for a service'];
+export const DETAIL_GROUPS = ['Personal contact', 'Emergency contact', 'Bank account'];
+/** Pages that every employee can open. */
+export const STEP_PAGES = [
+  { label: 'My Tasks', url: '/planner' }, { label: 'My Requests', url: '/requests?mine=1' }, { label: 'My HR & Pay', url: '/hr/self-service' }, { label: 'My Work Reports', url: '/my-work-reports' }, { label: 'My Calendar', url: '/calendar' },
+  { label: 'Announcements & Alerts', url: '/notifications' }, { label: 'My Training', url: '/my-training' }, { label: 'My Job & KPIs', url: '/my-job' }, { label: 'Service Catalogue', url: '/services-catalogue' }, { label: 'Employee Grievances', url: '/employee-grievances' },
+];
+/** Two steps may have one title; the number tells them apart. */
+export const stepName = (index: number, title: string) => `${index + 1}. ${title}`;
+
 /* ── Announcements & Alerts, My Work Reports ──────────────────────────── */
 
 export const canMute = (kind: string) => kind !== 'Safety';

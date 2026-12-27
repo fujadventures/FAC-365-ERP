@@ -498,6 +498,7 @@ export type ModuleId =
   | 'permits'
   | 'calendar'
   | 'notifications'
+  | 'journeys'
   | 'maintenance'
   | 'all-assets'
   | 'asset-categories'

@@ -23,6 +23,7 @@ import { getAllReports, getWrConfig } from '@/lib/work-report-store';
 import { isWorkReportAdmin, isWorkReportManager, periodDeadline, periodFor } from '@/lib/work-reports';
 import { calendarOf, meetingsOf } from '@/lib/workspace-calendar';
 import { hrPage } from '@/lib/workspace-hr';
+import { journeysOf, templatesOf } from '@/lib/workspace-journeys';
 import { updatesOf } from '@/lib/workspace-updates';
 import { approvedHours, fromMyTask, namedIn, periodWork, reportStage, sortWork, type WorkItem, type WorkState } from '@/lib/workspace-rules';
 import type { AccessActor } from '@/lib/access-policy';
@@ -225,19 +226,21 @@ async function reportsOf(db: SqlJsDatabase, me: Me): Promise<Row> {
   };
 }
 
-const PAGES: Record<string, (db: SqlJsDatabase, me: Me) => Promise<Row>> = {
+const PAGES: Record<string, (db: SqlJsDatabase, me: Me) => Promise<Row | null>> = {
   planner: async (db, me) => { const today = dubaiToday(); return { today, items: await workFeed(db, me) as unknown as Row[], meetings: meetingsOn(db, me, today) }; },
   hr: hrOf,
   reports: reportsOf,
   calendar: calendarOf,
   updates: updatesOf,
+  journeys: journeysOf,
+  'journey-templates': templatesOf,
 };
 
-/** GET /api/workspace/pages?page=planner|hr|reports|calendar|updates. A person gets their own work and nobody else's. */
+/** GET /api/workspace/pages?page=planner|hr|reports|calendar|updates|journeys|journey-templates. A person gets their own work and nobody else's. */
 export async function workspaceRead(req: NextRequest) {
   return projectRead(req, async (db, { user, username }) => {
     const page = req.nextUrl.searchParams.get('page') || '';
     if (!Object.hasOwn(PAGES, page)) return NextResponse.json({ error: 'Unknown page.' }, { status: 400 });
-    return PAGES[page](db, { ...user, username, name: text(user.name) || username });
+    return await PAGES[page](db, { ...user, username, name: text(user.name) || username }) ?? NextResponse.json({ error: 'Only HR can open this page.' }, { status: 403 });
   });
 }

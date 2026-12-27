@@ -9,7 +9,7 @@ const state = vi.hoisted(() => {
   return { username: 'emp' };
 });
 const PEOPLE: Record<string, { name: string; role: string; dept: string }> = {
-  emp: { name: 'Emma Staff', role: 'Employee', dept: 'Services' }, bob: { name: 'Bob Other', role: 'Employee', dept: 'Services' }, sam: { name: 'Sam Head', role: 'Manager', dept: 'Services' },
+  emp: { name: 'Emma Staff', role: 'Employee', dept: 'Services' }, bob: { name: 'Bob Other', role: 'Employee', dept: 'Services' }, sam: { name: 'Sam Head', role: 'Manager', dept: 'Services' }, hana: { name: 'Hana HR', role: 'Employee', dept: 'HR' },
 };
 vi.mock('@/lib/db', async load => ({ ...await load<typeof import('@/lib/db')>(), saveDb: vi.fn() }));
 vi.mock('@/lib/auth', () => {
@@ -27,7 +27,7 @@ import { GET as REMIND } from '@/app/api/my-tasks/reminders/route';
 import { addNotification } from '@/lib/notification-store';
 import { getDb } from '@/lib/db';
 import { ensureHrRelations } from '@/lib/hr-relations-store';
-import { sendDailyUpdates } from '@/lib/workspace-jobs';
+import { dailyJourneys, sendDailyUpdates } from '@/lib/workspace-jobs';
 import { recordNotification, saveTask } from '@/lib/my-task-store';
 import { emptyExtension } from '@/lib/my-tasks';
 import type { MyTask } from '@/types/my-tasks';
@@ -264,5 +264,94 @@ describe('Announcements & Alerts', () => {
     expect(mails[0].to).toEqual(['bob@example.test']);
     expect(mails[0].html).toContain('Permit issued: bob only');
     expect(mails[0].html).not.toContain('Debrief');
+  });
+});
+
+describe('My Journeys', () => {
+  const step = (title: string, more: object = {}) => ({ title, kind: 'Open a page', target: 'My HR & Pay', days: 3, required: true, ...more });
+  const template = { action: 'template-save', title: 'Welcome', audience: 'New staff', start: 'By hand', about: 'Your first days', steps: [step('Read the handbook'), step('Fire safety', { kind: 'Pass a course', target: 'C-fire', days: 0 }), step('Say hello', { target: '', days: null, required: false }), step('Confirm the policy', { kind: 'Confirm a notice', target: 'N-must' })] };
+  const own = async (who: string) => (await read(who, 'journeys')).items;
+  const alerts = async (who: string) => { state.username = who; return ((await (await BELL(new NextRequest('http://localhost/api/sync/notifs'))).json()) as Item[]).filter(n => /journey|helper/i.test(String(n.title))).map(n => n.message); };
+  let guide = '';
+  beforeAll(() => { db.run("INSERT INTO training_courses (id, name, status) VALUES ('C-fire','Fire safety','Published')"); });
+
+  it('lets only HR write a journey, and checks what a step points to', async () => {
+    for (const who of ['emp', 'sam']) { expect((await change(who, template)).status).toBe(403); expect((await read(who, 'journey-templates')).status).toBe(403); }
+    for (const bad of [{ title: '' }, { audience: 'Cats' }, { start: 'Never' }, { steps: [] }, { steps: [step('')] }, { steps: [step('x', { kind: 'Pass a course', target: 'C-none' })] }, { steps: [step('x', { days: -1 })] }, { steps: [step('x', { target: 'https://bad.example' })] }]) expect((await change('hana', { ...template, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    const saved = await change('hana', template);
+    expect(saved.status).toBe(200);
+    guide = String(saved.body.id);
+    expect((await change('hana', template)).status).toBe(409); // The title is taken.
+    expect((await read('emp', 'journeys')).body).toMatchObject({ hr: false, templates: [{ id: guide, title: 'Welcome', steps: 4 }] });
+  });
+  it('starts for the person, and for somebody else only by HR', async () => {
+    expect((await change('emp', { action: 'journey-start', template: guide, from: days(-2), person: 'bob' })).status).toBe(403);
+    expect((await change('emp', { action: 'journey-start', template: guide, from: days(-2), helper: 'sam' })).status).toBe(200);
+    expect((await change('emp', { action: 'journey-start', template: guide })).status).toBe(409);
+    expect((await change('hana', { action: 'journey-start', template: guide, person: 'bob' })).status).toBe(200);
+    const [mine] = await own('emp');
+    // N-must was confirmed above, so its step is done already. The course was due on the first day.
+    expect(mine).toMatchObject({ title: 'Welcome', status: 'Overdue step', done: 1, total: 4, overdue: 1, next: 'Fire safety', nextUrl: '/my-training', due: days(-2), helper: 'Sam Head', mine: true });
+    expect((await own('bob'))[0]).toMatchObject({ mine: false, done: 0 });
+    expect(await own('sam')).toEqual([]);
+    expect(await alerts('sam')).toEqual(['You are the helper: Emma Staff, Welcome']);
+    expect(await alerts('bob')).toEqual(['A journey started for you: Welcome']);
+  });
+  it('ticks by hand only what the ERP cannot see, and takes it back', async () => {
+    const [mine] = await own('emp');
+    const act = (who: string, id: string, to: string) => change(who, { action: 'journey-step', id: mine.id, step: id, state: to });
+    expect((await act('bob', 's1', 'done')).status).toBe(404);
+    expect((await change('hana', { action: 'journey-step', id: mine.id, step: 's1', state: 'done', person: 'emp' })).status).toBe(404); // Not even HR ticks for somebody.
+    expect((await act('emp', 's4', 'open')).status).toBe(409);
+    expect((await act('emp', 's1', 'skipped')).status).toBe(409);
+    expect((await act('emp', 's1', 'done')).status).toBe(200);
+    expect((await act('emp', 's3', 'skipped')).status).toBe(200);
+    expect((await own('emp'))[0]).toMatchObject({ done: 3, next: 'Fire safety' });
+    expect((await act('emp', 's3', 'open')).status).toBe(200);
+    expect((await own('emp'))[0]).toMatchObject({ done: 2 });
+    await act('emp', 's3', 'skipped');
+  });
+  it('ticks a course by itself when Training passes the person', async () => {
+    const empId = String((await read('emp', 'hr')).body.id);
+    expect(empId).not.toBe('undefined');
+    const course = async () => ((await own('emp'))[0].steps as Item[])[1];
+    expect(await course()).toMatchObject({ auto: true, doneOn: '' });
+    expect((await change('emp', { action: 'journey-step', id: (await own('emp'))[0].id, step: 's2', state: 'done' })).status).toBe(409);
+    db.run('INSERT INTO training_enrollments (id, studentId, courseId, status, data) VALUES (?,?,?,?,?)', ['EN-1', empId, 'C-fire', 'Passed', JSON.stringify({ passedAt: today })]);
+    expect(await course()).toMatchObject({ doneOn: today });
+    expect((await own('emp'))[0]).toMatchObject({ status: 'Done', done: 4, next: '' });
+  });
+  it('keeps the steps of a running journey when HR changes the guide, and never deletes a used one', async () => {
+    expect((await change('hana', { ...template, id: guide, steps: [step('Only one')] })).status).toBe(200);
+    expect((await own('bob'))[0]).toMatchObject({ total: 4 });
+    expect((await change('hana', { action: 'template-delete', id: guide })).status).toBe(409);
+    expect((await change('hana', { action: 'template-open', id: guide, open: false })).status).toBe(200);
+    expect((await change('sam', { action: 'journey-start', template: guide })).status).toBe(400);
+    const { items } = await read('hana', 'journey-templates');
+    expect(items[0]).toMatchObject({ open: false, people: [{ name: 'Emma Staff', status: 'Done' }, { name: 'Bob Other', status: 'Not started' }] });
+    const id = (await own('bob'))[0].id;
+    expect((await change('bob', { action: 'journey-stop', id })).status).toBe(403); // HR started it.
+    expect((await change('hana', { action: 'journey-stop', id, person: 'bob' })).status).toBe(200);
+    expect(await own('bob')).toEqual([]);
+  });
+  it('starts by itself for who joins, comes back or becomes a manager, once, and never about the past', async () => {
+    const auto = (title: string, start: string) => change('hana', { ...template, title, start, steps: [step('First', { target: '', days: 0 })] });
+    await auto('Join', 'When somebody joins'); await auto('Back', 'Back after 30 days of leave or more'); await auto('Lead', 'When somebody becomes a manager');
+    const titles = async (who: string) => (await own(who)).map(row => row.title).sort();
+    const add = (id: string, who: string, join: string) => db.run('INSERT INTO employees (id, name, dept, email, status, joinDate) VALUES (?,?,?,?,?,?)', [id, PEOPLE[who].name, 'Services', `${who}@example.test`, 'Active', join]);
+    add('E-sam', 'sam', today); add('E-hana', 'hana', days(-10));
+    db.run('INSERT INTO leave_requests (id, empId, empName, type, status, startDate, endDate) VALUES (?,?,?,?,?,?,?)', ['L-long', 'E-sam', 'Sam Head', 'Annual', 'Approved', days(-30), days(-1)]);
+    db.run('INSERT INTO leave_requests (id, empId, empName, type, status, startDate, endDate) VALUES (?,?,?,?,?,?,?)', ['L-short', 'E-hana', 'Hana HR', 'Annual', 'Approved', days(-5), days(-1)]);
+    expect(await dailyJourneys(today)).toBe(2);
+    expect(await dailyJourneys(today)).toBe(0);
+    expect(await titles('sam')).toEqual(['Back', 'Join']); // A manager already: no "Lead".
+    expect(await titles('hana')).toEqual([]);
+    PEOPLE.bob.role = 'Manager';
+    expect(await dailyJourneys(today)).toBe(1);
+    expect(await titles('bob')).toEqual(['Lead']);
+    PEOPLE.bob.role = 'Employee';
+    // The next day the step of the first day is late: one message, not one each day.
+    await dailyJourneys(days(1)); await dailyJourneys(days(2));
+    expect((await alerts('bob')).filter(m => String(m).startsWith('A journey step is late'))).toEqual(['A journey step is late: First (Lead)']);
   });
 });

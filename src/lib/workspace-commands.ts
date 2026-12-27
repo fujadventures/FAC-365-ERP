@@ -3,10 +3,13 @@ import type { NextRequest } from 'next/server';
 import { isEmailConfigured } from '@/lib/email';
 import { announcementVisible, hrAnnouncements } from '@/lib/hr-relations-store';
 import type { HrRelationActor } from '@/lib/hr-relations-types';
+import { addNotification } from '@/lib/notification-store';
 import { clean, projectCommand, putRow, refuse, type CommandResult, type ProjectCommand } from '@/lib/project-records';
 import { resolveSystemUser } from '@/lib/user-auth';
 import { alertSettings, entryInput, saveWorkspaceRecord, settingsId, workspaceRecords, type AlertSettings } from '@/lib/workspace-records';
+import { JOURNEY_ACTIONS, journeyDesk, type JourneyDesk, type Notice } from '@/lib/workspace-journeys';
 import { canMute } from '@/lib/workspace-rules';
+import type { Me } from '@/lib/workspace-server';
 
 /* What a person changes in their own workspace. Everything is stored under the signed-in name; no field can name somebody else. */
 
@@ -63,12 +66,29 @@ const ACTIONS: Record<string, Action> = {
   },
 };
 
+/** Alerts go out after the change is saved. One that fails is written to the log; the change stays. */
+export async function sendNotices(notices: Notice[], by: string) {
+  for (const notice of notices) try {
+    await addNotification({ user: notice.user, type: 'hr', title: notice.title, message: `${notice.title}: ${notice.message}`.slice(0, 600), ...(notice.link ? { link: notice.link } : {}), ...(notice.key ? { dedupeKey: `${notice.key}:${notice.user}` } : {}) }, by);
+  } catch (cause) { console.error('[workspace] an alert was not saved:', cause); }
+}
+
 export async function workspaceCommand(req: NextRequest) {
   let email = '';
-  return projectCommand(req, 'my-workspace', cmd => {
-    if (!Object.hasOwn(ACTIONS, cmd.action)) refuse('Unknown action.');
-    const result = ACTIONS[cmd.action](cmd, email);
+  let desk: JourneyDesk | undefined;
+  let by = '';
+  const response = await projectCommand(req, 'my-workspace', cmd => {
+    const journey = Object.hasOwn(JOURNEY_ACTIONS, cmd.action);
+    if (!journey && !Object.hasOwn(ACTIONS, cmd.action)) refuse('Unknown action.');
+    let result: CommandResult;
+    if (journey) { const { target, details, body } = JOURNEY_ACTIONS[cmd.action](cmd, desk!, randomUUID()); result = done(target, details, body); } else result = ACTIONS[cmd.action](cmd, email);
     putRow(cmd.db, 'workspace_audit_log', { id: `WAUD-${randomUUID()}`, action: cmd.action, entity: 'my-workspace', entityId: result.target, user: cmd.username, date: cmd.now, details: result.details.slice(0, 500) });
     return result;
-  }, async cmd => { if (cmd.action === 'email') email = (await resolveSystemUser(cmd.username))?.email || ''; });
+  }, async cmd => {
+    by = cmd.username;
+    if (cmd.action === 'email') email = (await resolveSystemUser(cmd.username))?.email || '';
+    if (Object.hasOwn(JOURNEY_ACTIONS, cmd.action)) desk = await journeyDesk(cmd.db, { ...cmd.user, username: cmd.username, name: cmd.actorName } as Me, cmd.body);
+  });
+  if (response.ok && desk) await sendNotices(desk.notices, by);
+  return response;
 }

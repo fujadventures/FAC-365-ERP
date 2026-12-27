@@ -156,6 +156,7 @@ export const SHELL_AR: Record<string, string> = {
   'Payroll & WPS': 'الرواتب ونظام حماية الأجور',
   'Executive View': 'عرض الإدارة العليا',
   'HR Announcements': 'إعلانات الموارد البشرية',
+  'My Journeys': 'رحلاتي',
   'My Calendar': 'تقويمي',
   'Announcements & Alerts': 'الإعلانات والتنبيهات',
   'All announcements and alerts': 'كل الإعلانات والتنبيهات',

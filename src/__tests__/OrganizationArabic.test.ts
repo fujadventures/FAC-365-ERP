@@ -1,5 +1,5 @@
 import { ANNOUNCEMENT_CATEGORIES } from '@/lib/hr-relations-types';
-import { OWN_KINDS } from '@/lib/workspace-rules';
+import { JOURNEY_FOR, JOURNEY_STARTS, OWN_KINDS, STEP_KINDS, STEP_PAGES } from '@/lib/workspace-rules';
 import { readdirSync, readFileSync } from 'fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DASH_AR } from '@/i18n/dashboard-ar';
@@ -50,8 +50,10 @@ describe('Arabic on the Organization pages', () => {
     expect(orgWordAr('Weekly · Week 53 - 28 Dec 2026 to 03 Jan 2027', known)).toBe('أسبوعي · الأسبوع 53 · من 28 Dec 2026 إلى 03 Jan 2027');
     expect(orgWordAr('Monthly · December 2026', known)).toBe('شهري · ديسمبر 2026');
     expect(orgWordAr('3 days asked, only 2 left.', known)).toBe('الأيام المطلوبة: 3، والمتبقي 2 فقط.');
-    const own = ['workspace-records', 'workspace-commands', 'workspace-calendar', 'workspace-updates'].flatMap(file => [...readFileSync(`src/lib/${file}.ts`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/'([A-Z][^'\n]*[a-z][^'\n]*)'/g)].map(m => m[1])).filter(word => !/^(INSERT|SELECT|DELETE|Alerts (muted|on again)|Daily email)/.test(word));
-    expect(missing([...own, ...OWN_KINDS, ...ANNOUNCEMENT_CATEGORIES])).toEqual([]);
+    const own = ['workspace-records', 'workspace-commands', 'workspace-calendar', 'workspace-updates', 'workspace-journeys'].flatMap(file => [...readFileSync(`src/lib/${file}.ts`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/'([A-Z][^'\n]*[a-z][^'\n]*)'/g)].map(m => m[1])).filter(word => !/^(INSERT|SELECT|DELETE|Alerts (muted|on again)|Daily email|(Passed|Revoked|Changed|Added|Opened)$)/.test(word));
+    expect(missing([...own, ...OWN_KINDS, ...JOURNEY_FOR, ...JOURNEY_STARTS, ...STEP_KINDS, ...STEP_PAGES.map(page => page.label), ...ANNOUNCEMENT_CATEGORIES])).toEqual([]);
+    at('/journeys');
+    expect(orgWordAr('Open · due 3 Jan 2027 · ticks itself', known)).toBe('مفتوح · الموعد \u20663 Jan 2027\u2069 · تكتمل تلقائيًا');
     at('/calendar');
     expect(orgWordAr('Today · 10:00–11:00', known)).toBe('اليوم · 10:00–11:00');
     expect(orgWordAr('Services alerts are muted', known)).toBe('كُتمت تنبيهات الخدمات');

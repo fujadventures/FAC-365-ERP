@@ -18,7 +18,7 @@ vi.mock('@/context/ERPContext', () => ({ useERP: vi.fn() }));
 const allNavIds = NAV_ITEMS.flatMap(n => [n.id, ...(n.children?.map(c => c.id) ?? [])]);
 // Base modules every Employee gets — mirrors the base list inside getAllowedModules
 // (src/data/constants.ts). Department modules are added separately per employee.
-const baseEmployeeModules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'my-work-reports', 'my-job', 'planner', 'calendar', 'notifications', 'my-budget', 'employee-grievances', 'hr-announcements', 'hr-self-service', 'my-training', 'events-requests', 'approvals-inbox', 'delegations', 'services-catalogue'];
+const baseEmployeeModules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'my-work-reports', 'my-job', 'planner', 'journeys', 'calendar', 'notifications', 'my-budget', 'employee-grievances', 'hr-announcements', 'hr-self-service', 'my-training', 'events-requests', 'approvals-inbox', 'delegations', 'services-catalogue'];
 
 function makeUser(overrides: Partial<SystemUser> = {}): SystemUser {
   return { id: 'U-TEST', username: 'testuser', password: '', name: 'Test User', role: 'Employee', dept: 'IT', email: 'test@test.com', status: 'Active', lastLogin: null, avatar: 'TU', ...overrides };
@@ -234,7 +234,7 @@ describe('Sidebar — Role-based Visibility', () => {
     // 16 Dec 2026 (Ramy): Finance managers also get the shared Approvals inbox.
     // 20 Dec 2026: and their own job card and KPI scorecard (My Job).
     // 27 Dec 2026 (My workspace): and their own tasks, work reports and HR record. The server gives each person their own only.
-    expect(getAllowedModules('Finance', 'Manager')).toEqual(['finance','planner','calendar','notifications','my-work-reports','hr-self-service','my-job','employee-grievances','hr-announcements','approvals-inbox','delegations','services-catalogue','requests','my-training','events-requests','budget-management','department-status','reports','projects-budget','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget']);
+    expect(getAllowedModules('Finance', 'Manager')).toEqual(['finance','planner','journeys','calendar','notifications','my-work-reports','hr-self-service','my-job','employee-grievances','hr-announcements','approvals-inbox','delegations','services-catalogue','requests','my-training','events-requests','budget-management','department-status','reports','projects-budget','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget']);
   });
 
   it('finance only for Finance dept or Super Admin/Manager', () => {
@@ -538,8 +538,8 @@ describe('HR Document Categories', () => {
 describe('NAV_ITEMS — Module Structure', () => {
   /* These two counts move whenever a module is added or retired on purpose.
      If they fail unexpectedly, something was removed from the navigation. */
-  it('has 47 top-level nav items', () => {
-    expect(NAV_ITEMS.length).toBe(47);
+  it('has 48 top-level nav items', () => {
+    expect(NAV_ITEMS.length).toBe(48);
   });
   it('all nav items have unique ids', () => {
     const ids = NAV_ITEMS.map(n => n.id);
@@ -568,8 +568,8 @@ describe('NAV_ITEMS — Module Structure', () => {
       expect(new Set(ids).size).toBe(ids.length);
     });
   });
-  it('allIds = 121', () => {
-    expect(allNavIds.length).toBe(121);
+  it('allIds = 122', () => {
+    expect(allNavIds.length).toBe(122);
   });
 });
 

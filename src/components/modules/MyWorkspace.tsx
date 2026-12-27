@@ -5,6 +5,8 @@ import { useRouteSegment } from '@/lib/use-module-view';
 import MyTasksDailyWork from './MyTasksDailyWork';
 import MyWorkReports from './MyWorkReports';
 import CalendarV2 from './workspace/CalendarV2';
+import JourneysV2 from './workspace/JourneysV2';
+import JourneyTemplatesV2 from './workspace/JourneyTemplatesV2';
 import MyHrV2 from './workspace/MyHrV2';
 import PlannerV2 from './workspace/PlannerV2';
 import UpdatesV2 from './workspace/UpdatesV2';
@@ -27,3 +29,9 @@ export function MyWorkReportsPage() {
 export const MyCalendarPage = () => <div className="module-content"><CalendarV2 /></div>;
 export const UpdatesPage = () => <div className="module-content"><UpdatesV2 /></div>;
 export const MyHrPage = () => <div className="module-content"><MyHrV2 /></div>;
+
+/** HR writes the journeys on the same address (?templates=1). */
+export function MyJourneysPage() {
+  const { params } = useRouteSegment('journeys');
+  return <div className="module-content">{params.has('templates') ? <JourneyTemplatesV2 /> : <JourneysV2 />}</div>;
+}

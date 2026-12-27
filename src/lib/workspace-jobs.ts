@@ -5,9 +5,11 @@ import { accountList } from '@/lib/exploration-server';
 import { dubaiToday } from '@/lib/marketing-server';
 import { text } from '@/lib/org-rules';
 import { alertSettings, saveWorkspaceRecord, settingsId } from '@/lib/workspace-records';
+import { sendNotices } from '@/lib/workspace-commands';
+import { runJourneys } from '@/lib/workspace-journeys';
 import { updateRows } from '@/lib/workspace-updates';
 
-/* One email a day, only to people who turned it on, and only when something is new or must be confirmed. */
+/* Journeys that start by themselves, and one email a day, only to people who turned it on, and only when something is new or must be confirmed. */
 
 const MAX_LINES = 25;
 const FIRST_HOUR = 7;
@@ -34,16 +36,27 @@ export async function sendDailyUpdates(today = dubaiToday(), send = sendEmail): 
   return sent;
 }
 
+/** Journeys: new ones, and an alert for each late step. The alert's key keeps it to one. */
+export async function dailyJourneys(today = dubaiToday()): Promise<number> {
+  const db = await getDb();
+  const { started: count, notices } = await runJourneys(db, today);
+  saveDb();
+  await sendNotices(notices, 'system');
+  return count;
+}
+
 let started = false;
 let running = false;
+let journeysOn = '';
 /** Inside the ERP server: looks every half hour, and sends from 07:00. */
 export function startWorkspaceJobs(every = 30 * 60 * 1000) {
   if (started) return;
   started = true;
   const tick = async () => {
-    if (running || !isEmailConfigured() || dubaiHour() < FIRST_HOUR) return;
+    if (running || dubaiHour() < FIRST_HOUR) return;
     running = true;
-    try { await sendDailyUpdates(); } catch (cause) { console.error('[workspace] daily emails failed:', cause); } finally { running = false; }
+    try { if (journeysOn !== dubaiToday()) { await dailyJourneys(); journeysOn = dubaiToday(); } } catch (cause) { console.error('[workspace] journeys failed:', cause); }
+    try { if (isEmailConfigured()) await sendDailyUpdates(); } catch (cause) { console.error('[workspace] daily emails failed:', cause); } finally { running = false; }
   };
   setTimeout(tick, 4 * 60 * 1000).unref?.();
   setInterval(tick, every).unref?.();
