@@ -65,3 +65,4 @@ Another person's payslip, leave reason, task or calendar entry; a bank change wi
 ## Progress
 
 - 2026-12-27: stage 1 built (My Tasks, My Requests, with Arabic). See `docs/my-workspace-v2.md`. The look still has to be compared with the design files.
+- 2026-12-27: stage 2 built (My HR & Pay, My Work Reports, with Arabic). HR approves detail changes on the employee profile. The page registry has to be rebuilt on the PC.

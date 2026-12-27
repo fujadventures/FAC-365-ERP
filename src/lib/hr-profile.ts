@@ -8,10 +8,10 @@ import { queryAll, queryById, upsert } from '@/lib/db';
 import { resolveDocScope, type DocScope } from '@/lib/employee-doc-access';
 import { canViewEmployeeDoc, docStatus } from '@/lib/employee-docs';
 import { resolveHrScope, scopeHrRows, type HrScope } from '@/lib/hr-access';
-import { payrollBanks } from '@/lib/hr-payroll-banks';
+import { payrollBanks, savePayrollBank, validIban } from '@/lib/hr-payroll-banks';
 import { adoptedPayrollIds, payrollProjection } from '@/lib/hr-payroll-store';
 import {
-  cleanEmiratesId, completeness, CONTRACTS, GENDERS, LETTERS, MARITAL, needsAction, papersOf, PRIVATE_FIELDS, REGISTER_FIELDS, sameName, STATUSES, text, VISAS, WORK_FIELDS, type Rec,
+  BANK_FIELDS, CHANGE_FIELDS, cleanEmiratesId, completeness, CONTRACTS, GENDERS, LEAVE_TYPES, LETTERS, MARITAL, needsAction, papersOf, PRIVATE_FIELDS, REGISTER_FIELDS, sameName, STATUSES, text, VISAS, WORK_FIELDS, type DetailChange, type Rec,
 } from '@/lib/hr-profile-rules';
 import { hrVersion, saveHrRecord } from '@/lib/hr-record-store';
 import type { JobDocument } from '@/lib/job-description-tree';
@@ -64,9 +64,24 @@ export function profileOf(db: SqlJsDatabase, id: string): { data: Rec; version: 
   return { data: parseData(row?.[0]), version: Number(row?.[1] || 0) };
 }
 
+const objectOf = (value: unknown): Rec => value && typeof value === 'object' && !Array.isArray(value) ? value as Rec : {};
+
 const records = (db: SqlJsDatabase, id: string, kind: string): Rec[] =>
   (db.exec('SELECT id, data, createdBy, createdAt FROM hr_employee_records WHERE empId = ? AND kind = ? AND removedAt IS NULL ORDER BY createdAt DESC, rowid DESC', [id, kind])[0]?.values || [])
     .map(([key, data, createdBy, createdAt]) => ({ ...parseData(data), id: key, createdBy, createdAt }));
+
+const CHANGE_OPEN = ['Pending', 'Manager Approved', 'HR Processing'];
+/** The changes the employee asked for that HR has not decided. Bank values reach only the people who may see pay. */
+function openChanges(db: SqlJsDatabase, id: string, pay: boolean): DetailChange[] {
+  const now: Rec = { ...queryById(db, 'employees', id), ...profileOf(db, id).data, ...(pay ? pick(payrollBanks(db).find(row => text(row.empId) === id) as Rec ?? {}, BANK_FIELDS) : {}) };
+  return records(db, id, 'change').filter(row => !row.decided && CHANGE_OPEN.includes(text(queryById(db, 'hr_service_requests', text(row.requestId))?.status))).map(row => ({
+    id: text(row.id), requestId: text(row.requestId), by: text(row.createdBy), at: text(row.createdAt),
+    fields: Object.entries(objectOf(row.changes)).map(([key, value]) => {
+      const hidden = BANK_FIELDS.includes(key) && !pay;
+      return { key, label: CHANGE_FIELDS[key] || key, was: hidden ? '' : text(now[key]), now: hidden ? 'Seen by payroll staff' : text(value) };
+    }),
+  }));
+}
 
 const liveDocs = (db: SqlJsDatabase) => queryAll(db, 'employee_documents').filter(row => !row.deletedAt && !['Deleted', 'Replaced'].includes(text(row.status)));
 /** `assignedEmp` holds "نعم" (yes) in the imported register, so it never names anyone. */
@@ -113,6 +128,7 @@ export function profileSnapshot(db: SqlJsDatabase, id: string, can: ProfileAcces
     ...reportingLine(db, employee, profile),
     complete: can.private ? completeness(employee, profile, can.pay ? !!bank?.iban : null) : null,
     papers: can.private ? papersOf(employee, profile, today) : [],
+    changes: can.private ? openChanges(db, id, can.pay) : [],
     scorecards: work(() => recentQuarters(new Date(today + 'T12:00:00Z')).map(period => scorecardOf(db, employee, period))),
     reviews: work(() => mine('performance_reviews')).sort((a, b) => Number(b.year) - Number(a.year) || text(b.reviewDate).localeCompare(text(a.reviewDate))),
     attendance: work(() => mine('attendance')).sort((a, b) => text(b.date).localeCompare(text(a.date))).slice(0, 400),
@@ -125,7 +141,7 @@ export function profileSnapshot(db: SqlJsDatabase, id: string, can: ProfileAcces
     assets: work(() => assetsHeldBy(db, id).map(row => pick(row, ['id', 'assetTag', 'name', 'cat', 'status', 'condition', 'location', 'serialNumber']))),
     assetRequests: work(() => mine('asset_requests')).map(row => pick(row, ['id', 'assetCat', 'assetType', 'purpose', 'status', 'submittedDate', 'requiredDate', 'returnDate'])),
     requests: work(() => [
-      ...mine('hr_service_requests').map((row): Rec => ({ ...pick(row, ['id', 'type', 'details', 'status', 'submittedBy', 'submittedDate', 'completedDate']), ref: row.id })),
+      ...mine('hr_service_requests').map((row): Rec => ({ ...pick(row, ['id', 'type', 'details', 'status', 'submittedBy', 'submittedDate', 'completedDate']), ref: row.id, answer: text(parseData(row.hrApproval).note) })),
       ...mine('hr_doc_requests').map((row): Rec => ({ ...pick(row, ['id', 'type', 'status', 'submittedBy', 'submittedDate', 'completedDate']), details: row.subject || row.description, ref: row.reqNo || row.id })),
     ]).sort((a, b) => text(b.submittedDate).localeCompare(text(a.submittedDate))),
     courses: work(() => [...trainingCourses(db, id), ...records(db, id, 'course')]),
@@ -188,7 +204,6 @@ function photo(value: unknown): string {
 /** The fields a job history keeps, with what they are called. */
 const TRACKED: [string, string][] = [['dept', 'Department'], ['role', 'Job title'], ['status', 'Status'], ['jobCode', 'Job card'], ['probationEnd', 'Probation end'], ['managerId', 'Manager'], ['contractType', 'Contract'], ['contractEnd', 'Contract end'], ['grade', 'Grade'], ['workLocation', 'Work location']];
 const PROFILE_DATES: [string, string][] = [['birthDate', 'Date of birth'], ['contractEnd', 'Contract end'], ['emiratesIdExpiry', 'Emirates ID expiry'], ['passportExpiry', 'Passport expiry'], ['visaExpiry', 'Visa expiry'], ['labourCardExpiry', 'Labour card expiry'], ['insuranceExpiry', 'Insurance expiry']];
-const objectOf = (value: unknown): Rec => value && typeof value === 'object' && !Array.isArray(value) ? value as Rec : {};
 
 const save: Action = (cmd, reach) => {
   if (!reach.hr) refuse(DENIED, 403);
@@ -342,21 +357,134 @@ const askAsset: Action = (cmd, reach) => {
   return done(employee, `asset requested: ${what}`, ['asset_requests']);
 };
 
-const askLetter: Action = (cmd, reach) => {
-  const employee = target(cmd);
-  if (!reach.can(text(employee.id)).work) refuse('You can ask for yourself or your team.', 403);
-  const type = oneOf(cmd.body.type, LETTERS, 'request') || refuse('Choose what is needed.');
-  const details = clean(cmd.body.details, 2000) || refuse('Write the details.');
+function serviceRequest(cmd: ProjectCommand, reach: ProfileReach, employee: Rec, type: string, details: string): Rec {
   const last = Math.max(0, ...queryAll(cmd.db, 'hr_service_requests').map(row => Number(/^SR-(\d{1,6})$/.exec(text(row.id))?.[1] || 0)));
   const row = {
     id: 'SR-' + String(last + 1).padStart(3, '0'), empId: employee.id, empName: employee.name, dept: employee.dept, type, details, status: 'Pending', requiresManager: type === 'Attendance Correction',
     managerApproval: null, hrApproval: null, submittedBy: cmd.actorName, submittedDate: dubaiToday(), completedDate: '', files: [],
   };
   attempt(() => saveHrRecord(cmd.db, 'hr_service_requests', row, null, reach.hr));
+  return row;
+}
+
+const askLetter: Action = (cmd, reach) => {
+  const employee = target(cmd);
+  if (!reach.can(text(employee.id)).work) refuse('You can ask for yourself or your team.', 403);
+  const type = oneOf(cmd.body.type, LETTERS, 'request') || refuse('Choose what is needed.');
+  const details = clean(cmd.body.details, 2000) || refuse('Write the details.');
+  const row = serviceRequest(cmd, reach, employee, type, details);
   logHr(cmd, employee, 'Request', `Request submitted: ${text(employee.name)} (${type})`);
   return done(employee, `${type} requested: ${row.id}`, ['hr_service_requests'], { ref: row.id });
 };
 
+/** The person's own leave. The dates, the balance and the approvals follow HR's own leave rules. */
+const askLeave: Action = (cmd, reach) => {
+  const employee = target(cmd);
+  if (!reach.can(text(employee.id)).own) refuse('You can apply for your own leave only.', 403);
+  const type = oneOf(cmd.body.type, LEAVE_TYPES, 'leave type') || refuse('Choose the leave type.');
+  const from = dateField(cmd.body.from, 'First day') || refuse('Choose the first day.');
+  const to = dateField(cmd.body.to, 'Last day') || refuse('Choose the last day.');
+  if (to < from) refuse('The last day must be after the first day.');
+  const reason = clean(cmd.body.reason, 1000) || refuse('Write the reason.');
+  const last = Math.max(0, ...queryAll(cmd.db, 'leave_requests').map(row => Number(/^LV-(\d{1,6})$/.exec(text(row.id))?.[1] || 0)));
+  const days = Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
+  const row = {
+    id: 'LV-' + String(last + 1).padStart(3, '0'), empId: employee.id, empName: employee.name, dept: employee.dept, type, from, to, days, reason, status: 'Pending',
+    managerApproval: null, hrReview: null, submittedBy: cmd.actorName, submittedDate: dubaiToday(), files: [],
+  };
+  attempt(() => saveHrRecord(cmd.db, 'leave_requests', row, null, reach.hr));
+  logHr(cmd, employee, 'Leave', `Leave requested: ${text(employee.name)}`);
+  return done(employee, `leave requested: ${row.id} · ${days} days`, ['leave_requests', 'leave_balances'], { ref: row.id });
+};
+
+export const WITHDRAWN = 'Withdrawn by the employee';
+/** Before the manager decided. HR's rules know no other way to free the reserved days than a closed request. */
+const withdrawLeave: Action = (cmd, reach) => {
+  const employee = target(cmd);
+  const row = queryById(cmd.db, 'leave_requests', clean(cmd.body.leaveId, 80));
+  if (!row || text(row.empId) !== text(employee.id)) return refuse('Leave request not found.', 404);
+  if (!reach.can(text(employee.id)).own) refuse('You can withdraw your own leave only.', 403);
+  if (row.status !== 'Pending') refuse('Only a request that waits for the manager can be withdrawn. Ask HR.', 409);
+  attempt(() => saveHrRecord(cmd.db, 'leave_requests', { id: row.id, status: 'Rejected', managerApproval: JSON.stringify({ by: cmd.actorName, date: dubaiToday(), note: WITHDRAWN }), _version: hrVersion(cmd.db, 'leave_requests', text(row.id)) }, row, reach.hr));
+  logHr(cmd, employee, 'Leave', `Leave request withdrawn: ${text(employee.name)}`);
+  return done(employee, `leave withdrawn: ${text(row.id)}`, ['leave_requests', 'leave_balances']);
+};
+
+const PHONE = /^\+?[\d\s()-]{7,20}$/;
+/** A new value the way the record keeps it. HR's own save checks everything once more when the change is approved. */
+function changedValue(key: string, value: unknown): string {
+  const v = clean(value, 1000);
+  if (!v) return '';
+  if (/Expiry$/.test(key)) return dateField(v, CHANGE_FIELDS[key]);
+  if (key === 'emiratesId') return cleanEmiratesId(v) ?? refuse('An Emirates ID has 15 digits and starts with 784.');
+  if (key === 'personalEmail') return address(v, 'Personal email');
+  if (/phone$/i.test(key)) return PHONE.test(v) ? v : refuse('Check the phone number.');
+  if (key === 'maritalStatus') return oneOf(v, MARITAL, 'marital status');
+  if (key === 'dependants') return /^\d{1,2}$/.test(v) ? v : refuse('Dependants must be a whole number.');
+  if (key === 'iban') return validIban(v) ? v.replace(/\s/g, '').toUpperCase() : refuse('This is not a valid UAE IBAN.');
+  return v;
+}
+
+/** The employee asks; nothing on the record changes here. */
+const askChange: Action = (cmd, reach) => {
+  const { db } = cmd;
+  const employee = target(cmd);
+  const id = text(employee.id);
+  if (!reach.can(id).own) refuse('You can ask to change your own details only.', 403);
+  if (openChanges(db, id, true).length) refuse('HR still has your last change. Wait until it is decided.', 409);
+  const bank = payrollBanks(db).find(row => text(row.empId) === id) as Rec | undefined;
+  const now: Rec = { ...employee, ...profileOf(db, id).data, ...pick(bank ?? {}, BANK_FIELDS) };
+  const sent = objectOf(cmd.body.changes);
+  if (Object.keys(sent).some(key => !Object.hasOwn(CHANGE_FIELDS, key))) refuse('This detail cannot be changed here.');
+  const changes = Object.fromEntries(Object.entries(sent).map(([key, value]) => [key, changedValue(key, value)] as const).filter(([key, value]) => value !== text(now[key])));
+  const keys = Object.keys(changes);
+  if (!keys.length) refuse('Nothing is different from your record.');
+  if (BANK_FIELDS.some(key => key in changes)) {
+    // The two belong together: payroll pays to both.
+    for (const key of BANK_FIELDS) changes[key] = changes[key] ?? text(now[key]);
+    if (BANK_FIELDS.some(key => !changes[key])) refuse('Give the bank name and the IBAN together.');
+  }
+  // A manager can read this request too, so it names the details and never repeats them.
+  const row = serviceRequest(cmd, reach, employee, 'Data Update', `Change of: ${keys.map(key => CHANGE_FIELDS[key]).join(', ')}. HR sees and approves it in the employee profile.`);
+  addRecord(cmd, id, 'change', { requestId: row.id, changes });
+  logHr(cmd, employee, 'Request', `Request submitted: ${text(employee.name)} (Data Update)`);
+  return done(employee, `change asked: ${keys.join(', ')} · ${text(row.id)}`, ['hr_service_requests'], { ref: row.id });
+};
+
+/** HR approves or refuses the asked change. Approving writes it with HR's own save, so every rule of the profile holds. */
+const decideChange: Action = (cmd, reach) => {
+  const { db } = cmd;
+  const employee = target(cmd);
+  const id = text(employee.id);
+  if (!reach.hr) refuse('Only HR can decide this change.', 403);
+  if (reach.can(id).own) refuse('A colleague in HR must decide your own change.', 403);
+  const record = records(db, id, 'change').find(row => row.id === cmd.body.changeId) ?? refuse('Change not found.', 404);
+  const request = queryById(db, 'hr_service_requests', text(record.requestId));
+  if (!request || record.decided || !CHANGE_OPEN.includes(text(request.status))) return refuse('This change is already decided.', 409);
+  const yes = cmd.body.decision === 'approve';
+  if (!yes && cmd.body.decision !== 'refuse') refuse('Choose approve or refuse.');
+  const note = clean(cmd.body.reason, 1000);
+  if (!yes && !note) refuse('Write the reason.');
+  const changes = objectOf(record.changes);
+  if (yes) {
+    const own = Object.fromEntries(Object.entries(changes).filter(([key]) => !BANK_FIELDS.includes(key)));
+    const { phone, ...profile } = own;
+    if (Object.keys(own).length) save({ ...cmd, body: { id, profileVersion: profileOf(db, id).version, employeeVersion: hrVersion(db, 'employees', id), employee: phone === undefined ? {} : { phone }, profile } }, reach);
+    if ('iban' in changes) {
+      if (cmd.body.checked !== 'Yes') refuse('Check the bank letter first, then confirm it.');
+      const bank = payrollBanks(db).find(row => text(row.empId) === id) as Rec | undefined;
+      attempt(() => savePayrollBank(db, { empId: id, iban: changes.iban, bankName: changes.bankName, version: Number(bank?.version || 0), reviewConfirmed: true }, cmd.username));
+    }
+  }
+  db.run('UPDATE hr_employee_records SET data = ? WHERE id = ?', [JSON.stringify({ requestId: record.requestId, changes: Object.fromEntries(Object.keys(changes).map(key => [key, yes ? 'Saved' : 'Not saved'])), decided: yes ? 'Approved' : 'Refused', decidedBy: cmd.actorName, decidedAt: cmd.now, note }), text(record.id)]);
+  attempt(() => saveHrRecord(db, 'hr_service_requests', {
+    id: request.id, status: yes ? 'Completed' : 'Rejected', completedDate: dubaiToday(), hrApproval: JSON.stringify({ by: cmd.actorName, date: dubaiToday(), ...(note ? { note } : {}) }), _version: hrVersion(db, 'hr_service_requests', text(request.id)),
+  }, request, true));
+  logHr(cmd, employee, 'Request', `Details change ${yes ? 'approved' : 'refused'}: ${text(employee.name)}`);
+  return done(employee, `change ${yes ? 'approved' : 'refused'}: ${Object.keys(changes).join(', ')}`, ['hr_service_requests']);
+};
+
 export const PROFILE_ACTIONS: Record<string, Action> = {
   save, photo: setPhoto, note: addNote, course: addCourse, 'remove-course': removeCourse, 'give-asset': giveAsset, 'return-asset': returnAsset, 'ask-asset': askAsset, letter: askLetter,
+  leave: askLeave, 'withdraw-leave': withdrawLeave, change: askChange, 'decide-change': decideChange,
 };

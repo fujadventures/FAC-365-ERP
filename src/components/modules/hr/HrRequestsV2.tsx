@@ -5,6 +5,7 @@ import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import type { HRServiceRequest } from '@/types';
+import { navigateTo } from '@/lib/erp-routes';
 
 const TONE: Record<string, Tone> = { Pending: 'at', 'Manager Approved': 'in', 'HR Processing': 'in', Completed: 'ok', Rejected: 'cr', Cancelled: 'nu' };
 
@@ -73,6 +74,7 @@ export default function HrRequestsV2({ requests, onNew, onApproveManager, onHrPr
     ],
     flow: ['Pending', 'Manager Approved', 'HR Processing', 'Completed'],
     actions: [
+      { label: 'Open the profile', tone: 'primary', show: r => r.type === 'Data Update' && isHRAdmin && !['Completed', 'Rejected'].includes(String(r.status)), run: r => navigateTo('/hr/employees?employee=' + encodeURIComponent(String(r.empId))) },
       { label: 'Approve (Manager)', tone: 'primary', show: r => r.status === 'Pending' && !!r.requiresManager && canManagerSign(String(r.empId || '')), run: r => onApproveManager(r) },
       { label: 'HR Process', tone: 'secondary', show: r => (r.status === 'Pending' || r.status === 'Manager Approved') && isHRAdmin, run: r => onHrProcess(r) },
       { label: 'Complete', tone: 'primary', show: r => (r.status === 'Pending' || r.status === 'Manager Approved' || r.status === 'HR Processing') && isHRAdmin, run: r => onComplete(r) },

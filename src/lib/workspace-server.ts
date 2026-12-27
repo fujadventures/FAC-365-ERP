@@ -10,15 +10,19 @@ import { getAllTasks } from '@/lib/my-task-store';
 import { actorOf, canDecideExtension } from '@/lib/my-tasks';
 import { ledgerNow } from '@/lib/org-ledger';
 import { isPerson, requestRows, same } from '@/lib/org-records';
-import { day, departmentName, requestDoneOn, requestDue, requestOpen, requestStage, text } from '@/lib/org-rules';
+import { covered, day, departmentName, requestDoneOn, requestDue, requestOpen, requestStage, text } from '@/lib/org-rules';
 import { parseProjectJson } from '@/lib/project-workspace';
 import { projectRead, type Row } from '@/lib/project-records';
 import { feedbackStage, letterSent, requestStage as governmentStage } from '@/lib/services-rules';
 import { requestRows as governmentRows } from '@/lib/services-server';
 import { READING, reminderStage, UPDATE_OPEN, updateRows } from '@/lib/strategy-rules';
 import { strategyRows } from '@/lib/strategy-server';
-import { getAllReports } from '@/lib/work-report-store';
-import { fromMyTask, sortWork, type WorkItem, type WorkState } from '@/lib/workspace-rules';
+import { activeGrants } from '@/lib/approval-engine';
+import { profileReach, profileSnapshot, WITHDRAWN } from '@/lib/hr-profile';
+import { getAllReports, getWrConfig } from '@/lib/work-report-store';
+import { isWorkReportAdmin, isWorkReportManager, periodDeadline, periodFor } from '@/lib/work-reports';
+import { hrPage } from '@/lib/workspace-hr';
+import { approvedHours, fromMyTask, namedIn, periodWork, reportStage, sortWork, type WorkItem, type WorkState } from '@/lib/workspace-rules';
 import type { AccessActor } from '@/lib/access-policy';
 import type { SystemUser } from '@/types';
 
@@ -48,8 +52,8 @@ export interface FeedItem extends WorkItem {
 const shortRef = (value: unknown) => /[0-9a-f]{8}-[0-9a-f]{4}-/i.test(text(value)) ? '' : text(value);
 const line = (item: Partial<FeedItem> & Pick<FeedItem, 'id' | 'title' | 'from' | 'url' | 'state'>): FeedItem => ({ due: '', priority: '', doneOn: '', own: false, task: false, notes: '', asked: '', ...item, ref: shortRef(item.ref) });
 
-/** Everything given to one person or waiting for their decision. */
-export async function workFeed(db: SqlJsDatabase, me: Me): Promise<FeedItem[]> {
+/** Everything given to one person or waiting for their decision. Finished lines go back to `since`. */
+export async function workFeed(db: SqlJsDatabase, me: Me, since = back(dubaiToday(), DONE_DAYS)): Promise<FeedItem[]> {
   const today = dubaiToday();
   const mine = (...who: unknown[]) => who.some(id => isPerson(me, id));
   const items: FeedItem[] = [];
@@ -74,7 +78,7 @@ export async function workFeed(db: SqlJsDatabase, me: Me): Promise<FeedItem[]> {
   for (const item of await inboxFor({ username: me.username, name: me.name, role: text(me.role), dept: text(me.dept) })) {
     if (!item.preparedByMe) put({ id: `approval:${item.key}`, title: item.title, from: departmentName(item.dept || item.module), ref: item.id, state: 'To do', approval: true, url: '/approvals-inbox', asked: item.submittedBy, more: item.kind });
   }
-  const from = back(today, DONE_DAYS);
+  const from = since;
   const ledger = await ledgerNow(db, await accountList());
   for (const row of ledger.rows) {
     if (row.endedAt && same(row.decidedBy, me.username) && dubaiDay(row.endedAt) >= from) put({ id: `decided:${row.id}`, title: text(row.title), from: departmentName(row.dept || row.module), ref: text(row.refId), state: 'Done', doneOn: dubaiDay(row.endedAt), approval: true, url: '/approvals-inbox', asked: text(row.by), more: text(row.result) });
@@ -89,7 +93,7 @@ export async function workFeed(db: SqlJsDatabase, me: Me): Promise<FeedItem[]> {
     if (!mine(r.submittedBy)) continue;
     if (r.status === 'On Hold') put({ ...base, id: `answer:${r.id}`, state: 'To do', due: '', more: 'Answer the question' });
     if (r.status === 'Returned for Correction') put({ ...base, id: `correct:${r.id}`, state: 'To do', due: '', more: 'Correct and send again' });
-    if (stage === 'Done' && !r.rating && requestDoneOn(r) >= from) put({ ...base, id: `rate:${r.id}`, state: 'To do', due: '', more: 'Rate the service' });
+    if (stage === 'Done' && !r.rating && requestDoneOn(r) >= back(today, DONE_DAYS)) put({ ...base, id: `rate:${r.id}`, state: 'To do', due: '', more: 'Rate the service' });
   }
 
   // Project tasks. IT projects are in the same table.
@@ -159,12 +163,79 @@ export function meetingsOn(db: SqlJsDatabase, me: Me, date: string): Row[] {
     .map((row): Row => ({ id: row.id, title: row.title, time: row.time, location: row.location })).sort((a, b) => text(a.time).localeCompare(text(b.time)));
 }
 
-/** GET /api/workspace/pages?page=planner. A person gets their own work and nobody else's. */
+/** My HR & Pay: the person's own employee record and no other. The id comes from the account, never from the address. */
+async function hrOf(db: SqlJsDatabase, me: Me): Promise<Row> {
+  const reach = await profileReach(db, me);
+  const id = reach.own[0];
+  const snapshot = id ? profileSnapshot(db, id, reach.can(id), reach) : null;
+  return snapshot ? hrPage(snapshot, WITHDRAWN) as unknown as Row : { linked: false };
+}
+
+/** The kinds of report a person starts here. The daily one is written in My Tasks. */
+const PERIODS = ['weekly', 'monthly', 'quarterly', 'yearly'] as const;
+
+/** My Work Reports: the person's own reports, and for each open period what the registers already know. */
+async function reportsOf(db: SqlJsDatabase, me: Me): Promise<Row> {
+  const today = dubaiToday();
+  const config = await getWrConfig();
+  const all = await getAllReports();
+  const own = all.filter(report => report.empId === me.username);
+  const open = PERIODS.flatMap(type => {
+    const now = periodFor(type, new Date(), config.timezone);
+    return [now, periodFor(type, new Date(back(now.periodStart, 1) + 'T08:00:00Z'), config.timezone)].map((period, i) => ({ ...period, type, last: i === 1 }));
+  });
+  const month = periodFor('monthly', new Date(), config.timezone);
+  const week = open[0];
+  const since = [...open, ...own].map(item => item.periodStart).filter(Boolean).sort()[0] || month.periodStart;
+  const items = await workFeed(db, me, since);
+  const sheets = queryAll(db, 'project_timesheets').filter(row => !gone(row) && isPerson(me, row.person)).map(row => ({ person: me.username, weekStart: day(row.weekStart), hours: Number(row.hours) || 0, status: text(row.status) }));
+  const hours = (from: string, to: string) => approvedHours(sheets, me.username, from, to);
+
+  const rows = own.map((report): Row => {
+    const { done } = periodWork(items, report.periodStart, report.periodEnd, today);
+    const stage = reportStage(report.status);
+    const sent = report.firstSubmittedAt || report.submittedAt || '';
+    return {
+      id: report.id, ref: report.reportNo, type: report.periodType, key: report.periodKey, label: report.periodLabel, from: report.periodStart, to: report.periodEnd, stage, status: report.status,
+      done: done.length, filled: namedIn(done, report), hours: hours(report.periodStart, report.periodEnd), reviewer: stage === 'Submitted' ? 'Administration' : report.managerName, sent,
+      onTime: sent ? sent <= periodDeadline(report.periodType, report.periodStart, config) : null, reason: stage === 'Returned' || stage === 'Rejected' ? report.returnReason || '' : '', updated: report.updatedAt,
+      words: Object.fromEntries((['responsibilities', 'activities', 'achievements', 'pending', 'planned', 'challenges', 'support', 'remarks'] as const).map(key => [key, report[key] || ''])),
+      files: (report.attachments || []).map(file => ({ name: file.name, size: file.size })),
+      // What Administration notes for itself stays there.
+      history: (report.history || []).filter(entry => entry.visibility !== 'internal').map(entry => ({ title: [entry.action, entry.comment].filter(Boolean).join(' · '), by: entry.actorName, at: entry.date })),
+    };
+  }).sort((a, b) => text(b.from).localeCompare(text(a.from)) || text(b.updated).localeCompare(text(a.updated)));
+
+  const covering = (await activeGrants(me.username)).filter(grant => covered(grant, { money: false, amount: null })).map(grant => grant.delegator);
+  const who = { username: me.username, name: me.name, role: text(me.role), dept: text(me.dept) };
+  const toReview = all.filter(report => report.empId !== me.username && (report.status === 'Pending Manager Approval' ? [me.username, ...covering].includes(report.managerUsername) : isWorkReportAdmin(who) && ['Submitted', 'Pending Administration Review'].includes(report.status))).length;
+  const year = today.slice(0, 4);
+  const sentThisYear = rows.filter(row => row.onTime !== null && text(row.to).startsWith(year));
+  const monthWork = periodWork(items, month.periodStart, month.periodEnd, today);
+  return {
+    today, year, reports: rows, reviews: toReview, reviewer: isWorkReportAdmin(who) || isWorkReportManager(who) || covering.length > 0,
+    periods: open.filter(period => !own.some(report => report.periodType === period.type && report.periodKey === period.periodKey)).map(period => {
+      const work = periodWork(items, period.periodStart, period.periodEnd, today);
+      return { type: period.type, key: period.periodKey, label: period.periodLabel, from: period.periodStart, to: period.periodEnd, last: period.last, deadline: periodDeadline(period.type, period.periodStart, config), done: work.done.length, hours: hours(period.periodStart, period.periodEnd), fill: work.fill };
+    }),
+    needs: { planned: config.requirePlanned, file: config.requireAttachments },
+    week: { stage: rows.find(row => row.type === 'weekly' && row.key === week.periodKey)?.stage ?? '', done: periodWork(items, week.periodStart, week.periodEnd, today).done.length, deadline: periodDeadline('weekly', week.periodStart, config) },
+    month: { done: monthWork.done.length, hours: hours(month.periodStart, month.periodEnd) },
+    onTime: sentThisYear.length ? { on: sentThisYear.filter(row => row.onTime).length, of: sentThisYear.length } : null,
+  };
+}
+
+const PAGES: Record<string, (db: SqlJsDatabase, me: Me) => Promise<Row>> = {
+  planner: async (db, me) => { const today = dubaiToday(); return { today, items: await workFeed(db, me) as unknown as Row[], meetings: meetingsOn(db, me, today) }; },
+  hr: hrOf,
+  reports: reportsOf,
+};
+
+/** GET /api/workspace/pages?page=planner|hr|reports. A person gets their own work and nobody else's. */
 export async function workspaceRead(req: NextRequest) {
   return projectRead(req, async (db, { user, username }) => {
-    const me: Me = { ...user, username, name: text(user.name) || username };
-    if (req.nextUrl.searchParams.get('page') !== 'planner') return NextResponse.json({ error: 'Unknown page.' }, { status: 400 });
-    const today = dubaiToday();
-    return { today, items: await workFeed(db, me) as unknown as Row[], meetings: meetingsOn(db, me, today) };
+    const page = req.nextUrl.searchParams.get('page') || '';
+    if (!Object.hasOwn(PAGES, page)) return NextResponse.json({ error: 'Unknown page.' }, { status: 400 });
+    return PAGES[page](db, { ...user, username, name: text(user.name) || username });
   });
 }

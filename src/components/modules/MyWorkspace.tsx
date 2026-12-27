@@ -1,8 +1,12 @@
 'use client';
 
+import { ReportScopeGuard } from '@/components/reports/FinanceReportDownloads';
 import { useRouteSegment } from '@/lib/use-module-view';
 import MyTasksDailyWork from './MyTasksDailyWork';
+import MyWorkReports from './MyWorkReports';
+import MyHrV2 from './workspace/MyHrV2';
 import PlannerV2 from './workspace/PlannerV2';
+import WorkReportsV2 from './workspace/WorkReportsV2';
 
 /* My workspace: the person's own pages. The daily report, the notes and the team list stay in the older screen (?legacy=1). */
 export default function MyWorkspace() {
@@ -10,3 +14,12 @@ export default function MyWorkspace() {
   if (params.has('legacy')) return <MyTasksDailyWork />;
   return <div className="module-content"><PlannerV2 /></div>;
 }
+
+/** Administration and managers check other people's reports in the older screen (?legacy=1). */
+export function MyWorkReportsPage() {
+  const { params } = useRouteSegment('my-work-reports');
+  if (params.has('legacy')) return <ReportScopeGuard section="Work Reports"><MyWorkReports /></ReportScopeGuard>;
+  return <div className="module-content"><WorkReportsV2 /></div>;
+}
+
+export const MyHrPage = () => <div className="module-content"><MyHrV2 /></div>;

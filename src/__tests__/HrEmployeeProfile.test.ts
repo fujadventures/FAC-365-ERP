@@ -4,7 +4,10 @@ import initSqlJs, { type Database } from 'sql.js';
 import { NextRequest } from 'next/server';
 import { GET, POST } from '@/app/api/hr/employee-profile/route';
 import { ensureAssetWorkflowSchema, ensureHRSchema, ensureTrainingSchema, queryAll, queryById, upsert } from '@/lib/db';
+import { WITHDRAWN } from '@/lib/hr-profile';
+import { saveHrRecord } from '@/lib/hr-record-store';
 import { saveRow } from '@/lib/marketing-server';
+import { hrPage } from '@/lib/workspace-hr';
 import { cleanEmiratesId, completeness, masked, papersOf, paperState, serviceLength } from '@/lib/hr-profile-rules';
 
 /* People: E001 HR officer, E002 employee, E003 their manager, E004 finance, E006 someone else. */
@@ -249,5 +252,91 @@ describe('assets', () => {
     expect((await send({ action: 'return-asset', id: 'E002', assetId: 'A1', condition: 'Good' })).status).toBe(200);
     expect(queryById(db(), 'assets', 'A1')).toMatchObject({ status: 'Active', custodian: '' });
     expect(queryAll(db(), 'asset_history').map(row => row.action).sort()).toEqual(['Issued', 'Returned']);
+  });
+});
+
+describe('My HR & Pay: own leave and details', () => {
+  const IBAN = 'AE070331234567890123456';
+  const own = async () => (await read('E002')).body;
+  beforeEach(() => {
+    db().run('CREATE TABLE IF NOT EXISTS leave_requests (id TEXT PRIMARY KEY, empId TEXT, empName TEXT, dept TEXT, type TEXT, "from" TEXT, "to" TEXT, days INTEGER, reason TEXT, description TEXT, status TEXT, managerApproval TEXT, hrReview TEXT, submittedBy TEXT, submittedDate TEXT, files TEXT)');
+    upsert(db(), 'leave_balances', { id: 'B2', empId: 'E002', year: String(new Date().getFullYear()), annual: JSON.stringify({ total: 5, used: 1, pending: 0 }), sick: '{"total":10,"used":0,"pending":0}', emergency: '{"total":3,"used":0,"pending":0}', unpaid: '{"total":0,"used":0,"pending":0}' });
+    as('staff');
+  });
+  const day = (n: string) => `${new Date().getFullYear()}-07-${n}`;
+  const leave = (more: Body = {}) => send({ action: 'leave', id: 'E002', type: 'Annual Leave', from: day('06'), to: day('08'), reason: 'Family visit', ...more });
+
+  it('reserves the days, refuses too many and gives them back on withdrawal', async () => {
+    expect((await leave()).status).toBe(200);
+    const row = (await own()).leaves[0];
+    expect(row).toMatchObject({ days: 3, status: 'Pending', empId: 'E002' });
+    expect(JSON.parse(queryById(db(), 'leave_balances', 'B2')!.annual as string)).toMatchObject({ used: 1, pending: 3 });
+    expect((await leave({ from: day('13'), to: day('15') })).body.error).toMatch(/Insufficient/);
+    expect((await leave()).body.error).toMatch(/overlapping/);
+    as('boss');
+    expect((await send({ action: 'withdraw-leave', id: 'E002', leaveId: row.id })).status).toBe(403);
+    as('staff');
+    expect((await send({ action: 'withdraw-leave', id: 'E002', leaveId: row.id })).status).toBe(200);
+    expect(JSON.parse(queryById(db(), 'leave_balances', 'B2')!.annual as string)).toMatchObject({ used: 1, pending: 0 });
+    const page = hrPage(await own(), WITHDRAWN);
+    expect(page.items.find(item => item.kind === 'Leave')).toMatchObject({ status: 'Withdrawn', pending: false });
+  });
+  it('lets nobody apply in the name of somebody else, HR and the manager included', async () => {
+    for (const who of ['other', 'boss', 'hr', 'fin']) { as(who); expect((await leave()).status).toBe(403); }
+    expect(queryAll(db(), 'leave_requests')).toHaveLength(0);
+  });
+  it('changes nothing on the record until HR approves', async () => {
+    const asked = await send({ action: 'change', id: 'E002', changes: { personalPhone: '+971 50 000 0000', bankName: 'Test Bank', iban: IBAN } });
+    expect(asked.status).toBe(200);
+    expect((await own()).profile.personalPhone).toBe('');
+    expect(queryAll(db(), 'hr_payroll_banks')).toHaveLength(0);
+    expect((await send({ action: 'change', id: 'E002', changes: { address: 'New street' } })).status).toBe(409);
+    const [change] = (await own()).changes;
+    // The person, the manager and Finance cannot approve it.
+    for (const who of ['staff', 'boss', 'fin', 'other']) { as(who); expect((await send({ action: 'decide-change', id: 'E002', changeId: change.id, decision: 'approve', checked: 'Yes' })).status).toBe(403); }
+    // The manager reads the request, but not the values.
+    as('boss');
+    const seen = JSON.stringify((await read('E002')).body);
+    expect(seen).toMatch(/Personal phone, Bank name, UAE IBAN/);
+    expect(seen).not.toMatch(/AE07|971 50/);
+    as('hr');
+    // Closing the request by hand would leave the record unchanged.
+    expect(() => saveHrRecord(db(), 'hr_service_requests', { id: change.requestId, status: 'Completed', _version: 1 }, queryById(db(), 'hr_service_requests', change.requestId), true)).toThrow(/employee profile/);
+    expect((await send({ action: 'decide-change', id: 'E002', changeId: change.id, decision: 'approve' })).body.error).toMatch(/bank letter/);
+    expect((await read('E002')).body.profile.personalPhone).toBe('');
+    expect((await send({ action: 'decide-change', id: 'E002', changeId: change.id, decision: 'approve', checked: 'Yes' })).status).toBe(200);
+    const after = (await read('E002')).body;
+    expect(after).toMatchObject({ changes: [], profile: { personalPhone: '+971 50 000 0000' }, bank: { iban: IBAN, bankName: 'Test Bank' } });
+    expect(queryById(db(), 'hr_service_requests', change.requestId)).toMatchObject({ status: 'Completed' });
+    expect((await send({ action: 'decide-change', id: 'E002', changeId: change.id, decision: 'approve', checked: 'Yes' })).status).toBe(409);
+    expect(JSON.stringify([queryAll(db(), 'admin_audit_logs'), queryAll(db(), 'hr_activities')])).not.toMatch(/AE07|971 50/);
+  });
+  it('keeps the record when HR refuses, and tells the reason', async () => {
+    await send({ action: 'change', id: 'E002', changes: { emiratesId: '784199012345671' } });
+    const [change] = (await own()).changes;
+    as('hr');
+    expect((await send({ action: 'decide-change', id: 'E002', changeId: change.id, decision: 'refuse' })).status).toBe(400);
+    expect((await send({ action: 'decide-change', id: 'E002', changeId: change.id, decision: 'refuse', reason: 'Bring the card' })).status).toBe(200);
+    as('staff');
+    const now = await own();
+    expect(now.profile.emiratesId).toBe('');
+    expect(hrPage(now, WITHDRAWN).items.find(item => item.title === 'Data Update')).toMatchObject({ status: 'Rejected', lines: expect.arrayContaining([['Answer', 'Bring the card']]) });
+  });
+  it('refuses a wrong value, an unknown field and an HR officer deciding their own', async () => {
+    expect((await send({ action: 'change', id: 'E002', changes: { iban: 'AE12', bankName: 'X' } })).body.error).toMatch(/IBAN/);
+    expect((await send({ action: 'change', id: 'E002', changes: { role: 'Director' } })).status).toBe(400);
+    expect((await send({ action: 'change', id: 'E002', changes: { address: '' } })).body.error).toMatch(/Nothing is different/);
+    as('hr');
+    await send({ action: 'change', id: 'E001', changes: { address: 'Street 1' } });
+    const [change] = (await read('E001')).body.changes;
+    expect((await send({ action: 'decide-change', id: 'E001', changeId: change.id, decision: 'approve' })).status).toBe(403);
+  });
+  it('builds the page from the own record: released pay only, and no other person', async () => {
+    const page = hrPage(await own(), WITHDRAWN);
+    expect(page.items.filter(item => item.kind === 'Payslip').map(item => [item.month, item.pay])).toEqual([['2026-06', 9500]]);
+    expect(page.lastPay).toEqual({ net: 9500, month: '2026-06' });
+    expect(page.balance.find(b => b.key === 'annual')).toMatchObject({ total: 5, used: 1, left: 4 });
+    as('other');
+    expect((await read('E002')).status).toBe(403);
   });
 });

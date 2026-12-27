@@ -236,6 +236,7 @@ export const DEPT_TO_MODULE: Record<string, string> = {
 const EMPLOYEE_BASE_MODULES = [
   'dashboard', 'requests', 'employee-strategy', 'kpi',
   'my-work-reports', 'my-job', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements',
+  'hr-self-service', // My HR & Pay: the person's own record only.
   'my-training', // Own courses and certificates, and the answers managers and trainers give.
   'events-requests', // Every department may propose an event.
   'approvals-inbox', 'delegations', 'services-catalogue', // Anybody may cover for somebody, or be given one approval.
@@ -267,7 +268,7 @@ export function getAllowedModules(dept: string, role: string): string[] {
   // organisation dashboard or another department's screens.
   const financeManager = role === 'Manager' && dept === 'Finance';
   const modules = financeManager
-    ? ['finance', 'my-job', 'employee-grievances', 'hr-announcements', ...ORGANIZATION_EVERYBODY, 'my-training', 'events-requests']
+    ? ['finance', 'planner', 'my-work-reports', 'hr-self-service', 'my-job', 'employee-grievances', 'hr-announcements', ...ORGANIZATION_EVERYBODY, 'my-training', 'events-requests']
     : getDepartmentModules(dept);
   // Department managers see the budgets, status and reports of their own department; the server decides which rows.
   if (role === 'Manager') modules.push(...ORGANIZATION_MANAGERS);

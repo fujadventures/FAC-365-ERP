@@ -15,6 +15,9 @@ const known = (word: string) => pageWordAr(word, older) ?? older(word);
 const missing = (words: string[]) => [...new Set(words)].filter(word => !orgWordAr(word, known));
 const PAGES = 'src/components/modules/organization/';
 
+import { CHANGE_FIELDS, LEAVE_TYPES, LETTERS, MARITAL, RELATIONS } from '@/lib/hr-profile-rules';
+import { PERIOD_WORD } from '@/lib/workspace-rules';
+
 describe('Arabic on the Organization pages', () => {
   afterEach(() => at('/'));
 
@@ -34,9 +37,17 @@ describe('Arabic on the Organization pages', () => {
   it('has a word for every sentence of My workspace', () => {
     at('/planner');
     const words = readdirSync('src/components/modules/workspace/').flatMap(file => [...readFileSync('src/components/modules/workspace/' + file, 'utf8').replace(/^import.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map(m => m[1]))
-      .filter(word => /^[A-Z].*[a-z]/.test(word) && !['Daily report', 'New task', 'Due soon', 'On Hold', 'Completed', 'In Progress'].includes(word));
+      .filter(word => /^[A-Z].*[a-z]/.test(word) && !['Daily report', 'New task', 'Due soon', 'On Hold', 'Completed', 'In Progress', 'Content-Disposition'].includes(word));
     expect(words.length).toBeGreaterThan(60);
     expect(missing([...words, ...[...readFileSync('src/lib/workspace-server.ts', 'utf8').matchAll(/(?:more|from): '([A-Z][^']+)'/g)].map(m => m[1])])).toEqual([]);
+    const shown = [...readFileSync('src/lib/workspace-hr.ts', 'utf8').matchAll(/'([A-Z][^'\n]*[a-z][^'\n]*)'/g)].map(m => m[1]);
+    const profile = readFileSync('src/lib/hr-profile.ts', 'utf8');
+    const refusals = [...profile.slice(profile.indexOf('/** The person\'s own leave.'), profile.indexOf('/** HR approves or refuses')).matchAll(/refuse\('([^']+)'/g)].map(m => m[1]);
+    expect(refusals.length).toBeGreaterThan(15);
+    expect(missing([...shown, ...refusals, ...Object.values(CHANGE_FIELDS), ...LEAVE_TYPES, ...LETTERS, ...MARITAL, ...RELATIONS, ...Object.values(PERIOD_WORD)])).toEqual([]);
+    expect(orgWordAr('Weekly · Week 53 - 28 Dec 2026 to 03 Jan 2027', known)).toBe('أسبوعي · الأسبوع 53 · من 28 Dec 2026 إلى 03 Jan 2027');
+    expect(orgWordAr('Monthly · December 2026', known)).toBe('شهري · ديسمبر 2026');
+    expect(orgWordAr('3 days asked, only 2 left.', known)).toBe('الأيام المطلوبة: 3، والمتبقي 2 فقط.');
     expect(orgWordAr('Today · Sunday 27 Dec', known)).toBe('اليوم · الأحد 27 Dec');
     expect(orgWordAr('5 Jan 2027 · 3 days late', known)).toBe('5 Jan 2027 · أيام التأخير: 3');
   });

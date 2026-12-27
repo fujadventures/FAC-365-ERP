@@ -28,6 +28,20 @@ export const STATUSES = ['Active', 'On Leave', 'Inactive'];
 export const VISAS = ['Citizen', 'Residence', 'Visit'];
 export const LETTERS = ['Salary Certificate', 'Experience Letter', 'Attendance Correction', 'Data Update'];
 
+export const LEAVE_TYPES = ['Annual Leave', 'Sick Leave', 'Emergency Leave', 'Unpaid Leave'];
+
+/** What an employee may ask HR to correct, with its name on the page. HR approves every one; the record changes only then. */
+export const CHANGE_FIELDS: Record<string, string> = {
+  phone: 'Work phone', personalPhone: 'Personal phone', personalEmail: 'Personal email', address: 'Home address', maritalStatus: 'Marital status', dependants: 'Dependants',
+  emergencyName: 'Emergency contact name', emergencyRelation: 'Emergency contact relation', emergencyPhone: 'Emergency contact phone',
+  emiratesId: 'Emirates ID', emiratesIdExpiry: 'Emirates ID expiry', passportNo: 'Passport number', passportExpiry: 'Passport expiry', visaNo: 'Visa number', visaExpiry: 'Visa expiry',
+  labourCardNo: 'Labour card number', labourCardExpiry: 'Labour card expiry', insuranceNo: 'Insurance number', insuranceExpiry: 'Insurance expiry',
+  bankName: 'Bank name', iban: 'UAE IBAN',
+};
+export const BANK_FIELDS = ['bankName', 'iban'];
+/** One asked change as HR and the employee see it. */
+export interface DetailChange { id: string; requestId: string; by: string; at: string; fields: { key: string; label: string; was: string; now: string }[] }
+
 export const listOf = (value: unknown) => text(value).split(',').map(item => item.trim()).filter(Boolean);
 export const isCitizen = (employee: Rec) => /^(uae|emirati|united arab emirates)$/i.test(text(employee.nationality)) || text(employee.visa) === 'Citizen';
 

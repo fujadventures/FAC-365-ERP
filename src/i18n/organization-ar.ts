@@ -117,6 +117,7 @@ type Word = (text: string) => string;
 const AED = 'AED -?[\\d,.]+[KM]?';
 const steps = (text: string, ar: Word) => text.split(' → ').map(ar).join(' ← ');
 const list = (text: string, ar: Word) => text.split(', ').map(ar).join('، ');
+const MONTH_AR: Record<string, string> = { January: 'يناير', February: 'فبراير', March: 'مارس', April: 'أبريل', May: 'مايو', June: 'يونيو', July: 'يوليو', August: 'أغسطس', September: 'سبتمبر', October: 'أكتوبر', November: 'نوفمبر', December: 'ديسمبر' };
 const SHAPES: [RegExp, (m: RegExpMatchArray, ar: Word) => string][] = [
   // What a screen reader says for a card or a row
   [/^Approvals, (\d+) waiting$/, m => `الاعتمادات، بالانتظار: ${m[1]}`], [/^Download (.+) as PDF$/, (m, ar) => `نزّل ${ar(m[1])} بصيغة PDF`], [/^(View|Select) (\S+|Budget \d{4})$/, (m, ar) => `${m[1] === 'View' ? 'اعرض' : 'حدّد'} ${ar(m[2])}`],
@@ -149,6 +150,13 @@ const SHAPES: [RegExp, (m: RegExpMatchArray, ar: Word) => string][] = [
   [/^(Approve|Return|Reject|Withdraw|Edit|Delete) (BT-\S+|TR-\S+|T-\S+)$/, (m, ar) => `${m[1] === 'Edit' ? 'عدّل' : ar(m[1])} ${m[2]}`], [new RegExp(`^Only (${AED}) is free in (.+)$`), (m, ar) => `المتاح ${m[1]} فقط في ${ar(m[2].replace(/\.$/, ''))}.`],
   // My Tasks
   [/^(Today) · ((?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} \w{3})$/, (m, ar) => `${ar(m[1])} · ${m[2].replace(/^\w+/, name => ar(name))}`],
+  // My HR & Pay and My Work Reports
+  [/^(View|Select) My details$/, m => m[1] === 'View' ? 'عرض بياناتي' : 'تحديد بياناتي'], [/^Returned to Employee · (.+)$/, m => `أُعيد إلى الموظف · ${m[1]}`], [/^Returned by Manager · (.+)$/, m => `أعاده المدير · ${m[1]}`],
+  [/^Leave balance (\d{4})$/, m => `رصيد الإجازات ${m[1]}`], [/^Of (\d+) days?$/, m => `من أصل: ${m[1]}`], [/^Until (\d{1,2} \w{3,4} \d{4})$/, m => `حتى ${m[1]}`], [/^(\d+) letters? in progress$/, m => `خطابات قيد التنفيذ: ${m[1]}`],
+  [/^(\d+) days? asked, only (\d+) left\.$/, m => `الأيام المطلوبة: ${m[1]}، والمتبقي ${m[2]} فقط.`], [/^(\d+) days? asked, (\d+) left after this\.$/, m => `الأيام المطلوبة: ${m[1]}، ويتبقى بعدها: ${m[2]}.`], [/^HR has not set your leave for (\d{4}) yet\. Ask HR first\.$/, m => `لم تحدد الموارد البشرية رصيد إجازاتك لعام ${m[1]} بعد. راجعها أولًا.`],
+  [/^On time · (\d{4})$/, m => `في الموعد · ${m[1]}`], [/^(\d+) of (\d+) reports$/, m => `${m[1]} من ${m[2]} تقارير`], [/^Send by (.+)$/, m => `أرسله قبل ${m[1]}`], [/^(\d+) finished tasks?$/, m => `المهام المنجزة: ${m[1]}`], [/^Reports of other people waiting for your review: (\d+)$/, m => `تقارير زملاء بانتظار مراجعتك: ${m[1]}`],
+  [/^(\d+) tasks? finished in this period\. Send it by (.+)\.$/, m => `المهام المنجزة في هذه الفترة: ${m[1]}. أرسله قبل ${m[2]}.`], [/^(?:(Weekly) · )?Week (\d+) - (.+) to (.+)$/, (m, ar) => `${m[1] ? ar(m[1]) + ' · ' : ''}الأسبوع ${m[2]} · من ${m[3]} إلى ${m[4]}`],
+  [/^(?:(Monthly) · )?(January|February|March|April|May|June|July|August|September|October|November|December) (\d{4})$/, (m, ar) => `${m[1] ? ar(m[1]) + ' · ' : ''}${MONTH_AR[m[2]]} ${m[3]}`], [/^(?:(Quarterly) · )?Q([1-4]) \(\w{3}-\w{3}\) (\d{4})$/, (m, ar) => `${m[1] ? ar(m[1]) + ' · ' : ''}الربع ${m[2]} من ${m[3]}`], [/^(?:(Yearly) · )?Year (\d{4})$/, (m, ar) => `${m[1] ? ar(m[1]) + ' · ' : ''}عام ${m[2]}`],
   // Departments and reports
   [/^Status is worked out from the numbers, not typed: .+ above (\d+)% or requests are late\.$/, m => `تُحسب الحالة من الأرقام ولا تُكتب يدويًا: «معرّض للخطر» عند تجاوز الميزانية أو عندما يكون أقل من نصف المؤشرات محققًا للمستهدف؛ و«تحت المتابعة» عندما تتجاوز الميزانية ${m[1]}% أو تتأخر الطلبات.`],
   [/^Budget above (\d+)%$/, m => `الميزانية فوق ${m[1]}%`], [/^(\d+) requests? late$/, m => `الطلبات المتأخرة: ${m[1]}`], [/^(\d+) KPIs? · (\d+) with a target and a reading$/, m => `المؤشرات: ${m[1]} · لها مستهدف وقراءة: ${m[2]}`], [/^KPIs · (.+)$/, (m, ar) => `المؤشرات · ${ar(m[1])}`], [/^Now and (\w+ \d{4})$/, m => `الآن مقارنةً بـ ${m[1]}`],
@@ -157,7 +165,7 @@ const SHAPES: [RegExp, (m: RegExpMatchArray, ar: Word) => string][] = [
 
 /** Service names were typed with small or capital letters over the years. */
 const ANY_CASE = new Map(Object.entries(ORGANIZATION_AR).map(([key, ar]) => [key.toLowerCase(), ar]));
-const VIEWS = /^\/(approvals-inbox|delegations|services-catalogue|requests|budget-management|department-status|reports|planner)\/?$/;
+const VIEWS = /^\/(approvals-inbox|delegations|services-catalogue|requests|budget-management|department-status|reports|planner|my-work-reports|hr\/self-service)\/?$/;
 const onOrganization = () => typeof window !== 'undefined' && VIEWS.test(window.location.pathname) && !new URLSearchParams(window.location.search).has('legacy');
 
 /** The Arabic for one label, or null. `known` is the lookup of the other dictionaries. */

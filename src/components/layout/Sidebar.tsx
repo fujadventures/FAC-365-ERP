@@ -283,7 +283,7 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
 /** Tools & Services is grouped exactly like Finance: one collapsible heading
     per screen family, so the whole sidebar reads as the same control. */
 const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; ids: string[] }[] = [
-  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['approvals-inbox', 'delegations', 'services-catalogue', 'requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner', 'my-training', 'assets-fault'] },
+  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['approvals-inbox', 'delegations', 'services-catalogue', 'requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner', 'my-work-reports', 'hr-self-service', 'my-training', 'assets-fault'] },
   { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', ...STRATEGY_SIDEBAR_VIEWS.map(page => 'strategy-' + page.id), 'department-status', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
   { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },
@@ -435,6 +435,7 @@ export function Sidebar() {
   if (!visible('strategy')) for (const page of STRATEGY_SIDEBAR_VIEWS) if (titleDoors.includes('strategy-' + page.id)) toolLinks.push({ id: 'strategy-' + page.id, label: page.label, href: '/strategy/' + page.id, icon: page.icon, children: [] });
   if (!visible('services') && visible('services-my-budget')) toolLinks.push({ id: 'services-my-budget', label: 'Services Budget', href: '/services/my-budget', icon: '', moduleId: 'services-my-budget', children: [] });
   if (!visible('training') && visible('training-budget')) toolLinks.push({ id: 'training-budget', label: 'Training Budget', href: '/training/budget', icon: '', moduleId: 'training-budget', children: [] });
+  if (!departmentLinks.some(link => link.id === 'hr') && visible('hr-self-service')) toolLinks.push({ id: 'hr-self-service', label: 'My HR & Pay', href: '/hr/self-service', icon: '', moduleId: 'hr-self-service', children: [] });
   if (!departmentLinks.some(link => link.id === 'events')) {
     if (visible('events-requests')) toolLinks.push({ id: 'events-requests', label: 'Event Requests', href: '/events/requests', icon: '', moduleId: 'events-requests', children: [] });
     if (visible('events-approvals')) toolLinks.push({ id: 'events-approvals', label: 'Event Approvals', href: '/events/approvals', icon: '', moduleId: 'events-approvals', children: [] });

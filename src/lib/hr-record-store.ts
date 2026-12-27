@@ -32,6 +32,7 @@ export function saveHrRecord(db:Database,table:string,row:Row,existing:Row|null,
  if(table==='payroll'&&String(row.id).startsWith('WPS:'))throw new Error('Linked payroll is controlled from Payroll & WPS.');
  if(table==='candidates'&&row.interviewStatus==='Hired'&&existing?.interviewStatus!=='Hired')throw new Error('Use Hire & Start Onboarding to create the linked employee.');
  if(table==='hr_service_requests'&&existing?.requiresManager&&existing.status==='Pending'&&['HR Processing','Completed'].includes(String(row.status)))throw new Error('Manager approval is required before HR processing.');
+ if(table==='hr_service_requests'&&row.type==='Data Update'&&row.status==='Completed'&&existing?.status!=='Completed'&&queryAll(db,'hr_employee_records').some(r=>{const change=r.kind==='change'?parse(r.data):{};return change.requestId===row.id&&!change.decided;}))throw new Error('Open the employee profile and approve the change there, so the record is updated.');
  if(table==='hr_service_requests'&&row.type==='Resignation'&&row.status==='Completed'&&existing?.status!=='Completed'&&!resignationReady(db,String(row.id)))throw new Error('Record Documents, IT, Assets and Finance clearance evidence before completing resignation.');
  if(table==='hr_service_requests'&&row.type==='Onboarding'&&row.status==='Completed'&&existing?.status!=='Completed'){
   const checks=queryAll(db,'hr_onboarding_checks').filter(c=>c.requestId===row.id&&c.completedBy);

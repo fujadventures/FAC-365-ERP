@@ -5,8 +5,9 @@ import Icon, { type IconName } from '@/components/proto-v2/icons';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import type { Tone } from '@/components/proto-v2/types';
 import { apiFetch, apiJson } from '@/lib/api-client';
+import { navigateTo } from '@/lib/erp-routes';
 import { EMP_DOC_CATEGORIES } from '@/lib/employee-docs';
-import { bySoonest, LETTERS, listOf, masked, needsAction, serviceLength, text, type Paper, type PaperState, type Rec } from '@/lib/hr-profile-rules';
+import { bySoonest, LETTERS, listOf, masked, needsAction, serviceLength, text, type DetailChange, type Paper, type PaperState, type Rec } from '@/lib/hr-profile-rules';
 import type { ProfileAccess } from '@/lib/hr-profile';
 import type { Scorecard } from '@/lib/kpi-scorecard';
 import type { RagTone } from '@/lib/strategy-kpi-rules';
@@ -21,7 +22,7 @@ const API = '/api/hr/employee-profile';
 interface Person { id: string; name: string; role: string }
 interface Profile {
   today: string; can: ProfileAccess; employee: Rec; profile: Rec; manager: Person | null; team: Person[]; card: { code: string; title: string; unit: string; reportsTo: string } | null;
-  complete: { percent: number; missing: string[] } | null; papers: Paper[]; scorecards: Scorecard[]; reviews: Rec[]; attendance: Rec[]; leaves: Rec[]; balance: Rec | null; payroll: Rec[]; bank: Rec | null;
+  complete: { percent: number; missing: string[] } | null; papers: Paper[]; changes: DetailChange[]; scorecards: Scorecard[]; reviews: Rec[]; attendance: Rec[]; leaves: Rec[]; balance: Rec | null; payroll: Rec[]; bank: Rec | null;
   documents: Rec[]; assets: Rec[]; assetRequests: Rec[]; requests: Rec[]; courses: Rec[]; history: Rec[]; activity: Rec[]; notes: Rec[];
 }
 export type ProfileForm = 'leave' | 'entitlement' | 'performance' | 'attendance';
@@ -196,6 +197,11 @@ function Page({ data, id, people, reload, onOpen, onBack, onSaved, onForm }: Pro
     title: 'Request letter', submit: 'Send request', note: `HR receives this request for ${name}.`, initial: { type },
     fields: [{ name: 'type', label: 'What is needed', kind: 'select', options: LETTERS, required: true }, { name: 'details', label: 'Details', kind: 'textarea', required: true }],
     onSave: values => send({ action: 'letter', ...values }, 'Request sent to HR'),
+  });
+  const decide = (change: DetailChange, yes: boolean) => ask({
+    title: yes ? 'Approve this change' : 'Refuse this change', submit: yes ? 'Approve and save' : 'Refuse', note: yes ? 'The new details are written on the employee record.' : `${name} sees your reason.`,
+    fields: !yes ? [{ name: 'reason', label: 'Reason', kind: 'textarea', required: true }] : change.fields.some(field => field.key === 'iban') ? [{ name: 'checked', label: 'Checked against the bank letter', kind: 'select', options: ['Yes'], required: true }] : [],
+    onSave: values => send({ action: 'decide-change', changeId: change.id, decision: yes ? 'approve' : 'refuse', ...values }, yes ? 'Change saved on the record' : 'Change refused'),
   });
   const course = () => ask({
     title: 'Add training', submit: 'Add training',
@@ -445,7 +451,7 @@ function Page({ data, id, people, reload, onOpen, onBack, onSaved, onForm }: Pro
           {can.work ? <button type="button" className="btn btn-secondary" onClick={() => letter()}><Icon name="file" />Request letter</button> : null}
           {can.work ? <button type="button" className="btn btn-secondary" onClick={print}><Icon name="printer" />Print</button> : null}
           {can.manage ? <button type="button" className="btn btn-primary" onClick={() => setEditing(true)}><Icon name="edit" />Edit profile</button>
-            : can.own ? <button type="button" className="btn btn-primary" onClick={() => letter('Data Update')}><Icon name="edit" />Ask HR to correct</button> : null}
+            : can.own ? <button type="button" className="btn btn-primary" onClick={() => navigateTo('/hr/self-service')}><Icon name="edit" />Ask HR to correct</button> : null}
         </div>
       </section>
 
@@ -453,6 +459,11 @@ function Page({ data, id, people, reload, onOpen, onBack, onSaved, onForm }: Pro
         <nav className="crumb2" aria-label="Breadcrumb"><Icon name="home" size={14} /><a href="/hr">HR</a><Icon name="right" size={13} /><a href="/hr/employees" onClick={event => { event.preventDefault(); onBack(); }}>Employees</a><Icon name="right" size={13} /><b>{name}</b></nav>
         {at >= 0 ? <small style={{ fontSize: 12, color: 'var(--mute)' }}>Employee {at + 1} of {people.length}</small> : null}
       </div>
+
+      {(data.changes ?? []).map(change => <div key={change.id} style={{ marginBottom: 16 }}><Card icon="edit" title={can.own ? 'HR is checking your change' : `${change.by} asks for a change`} sub={`${change.requestId} · ${stampText(change.at)}`} span={3}
+        actions={can.manage && !can.own ? <><Add icon="check" label="Approve change" run={() => decide(change, true)} /><Add icon="x" label="Refuse" run={() => decide(change, false)} /></> : null}>
+        <Table heads={['Detail', 'On record', 'Asked for']} rows={change.fields.map(field => ({ key: field.key, cells: [field.label, field.was || 'Not set', field.now || 'Remove it'] }))} />
+      </Card></div>)}
 
       <article className="pn ep-facts">{facts.map(([label, value, more]) => <div key={label}><small>{label}</small><b>{value}{more ? <><br />{more}</> : null}</b></div>)}</article>
 

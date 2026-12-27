@@ -1,12 +1,15 @@
 # My workspace
 
-Plan: `docs/superpowers/plans/2026-12-25-my-workspace-v2.md`. Stage 1 (My Tasks and My Requests) is built.
-It was made from the page registry; the look still has to be compared with the files in `02-My-workspace`.
+Plan: `docs/superpowers/plans/2026-12-25-my-workspace-v2.md`. Stages 1 (My Tasks, My Requests) and 2 (My HR & Pay, My Work Reports) are built.
+They were made from the page registry; the look still has to be compared with the files in `02-My-workspace`.
 
 | Page | Route | File |
 |---|---|---|
 | My Tasks | `/planner` | `src/components/modules/workspace/PlannerV2.tsx` |
 | My Requests | `/requests?mine=1` | `RequestsV2` of Organization with `mine` |
+| My HR & Pay | `/hr/self-service` | `src/components/modules/workspace/MyHrV2.tsx` |
+| My Work Reports | `/my-work-reports` | `src/components/modules/workspace/WorkReportsV2.tsx` |
+| Review of other people's reports (older screen) | `/my-work-reports?legacy=1` | `MyWorkReports.tsx` |
 | Daily report, notes, team list (older screen) | `/planner?legacy=1` | `MyTasksDailyWork.tsx` |
 
 ## My Tasks
@@ -34,4 +37,24 @@ Nothing is copied: a line is finished on its own page and is then done here too.
 The same component, records and buttons as Organization · Requests, with only the requests this person sent.
 The Requests button at the top of the menu opens it; the Organization menu still opens `/requests`.
 
-Arabic: `src/i18n/workspace-ar.ts`. Tests: `WorkspaceApi.test.ts`, `OrganizationArabic.test.ts`.
+## My HR & Pay
+
+`GET /api/workspace/pages?page=hr` always reads the employee record linked to the signed-in account; an `id` in the address is ignored.
+Every employee can open the page (before 27 December 2026 only people with HR access could). An account without an employee record is told to ask HR.
+
+- **Leave**: applied for by the person only, with HR's own rules (entitlement, overlap, one year per request). The manager approves first, then HR. The person can withdraw it while it waits for the manager.
+- **Payslips**: only months that Payroll released. Drafts are not shown.
+- **Change my details**: sent to HR as a Data Update request. The request names the details, never the new values. The record changes only when HR presses "Approve change" on the employee profile. Not even an HR officer can approve their own change.
+- **Bank account**: HR must confirm that the bank letter was checked. After the decision the asked values are removed from the change record.
+- A Data Update request with an open change cannot be set to Completed on the HR requests page.
+
+## My Work Reports
+
+`GET /api/workspace/pages?page=reports` gives the person's own reports and the periods without a report yet. Saving, sending, files and deleting use the existing `/api/work-reports` routes.
+
+- Finished, open and late tasks come from My Tasks. The person checks them and adds results and notes.
+- Hours count approved project timesheets only. "Filled automatically" is the share of finished tasks named in the report.
+- Internal notes of Administration are not shown to the person.
+- Administration and managers review on the older screen, with "Review reports".
+
+Arabic: `src/i18n/workspace-ar.ts`. Tests: `WorkspaceApi.test.ts`, `HrEmployeeProfile.test.ts`, `OrganizationArabic.test.ts`.

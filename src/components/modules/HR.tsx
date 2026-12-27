@@ -38,7 +38,7 @@ import HrBudgetV2 from '@/components/modules/hr/HrBudgetV2';
 import HrWorkforceV2 from '@/components/modules/hr/HrWorkforceV2';
 import HrDocumentsV2 from '@/components/modules/hr/HrDocumentsV2';
 import HrOnboardingV2 from '@/components/modules/hr/HrOnboardingV2';
-import HrMyHrV2 from '@/components/modules/hr/HrMyHrV2';
+import MyHrV2 from '@/components/modules/workspace/MyHrV2';
 import HrLeaveV2 from '@/components/modules/hr/HrLeaveV2';
 import HrAttendanceV2 from '@/components/modules/hr/HrAttendanceV2';
 import HrPayrollV2 from '@/components/modules/hr/HrPayrollV2';
@@ -1297,7 +1297,7 @@ export default function HR() {
           {/* ─── SELF-SERVICE ─── */}
           {view === 'self-service' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
             ? <HRSelfServiceView th={th} hrEmployees={hrEmployees} serviceRequests={serviceRequests} hrRequests={hrRequests} payrolls={payrolls} attendance={attendance} leaveBalances={leaveBalances} startNewRequest={() => { setEditId(null); setShowForm('service'); }} statusBadge={statusBadge} setView={setView} />
-            : <HrMyHrV2 requests={[...serviceRequests, ...hrRequests].filter((r:any)=> { const myEmpId = hrEmployees.find(e=>e.name===currentUser?.name)?.id; return !!myEmpId && (r.empId === myEmpId || r.empId === currentUser?.username); })} payslips={payrolls.filter((p:any)=> { const myEmpId = hrEmployees.find(e=>e.name===currentUser?.name)?.id; return !!myEmpId && (p.empId === myEmpId); })} leaveBalance={currentUser ? leaveBalances[(hrEmployees.find(e=>e.name===currentUser.name)?.id)||''] : undefined} employee={hrEmployees.find(e=>e.name===currentUser?.name) || null} onProfile={managedScope?.ownEmpIds?.[0] ? () => openProfile(managedScope.ownEmpIds?.[0]) : undefined} onRequestLeave={() => { setEditId(null); setShowForm('leave'); }} onSalaryCertificate={() => { setEditId(null); setShowForm('service'); }} />)}
+            : <MyHrV2 />)}
 
           {/* ─── PAYROLL & WPS ─── */}
           {view === 'wps' && <PayrollWPS embedded />}

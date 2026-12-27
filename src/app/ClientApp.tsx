@@ -79,7 +79,7 @@ import Administration from '@/components/modules/Administration';
 
 import StrategyPlatform from '@/components/modules/StrategyPlatform';
 
-import MyWorkspace from '@/components/modules/MyWorkspace';
+import MyWorkspace, { MyHrPage, MyWorkReportsPage } from '@/components/modules/MyWorkspace';
 
 import Designers from '@/components/modules/Designers';
 
@@ -101,7 +101,6 @@ import EmployeeStrategy from '@/components/modules/EmployeeStrategy';
 
 import WorkReport from '@/components/modules/WorkReport';
 
-import MyWorkReports from '@/components/modules/MyWorkReports';
 import MyJobPage from '@/components/modules/hr/MyJobPage';
 
 
@@ -319,7 +318,7 @@ function ModuleContent({ module }: { module: string }) {
     // Out of office (B4b): the screens of the people being covered for stay reachable.
     if (loggedIn && financeManager && !coveringLoaded) return;
     const covered = coveringFor.flatMap(u => getAllowedModules(u.dept, u.role));
-    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements',...ORGANIZATION_SIDEBAR_VIEWS.map(view => view.id),'projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('strategy-')) ? ['strategy'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...(doors.includes('it-plan-reports') ? ['it', 'it-reports'] : []), ...covered].includes(activeModule)) {
+    if (loggedIn && financeManager && !['finance','planner','my-work-reports','hr-self-service','my-job','employee-grievances','hr-announcements',...ORGANIZATION_SIDEBAR_VIEWS.map(view => view.id),'projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('strategy-')) ? ['strategy'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...(doors.includes('it-plan-reports') ? ['it', 'it-reports'] : []), ...covered].includes(activeModule)) {
 
       setActiveModule('finance');
 
@@ -410,7 +409,7 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'hr-performance': return <HR />;
 
-    case 'hr-self-service': return <HR />;
+    case 'hr-self-service': return allowedIds.includes('hr') && new URLSearchParams(window.location.search).has('legacy') ? <HR /> : <MyHrPage />;
 
     case 'hr-payroll': return <HR />;
 
@@ -596,7 +595,7 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'work-report': return <ReportScopeGuard section="Work Reports"><WorkReport /></ReportScopeGuard>;
 
-    case 'my-work-reports': return <ReportScopeGuard section="Work Reports"><MyWorkReports /></ReportScopeGuard>;
+    case 'my-work-reports': return <MyWorkReportsPage />;
 
     case 'my-job': return <MyJobPage />;
 

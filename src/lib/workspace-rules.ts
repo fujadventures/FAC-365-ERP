@@ -1,12 +1,22 @@
 import { addDaysISO } from '@/lib/attendance';
 import { todayInDubai } from '@/lib/my-tasks';
 import type { MyTask } from '@/types/my-tasks';
+import type { EmployeeWorkReport, WorkReportPeriodType } from '@/types/work-reports';
 
 /*
  * My workspace: the calculations of its pages. No database and no React, so the
  * server, the pages and the tests use the same answers.
  * Plan: docs/superpowers/plans/2026-12-25-my-workspace-v2.md
  */
+
+export type Tone = 'ok' | 'at' | 'in' | 'cr' | 'nu';
+/** The next working day after a last day of leave. The weekend is Saturday and Sunday. */
+export function dayAfter(day: string): string {
+  if (!/^\d{4}-\d\d-\d\d$/.test(day)) return '';
+  let next = addDaysISO(day, 1);
+  while ([0, 6].includes(new Date(`${next}T00:00:00Z`).getUTCDay())) next = addDaysISO(next, 1);
+  return next;
+}
 
 /* ── My Tasks ─────────────────────────────────────────────────────────── */
 
@@ -123,3 +133,43 @@ export function approvedHours(sheets: { person: string; weekStart: string; hours
   const mine = sheets.filter(sheet => sheet.person === person && sheet.status === 'Approved' && sheet.weekStart >= from && sheet.weekStart <= to);
   return mine.length ? mine.reduce((sum, sheet) => sum + (Number(sheet.hours) || 0), 0) : null;
 }
+
+export type ReportStage = 'Draft' | 'Submitted' | 'Manager review' | 'Approved' | 'Returned' | 'Rejected';
+/** The design's names for the steps of a work report. */
+export function reportStage(status: string): ReportStage {
+  if (/^Returned/.test(status)) return 'Returned';
+  if (status === 'Pending Manager Approval') return 'Manager review';
+  return status === 'Draft' || status === 'Approved' || status === 'Rejected' ? status : 'Submitted';
+}
+
+export type ReportWords = Pick<EmployeeWorkReport, 'responsibilities' | 'activities' | 'achievements' | 'pending' | 'planned' | 'challenges' | 'support' | 'remarks'>;
+export interface PeriodWork { done: string[]; decisions: number; fill: Pick<ReportWords, 'responsibilities' | 'activities' | 'pending' | 'planned'> }
+const MAX_LINES = 60;
+const bullets = (items: WorkItem[], none = '') => {
+  const lines = [...new Set(items.map(item => '- ' + [item.title, item.from === 'My own' ? '' : item.from].filter(Boolean).join(' (') + (item.from === 'My own' || !item.from ? '' : ')')))];
+  return lines.length ? [...lines.slice(0, MAX_LINES), ...(lines.length > MAX_LINES ? [`- and ${lines.length - MAX_LINES} more`] : [])].join('\n') : none;
+};
+/** What the registers say about one period. The person adds the results and the notes. */
+export function periodWork(items: WorkItem[], from: string, to: string, today: string): PeriodWork {
+  const finished = items.filter(item => item.state === 'Done' && item.doneOn >= from && item.doneOn <= to);
+  const done = finished.filter(item => !item.approval);
+  const decisions = finished.length - done.length;
+  const open = items.filter(item => item.state !== 'Done' && !item.approval);
+  const late = open.filter(item => item.state === 'Waiting' || workStage(item, today) === 'Overdue');
+  const next = addDaysISO(to, Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1);
+  return {
+    done: done.map(item => item.title), decisions,
+    fill: {
+      responsibilities: bullets(done),
+      activities: [bullets(open.filter(item => item.state === 'In progress')), decisions ? `- Approvals decided: ${decisions}` : ''].filter(Boolean).join('\n'),
+      pending: bullets(late, 'Nothing is late or waiting.'),
+      planned: bullets(open.filter(item => item.due > to && item.due <= next)),
+    },
+  };
+}
+/** How many of the finished tasks the report names. */
+export const namedIn = (done: string[], report: Pick<ReportWords, 'responsibilities' | 'activities' | 'achievements'>) => {
+  const words = [report.responsibilities, report.activities, report.achievements].join('\n').toLowerCase();
+  return done.filter(title => words.includes(title.toLowerCase())).length;
+};
+export const PERIOD_WORD: Record<WorkReportPeriodType, string> = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };

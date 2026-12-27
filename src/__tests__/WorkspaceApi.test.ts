@@ -39,7 +39,7 @@ async function read(who: string, page = 'planner') {
   state.username = who;
   const response = await GET(new NextRequest('http://localhost/api/workspace/pages?page=' + page));
   const body = await response.json();
-  return { status: response.status, items: (body.items || []) as Item[], meetings: (body.meetings || []) as Item[] };
+  return { status: response.status, body, items: (body.items || []) as Item[], meetings: (body.meetings || []) as Item[] };
 }
 const patch = async (who: string, id: string, body: object) => { state.username = who; return (await PATCH(new NextRequest('http://localhost/api/my-tasks/' + id, { method: 'PATCH', body: JSON.stringify(body) }), { params: Promise.resolve({ id }) })).status; };
 
@@ -103,4 +103,54 @@ describe('My Tasks', () => {
     expect(await alerts()).toEqual([]);
   });
   it('knows only its own pages', async () => { expect((await read('emp', 'payslips')).status).toBe(400); });
+});
+
+describe('My Work Reports', () => {
+  const add = (id: string, empId: string, more: object = {}) => db.run('INSERT INTO work_reports (id, empId, status, data) VALUES (?,?,?,?)', [id, empId, 'Draft', JSON.stringify({
+    id, reportNo: id, periodType: 'monthly', periodKey: '2020-01', periodLabel: 'January 2020', periodStart: '2020-01-01', periodEnd: '2020-01-31', empId, empName: empId, managerUsername: 'sam', managerName: 'Sam Head',
+    responsibilities: '', activities: '', achievements: '', pending: '', planned: '', attachments: [], status: 'Draft', history: [], revisionCount: 0, ...more })]);
+  it('gives the own reports only, without the notes of Administration', async () => {
+    add('WR-emp', 'emp', { status: 'Returned by Manager', returnReason: 'Add numbers', firstSubmittedAt: '2020-02-01T08:00:00Z', attachments: [{ name: 'a.pdf', size: 5, type: 'application/pdf', data: 'data:secret' }], history: [
+      { action: 'Returned', comment: 'Add numbers', actorName: 'Sam Head', date: today, visibility: 'all' }, { action: 'Note', comment: 'internal words', actorName: 'Adam', date: today, visibility: 'internal' }] });
+    add('WR-bob', 'bob', { status: 'Pending Manager Approval' });
+    const { body } = await read('emp', 'reports');
+    expect(body.reports).toHaveLength(1);
+    expect(body.reports[0]).toMatchObject({ id: 'WR-emp', stage: 'Returned', reason: 'Add numbers', onTime: true, hours: null, files: [{ name: 'a.pdf', size: 5 }] });
+    expect(JSON.stringify(body)).not.toMatch(/WR-bob|internal words|data:secret/);
+    expect(body).toMatchObject({ reviews: 0, reviewer: false });
+    expect((await read('sam', 'reports')).body).toMatchObject({ reviews: 1, reviewer: true });
+  });
+  it('fills a new report from the finished tasks and counts approved hours only', async () => {
+    const monday = days(-((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7));
+    const sheet = (id: string, status: string, person: string) => db.run('INSERT INTO project_timesheets (id, projectId, taskId, person, weekStart, hours, status) VALUES (?,?,?,?,?,?,?)', [id, 'P1', 'PT-mine', person, monday, 6, status]);
+    sheet('S1', 'Approved', 'emp'); sheet('S2', 'Submitted', 'emp'); sheet('S3', 'Approved', 'bob');
+    await saveTask(task('Paint the gate', { status: 'Completed', completedAt: new Date().toISOString() }));
+    const { body } = await read('emp', 'reports');
+    const week = body.periods.find((p: Item) => p.type === 'weekly' && !p.last);
+    expect(week.hours).toBe(6);
+    expect(week.fill.responsibilities).toContain('- Paint the gate');
+    expect(week.fill.pending).toContain('T-given');
+    expect(week.fill.responsibilities).not.toContain('T-bob');
+    add('WR-week', 'emp', { periodType: 'weekly', periodKey: week.key, periodStart: week.from, periodEnd: week.to, responsibilities: week.fill.responsibilities });
+    const next = (await read('emp', 'reports')).body;
+    const row = next.reports.find((r: Item) => r.id === 'WR-week');
+    expect(row.filled).toBe(row.done);
+    expect(row.done).toBeGreaterThan(0);
+    // One report for each period.
+    expect(next.periods.some((p: Item) => p.key === week.key)).toBe(false);
+  });
+});
+
+describe('My HR & Pay', () => {
+  it('reads the record of the account and nobody else, and says so when there is none', async () => {
+    expect((await read('emp', 'hr')).body).toEqual({ linked: false });
+    db.run('CREATE TABLE IF NOT EXISTS erp_users (username TEXT PRIMARY KEY, name TEXT, email TEXT, role TEXT, dept TEXT, managerUsername TEXT)');
+    db.run("INSERT INTO erp_users (username, name, email, role, dept) VALUES ('emp','Emma Staff','emma@example.test','Employee','Services')");
+    db.run("INSERT INTO employees (id, name, dept, email) VALUES ('E901','Emma Staff','Services','emma@example.test'), ('E902','Bob Other','Services','bob@example.test')");
+    db.run("INSERT INTO payroll (id, empId, month, year, netPay, status) VALUES ('PE','E901','11',2026,7000,'Paid'), ('PD','E901','12',2026,7100,'Draft'), ('PB','E902','11',2026,8123,'Paid')");
+    const { body } = await read('emp', 'hr&id=E902');
+    expect(body).toMatchObject({ linked: true, id: 'E901', lastPay: { net: 7000, month: '2026-11' } });
+    expect(JSON.stringify(body)).not.toMatch(/8123|7100|E902/);
+  });
+  it('knows no other page', async () => { expect((await read('emp', 'constructor')).status).toBe(400); });
 });
