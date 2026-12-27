@@ -57,7 +57,7 @@ function wrap(body: string): string {
     <p>Fujairah Adventures Centre &mdash; Enterprise Resource Planning</p>
     <p style="margin-top:4px">P.O. Box 1234, Fujairah, United Arab Emirates</p>
     <p style="margin-top:4px">This is an automated message. Please do not reply directly.</p>
-    <p style="margin-top:8px"><a href="#">ERP Portal</a> &bull; <a href="#">IT Support</a> &bull; <a href="#">HR Portal</a></p>
+    ${footerLinks()}
   </div>
 </div></div></body></html>`;
 }
@@ -84,6 +84,20 @@ function serverAddress(): string | undefined {
   return /^(localhost|127\.|\[::1\])/.test(window.location.hostname) ? undefined : window.location.origin;
 }
 
+/** The full address of an ERP page, or '' when the server address is not known. */
+function pageAddress(path: string): string {
+  try {
+    const url = new URL(path, serverAddress());
+    return /^https?:$/.test(url.protocol) ? url.href : '';
+  } catch { return ''; }
+}
+
+/** The links under every email. IT help is asked for in the service catalogue. */
+function footerLinks(): string {
+  const links = [['ERP Portal', '/dashboard'], ['IT Support', '/services-catalogue'], ['HR Portal', '/hr/self-service']].map(([text, path]) => [text, pageAddress(path)]);
+  return links.every(([, href]) => href) ? `<p style="margin-top:8px">${links.map(([text, href]) => `<a href="${href}">${text}</a>`).join(' &bull; ')}</p>` : '';
+}
+
 /**
  * A button that opens an ERP page. A mailbox needs the full address, so the
  * button is left out when the server address is not known (or is not a web address).
@@ -91,10 +105,9 @@ function serverAddress(): string | undefined {
  * `openId` names one record; pages built on PageV2 open it, others ignore it.
  */
 function btn(text: string, path: string, openId?: string): string {
-  let url: URL;
-  try { url = new URL(path, serverAddress()); } catch { return ''; }
-  if (!/^https?:$/.test(url.protocol)) return '';
-  const href = url.href + (openId ? `${url.search ? '&' : '?'}open=${encodeURIComponent(openId)}` : '');
+  const page = pageAddress(path);
+  if (!page) return '';
+  const href = page + (openId ? `${page.includes('?') ? '&' : '?'}open=${encodeURIComponent(openId)}` : '');
   return `<div class="btn-block"><a class="btn" href="${href}">${text}</a></div>`;
 }
 

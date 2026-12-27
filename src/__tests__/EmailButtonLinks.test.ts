@@ -89,4 +89,10 @@ describe('email buttons', () => {
   it('puts a button in the daily summary', () => {
     expect(buttons(dailyUpdates('Sara', [{ from: 'HR', title: 'New policy', confirm: true }], 0))).toEqual([SERVER + '/notifications']);
   });
+  it('has no dead link anywhere, with or without the server address', () => {
+    const links = (html: string) => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('a')].map(a => a.getAttribute('href') ?? '');
+    for (const name of names) for (const href of links(render(name))) expect([...KNOWN_ROUTES], name + ' ' + href).toContain(new URL(href).pathname);
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', '');
+    for (const name of names) expect(links(render(name)), name).toEqual([]);
+  });
 });
