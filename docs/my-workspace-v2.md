@@ -17,6 +17,20 @@ They were made from the page registry; the look still has to be compared with th
 | Review of other people's reports (older screen) | `/my-work-reports?legacy=1` | `MyWorkReports.tsx` |
 | Daily report, notes, team list (older screen) | `/planner?legacy=1` | `MyTasksDailyWork.tsx` |
 
+## My Work, the Home of every employee (27 Dec 2026)
+
+`GET /api/workspace/pages?page=home` (`src/lib/workspace-home.ts`). An employee gets it on Home; a manager keeps the dashboard on Home and finds this page at `/my-work`.
+
+- One greeting and one sentence for the day; quick buttons for leave, IT help, salary certificate, a fault and an own task. `/hr/self-service?new=leave` and `?new=letter` open the form directly.
+- Today: check-in, calendar and tasks due. My work: the list of My Tasks. **Done** (with Undo) only on own to-dos and tasks of My Tasks; other work opens on its own page.
+- Leave left, papers that run out within 60 days, notices to read, the month, and where each request is.
+- A part without a record says so. No sample numbers.
+- The page reads again every 5 minutes while it is open, and when the person comes back to it.
+
+Manager Home (`HomeDashboard.tsx`) counts approvals from the same list as the Approvals badge. More-time questions and older requests are named separately.
+`/api/dashboard/home` gives centre-wide figures only to people with organisation access; a department manager gets their own unit.
+`EmployeeDashboard.tsx` and `EmployeeHrUpdates.tsx` are no longer shown. They stay in the repository until the owner agrees to remove them.
+
 ## My Tasks
 
 `GET /api/workspace/pages?page=planner` reads the work of the signed-in person only (`src/lib/workspace-server.ts`).
@@ -27,6 +41,7 @@ Nothing is copied: a line is finished on its own page and is then done here too.
 | My Tasks | Own to-dos and tasks given by a manager |
 | Approvals inbox | Decisions of this person, not their own records; and requests for more time from their team |
 | Requests | Assigned to the person; a question to answer; a correction to send; a finished service to rate |
+| Older requests without a service | A manager's yes, or work given by name |
 | Projects, Events, IT tickets, Administration tasks and meeting actions | The person is the assignee |
 | Services | Government requests and complaints given to the person |
 | Strategy | KPI readings and initiative updates, from the day of the first reminder, and returned ones |

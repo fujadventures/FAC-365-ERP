@@ -77,27 +77,27 @@ describe('ClientApp - Role-based Dashboard Routing', () => {
     expect(screen.getByTestId('overview-centre')).toBeInTheDocument();
   });
 
-  it('renders EmployeeDashboard for Employee role on dashboard', () => {
+  it('gives an employee one Home: My work', () => {
     (useERP as any).mockReturnValue(createMockERPContext({
       loggedIn: true,
       currentUser: mockEmployeeUser,
       activeModule: 'dashboard',
     }));
     render(<ClientApp />);
-    expect(screen.getByTestId('employee-dash')).toBeInTheDocument();
+    expect(screen.getAllByTestId('my-work')).toHaveLength(1);
+    expect(screen.queryByTestId('employee-dash')).toBeNull();
     expect(screen.queryByTestId('overview-centre')).toBeNull();
     expect(screen.queryByTestId('overview-unit')).toBeNull();
   });
 
   it('opens My work on its own address, also for a manager', () => {
     window.history.pushState({}, '', '/my-work');
-    for (const [currentUser, employee] of [[mockManagerUser, true], [{ ...mockManagerUser, dept: 'Finance' }, false]] as const) {
+    for (const currentUser of [mockManagerUser, { ...mockManagerUser, dept: 'Finance' }]) {
       const context = createMockERPContext({ loggedIn: true, currentUser, activeModule: 'dashboard' });
       (useERP as any).mockReturnValue(context);
       render(<ClientApp />);
       expect(screen.getByTestId('my-work')).toBeInTheDocument();
       expect(screen.queryByTestId('overview-unit')).toBeNull();
-      expect(Boolean(screen.queryByTestId('employee-dash'))).toBe(employee);
       expect(context.setActiveModule).not.toHaveBeenCalled();
       cleanup();
     }
@@ -111,7 +111,7 @@ describe('ClientApp - Role-based Dashboard Routing', () => {
       activeModule: 'nonexistent-module',
     }));
     render(<ClientApp />);
-    expect(screen.getByTestId('employee-dash')).toBeInTheDocument();
+    expect(screen.getByTestId('my-work')).toBeInTheDocument();
   });
 
   it('shows sidebar and header when logged in', () => {

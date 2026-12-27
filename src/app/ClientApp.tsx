@@ -112,7 +112,6 @@ import Accounting from '@/components/modules/Accounting';
 
 import LPOSystem from '@/components/modules/LPOSystem';
 
-import EmployeeDashboard from '@/components/modules/EmployeeDashboard';
 
 import BudgetPage from '@/components/modules/BudgetPage';
 
@@ -335,7 +334,7 @@ function ModuleContent({ module }: { module: string }) {
 
 
   if (!loggedIn) return null;
-  if (path === MY_WORK) return <><MyWorkHome />{financeManager ? null : <EmployeeDashboard />}</>;
+  if (path === MY_WORK) return <MyWorkHome />;
   if (ownAddress) return <MovedTo path={WORKSPACE_OLD_PATHS[path]} />;
 
   const allowedIds = currentUser ? [...new Set([getAllowedModules(currentUser.dept, currentUser.role), ...coveringFor.map(u => getAllowedModules(u.dept, u.role)), doors.filter(id => id === 'assets' || id.startsWith('exploration')) as ReturnType<typeof getAllowedModules>].flat())] : [];
@@ -351,7 +350,7 @@ function ModuleContent({ module }: { module: string }) {
   const isUnitHead = currentUser?.role === 'Manager';
   /* Home = "My work today" for everyone; heads of unit and organisation-wide
      roles also get the overview computed from real records (no mock figures). */
-  const mgrDash = isFinanceManager ? <><MyWorkHome showOverviewLink /><Finance /></> : (isMgr || isUnitHead) ? <HomeDashboard canSeeCentre={isMgr} /> : <><MyWorkHome /><EmployeeDashboard /></>;
+  const mgrDash = isFinanceManager ? <><MyWorkHome showOverviewLink /><Finance /></> : (isMgr || isUnitHead) ? <HomeDashboard canSeeCentre={isMgr} /> : <MyWorkHome />;
 
   /* Administration pages live under /administration/<page>. Some page ids
      (incoming, calendar, approvals...) are also registered as their own modules,

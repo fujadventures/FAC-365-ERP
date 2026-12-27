@@ -22,6 +22,7 @@ import { profileReach, profileSnapshot, WITHDRAWN } from '@/lib/hr-profile';
 import { getAllReports, getWrConfig } from '@/lib/work-report-store';
 import { isWorkReportAdmin, isWorkReportManager, periodDeadline, periodFor } from '@/lib/work-reports';
 import { calendarOf, meetingsOf } from '@/lib/workspace-calendar';
+import { homeOf } from '@/lib/workspace-home';
 import { hrPage } from '@/lib/workspace-hr';
 import { journeysOf, templatesOf } from '@/lib/workspace-journeys';
 import { updatesOf } from '@/lib/workspace-updates';
@@ -90,7 +91,13 @@ export async function workFeed(db: SqlJsDatabase, me: Me, since = back(dubaiToda
   // Requests: work given to the person, and answers or corrections they owe.
   for (const r of requestRows(db)) {
     const base = { title: text(r.title), from: departmentName(r.targetDept) || 'Organization', ref: text(r.id), priority: text(r.priority), url: '/requests', due: requestDue(r), notes: text(r.description) };
-    if (!r.serviceId) continue;
+    if (!r.serviceId) {
+      // Older requests have no service: a manager's yes, or work given by name. The approvals list already holds what it can decide.
+      if (!requestOpen(r) || /^approved$/i.test(text(r.status)) || mine(r.submittedBy) || items.some(item => item.approval && item.ref === r.id)) continue;
+      const decide = r.managerApproval === 'Pending' && mine(r.managerName);
+      if (decide || mine(r.assignedTo, r.assignedOfficer)) put({ ...base, id: `older:${r.id}`, url: `/requests?open=${encodeURIComponent(text(r.id))}`, state: requestStage(r) === 'Waiting for requester' ? 'Waiting' : decide ? 'To do' : 'In progress', asked: text(r.submittedName) || text(r.submittedBy), ...(decide ? { approval: true } : {}) });
+      continue;
+    }
     const stage = requestStage(r);
     if (mine(r.assignedTo) && (requestOpen(r) || stage === 'Done')) put({ ...base, id: `request:${r.id}`, state: stage === 'Done' ? 'Done' : stage === 'Waiting for requester' ? 'Waiting' : 'In progress', doneOn: requestDoneOn(r), asked: text(r.submittedBy) });
     if (!mine(r.submittedBy)) continue;
@@ -228,6 +235,7 @@ async function reportsOf(db: SqlJsDatabase, me: Me): Promise<Row> {
 
 const PAGES: Record<string, (db: SqlJsDatabase, me: Me) => Promise<Row | null>> = {
   planner: async (db, me) => { const today = dubaiToday(); return { today, items: await workFeed(db, me) as unknown as Row[], meetings: meetingsOn(db, me, today) }; },
+  home: async (db, me) => await homeOf(db, me) as unknown as Row,
   hr: hrOf,
   reports: reportsOf,
   calendar: calendarOf,
@@ -236,7 +244,7 @@ const PAGES: Record<string, (db: SqlJsDatabase, me: Me) => Promise<Row | null>> 
   'journey-templates': templatesOf,
 };
 
-/** GET /api/workspace/pages?page=planner|hr|reports|calendar|updates|journeys|journey-templates. A person gets their own work and nobody else's. */
+/** GET /api/workspace/pages?page=home|planner|hr|reports|calendar|updates|journeys|journey-templates. A person gets their own work and nobody else's. */
 export async function workspaceRead(req: NextRequest) {
   return projectRead(req, async (db, { user, username }) => {
     const page = req.nextUrl.searchParams.get('page') || '';

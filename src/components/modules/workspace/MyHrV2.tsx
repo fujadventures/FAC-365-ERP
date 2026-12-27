@@ -6,6 +6,8 @@ import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import type { FormField, FormSection, PageConfig } from '@/components/proto-v2/types';
 import { apiFetch } from '@/lib/api-client';
 import { CHANGE_FIELDS, LEAVE_TYPES, LETTERS, MARITAL, RELATIONS } from '@/lib/hr-profile-rules';
+import { navigateTo } from '@/lib/erp-routes';
+import { useRouteSegment } from '@/lib/use-module-view';
 import type { HrItem, HrPage } from '@/lib/workspace-hr';
 import { Bars, dayText, daysBetween, money, Panel, plural, todayIso, type Values } from '../projects/shared';
 import { HOME, useWorkspace } from './useWorkspace';
@@ -42,6 +44,8 @@ async function download(row: HrItem) {
 export default function MyHrV2() {
   const page = useWorkspace('hr', EMPTY);
   const { data, send } = page;
+  const { path, params } = useRouteSegment('hr');
+  const wants = params.get('new');
 
   const config = useMemo<PageConfig<HrItem>>(() => {
     const { today, linked, balance, counts, lastPay, details, year } = data;
@@ -94,6 +98,8 @@ export default function MyHrV2() {
           onSubmit: v => save({ action: 'change', changes: Object.fromEntries(Object.keys(CHANGE_FIELDS).filter(key => (v[key] ?? '') !== (details[key] ?? '')).map(key => [key, v[key] ?? ''])) }, 'Sent to HR'),
         } },
       ],
+      // Home opens the leave form or the letter form directly.
+      start: !linked || !wants ? undefined : { key: wants, done: () => navigateTo(path, true), ...(wants === 'letter' ? { button: 'Ask for a letter', form: { type: LETTERS[0] } } : { form: { type: LEAVE_TYPES[0], from: today, to: today } as Values }) },
       createLabel: 'Apply for leave', onCreate: () => undefined, createPreset: { type: LEAVE_TYPES[0], from: today, to: today },
       form: {
         title: 'Apply for leave', submit: 'Send request', flowNote: 'Your manager approves first, then HR.', hint: leaveHint,
@@ -110,7 +116,7 @@ export default function MyHrV2() {
       history: row => row.steps.map(step => ({ title: step.title, meta: [step.by, step.at ? dayText(step.at) : ''].filter(Boolean).join(' · ') })),
       more: row => row.lines.map(([label, value]): [string, string] => [label, /^\d{4}-\d\d-\d\d$/.test(value) ? dayText(value) : value]),
     };
-  }, [data, send, page.reload]);
+  }, [data, send, page.reload, wants, path]);
 
   return <ProtoV2 label="My HR & Pay"><PageV2 config={config} rows={data.items} loading={page.loading} error={page.error || undefined} /></ProtoV2>;
 }

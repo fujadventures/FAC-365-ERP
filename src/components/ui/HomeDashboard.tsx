@@ -8,6 +8,9 @@ import { CALENDARS, canOpen } from '@/lib/can-open';
 import { DEPT_HOME } from './DeptHome';
 import { ICONS } from './DeptDashboard';
 import { keepNames } from '@/i18n/sentence-case';
+import type { FeedItem } from '@/lib/workspace-server';
+import { workCounts } from '@/lib/workspace-rules';
+import { useWorkspace } from '../modules/workspace/useWorkspace';
 import { reqGroup, isOverdue, holderOf, lastTouch, fmtAge, STATUS_LABEL, deptName, catName, type ReqGroup } from './requestModel';
 
 /**
@@ -22,6 +25,7 @@ const MONTH_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ما�
 const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const NO_WORK = { today: '', items: [] as FeedItem[] };
 const PART_C: Record<string, string> = { pending: '#9A6B0F', returned: '#005172', progress: '#4B471A' };
 
 const money = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : n.toLocaleString('en-US');
@@ -60,6 +64,7 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
   useMemo(() => keepNames([myName]), [myName]); // a person's name keeps its capitals in headings
   const myDept = currentUser?.dept || '';
 
+  const work = useWorkspace('planner', NO_WORK);
   const [now, setNow] = useState(() => new Date());
   const [scope, setScope] = useState<'unit' | 'centre'>(canSeeCentre ? 'centre' : 'unit');
   const [period, setPeriod] = useState<'month' | 'quarter'>('month');
@@ -80,7 +85,7 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload]);
-  const refresh = useCallback(() => { setNow(new Date()); setReload(x => x + 1); }, []);
+  const refresh = useCallback(() => { setNow(new Date()); setReload(x => x + 1); void work.reload(); }, [work.reload]);
 
   const v = useMemo(() => {
     const allReq = (requests || []) as any[];
@@ -90,25 +95,9 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
     for (const r of open) parts[reqGroup(r)]++;
     const late = open.filter(r => isOverdue(r, now));
 
-    // My work
-    const needsMe = allReq.filter(r => {
-      if (reqGroup(r) === 'done') return false;
-      if (r.managerApproval === 'Pending' && myName && r.managerName === myName) return true;
-      return (r.assignedTo === me || r.assignedOfficer === me) && r.submittedBy !== me;
-    });
     const mine = allReq.filter(r => r.submittedBy === me).sort((a, b) => lastTouch(b) - lastTouch(a));
     const today = now.toISOString().slice(0, 10);
-    let approvedToday = 0, returnedToday = 0;
-    for (const r of allReq) for (const h of (r.history || [])) {
-      if (h.user !== me || String(h.date).slice(0, 10) !== today) continue;
-      if (/approv|complet|resolv/i.test(h.action)) approvedToday++;
-      else if (/return|reject|correction/i.test(h.action)) returnedToday++;
-    }
     const submittedToday = mine.filter(r => String(r.date).slice(0, 10) === today).length;
-    const weekAgo = now.getTime() - 7 * 864e5;
-    const doneWeek = allReq.filter(r => (r.submittedBy === me || r.assignedTo === me) && Date.parse(r.resolvedDate || '') >= weekAgo).length;
-    const dueToday = mine.concat(needsMe).filter(r => reqGroup(r) !== 'done' && String(r.dueDate || '').slice(0, 10) === today).length;
-
     // Period charts
     const spanDays = period === 'month' ? 30 : 91;
     const from = now.getTime() - spanDays * 864e5;
@@ -137,30 +126,19 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
     for (const r of all) if (Date.parse(r.date || '') >= from) { const k = r.category || r.type || '—'; typeMap.set(k, (typeMap.get(k) || 0) + 1); }
     const types = [...typeMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
     const items = open.filter(r => !filter || (filter === 'late' ? isOverdue(r, now) : reqGroup(r) === filter)).sort((a, b) => lastTouch(a) - lastTouch(b));
-    const pendingReq = open.filter(r => reqGroup(r) === 'pending');
-    return { all, open, parts, late, needsMe, mine, approvedToday, returnedToday, submittedToday, doneWeek, dueToday, avg, buckets, mx, best, load, types, items, pendingReq };
+    return { all, open, parts, late, mine, submittedToday, avg, buckets, mx, best, load, types, items };
   }, [requests, scope, period, filter, me, myName, myDept, now, ar]);
 
-  // Approvals waiting: requests waiting for approval + HR / asset approvals from the server.
-  const decisions = useMemo(() => {
-    const ageDays = (d: string) => { const ts = Date.parse(d); return Number.isFinite(ts) ? Math.floor((now.getTime() - ts) / 864e5) : 0; };
-    const fromReq = v.pendingReq.map(r => ({
-      key: 'r' + r.id, late: isOverdue(r, now), title: `${catName(r.category || r.type || '', ar) || t('Request', 'طلب')} · ${r.id}`,
-      meta: `${isOverdue(r, now) ? t('Overdue', 'متأخر') + ' · ' : ''}${holderOf(r)} · ${ageDays(r.date)} ${t('days', 'يوم')}`,
-      mine: (r.managerApproval === 'Pending' && r.managerName === myName) || r.assignedTo === me, age: ageDays(r.date), go: 'requests', action: t('Review', 'مراجعة'), tone: isOverdue(r, now) ? 'red' : 'amb',
-    }));
-    const KIND: Record<string, [string, string]> = {
-      'leave-manager': [t('Leave request · waiting for manager', 'طلب إجازة · بانتظار المدير'), t('Approve', 'اعتماد')],
-      'leave-hr': [t('Leave request · waiting for HR review', 'طلب إجازة · بانتظار مراجعة الموارد البشرية'), t('Review', 'مراجعة')],
-      asset: [t('Asset request · submitted', 'طلب أصل · مقدَّم'), t('Review', 'مراجعة')],
-      service: [t('HR service request · pending', 'طلب خدمة موارد بشرية · قيد الانتظار'), t('Review', 'مراجعة')],
-    };
-    const fromSrv = (home?.approvals || []).filter(a => scope === 'centre' || a.dept === myDept).map(a => ({
-      key: a.kind + a.id, late: false, title: KIND[a.kind][0], meta: [a.module === 'hr' ? t('HR', 'الموارد البشرية') : t('Assets', 'الأصول'), a.title, a.by].filter(Boolean).join(' · '),
-      mine: false, age: ageDays(a.date), go: a.module === 'hr' ? 'hr-approvals' : 'assets', action: KIND[a.kind][1], tone: a.kind.startsWith('leave') ? 'amb' : 'gry',
-    }));
-    return [...fromReq, ...fromSrv].sort((a, b) => Number(b.late) - Number(a.late) || b.age - a.age);
-  }, [v.pendingReq, home, scope, myDept, now, ar, me, myName]);
+  // What waits for this person: the same list as Approvals and its badge, so the numbers cannot differ.
+  const { today } = work.data;
+  const counts = workCounts(work.data.items, today);
+  const waiting = work.data.items.filter(item => item.approval && item.state !== 'Done');
+  const decisions = waiting.filter(item => item.id.startsWith('approval:'));
+  // A colleague who asks for more time, or an older request: decided on its own page, not in Approvals.
+  const others = waiting.filter(item => !decisions.includes(item));
+  const decidedToday = work.data.items.filter(item => item.approval && item.doneOn === today).length;
+  const known = !work.loading && !work.error;
+  const figure = (n: number) => known ? n : '—';
 
   if (!currentUser) return null;
 
@@ -168,8 +146,8 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Dubai' }).format(now));
   const greet = ar ? (hour < 12 ? 'صباح الخير' : 'مساء الخير') : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const dateLine = ar ? `${DAY_AR[now.getDay()]} ${now.getDate()} ${MONTH_AR[now.getMonth()]} ${now.getFullYear()}` : `${DAY_EN[now.getDay()]} ${now.getDate()} ${MONTH_LONG[now.getMonth()]} ${now.getFullYear()}`;
-  const nMe = v.needsMe.length;
-  const summary = nMe === 0 ? t('Nothing is waiting for your action right now.', 'لا يوجد ما ينتظر إجراءك الآن.') : ar ? `لديك ${nMe} بانتظار إجرائك.` : `${nMe} ${nMe === 1 ? 'request needs' : 'requests need'} your action.`;
+  const nMe = decisions.length;
+  const summary = !known ? '' : nMe === 0 ? t('Nothing is waiting for your decision right now.', 'لا يوجد ما ينتظر قرارك الآن.') : ar ? `لديك ${nMe} بانتظار قرارك.` : `${nMe} ${nMe === 1 ? 'item waits' : 'items wait'} for your decision.`;
   const asOf = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const fy = home?.fiscalYear || Number(erpSettings?.fiscalYear) || now.getFullYear();
   const budget = home?.budget;
@@ -279,13 +257,13 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
           <button type="button" className="h-ax" aria-label={t('Dismiss', 'إغلاق')} onClick={() => setAlertOpen(false)}><Icon d={I.x} /></button>
         </div>
       )}
-      {homeError && <p className="h-err" role="alert">{homeError} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
+      {(homeError || work.error) && <p className="h-err" role="alert">{homeError || work.error} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
 
       {/* KPI strip */}
       <section className="h-kpis" aria-label={t('Key figures', 'الأرقام الرئيسية')}>
         <div className="h-kpi"><span className="h-kl"><i style={{ background: '#005172' }} />{t('Annual budget', 'الميزانية السنوية')}</span><b className="h-kv"><small>AED</small> {budget ? money(budget.total) : '—'}</b><span className="h-km">{budget ? t(`${budget.lines} budget lines · FY ${fy}`, `${budget.lines} بنود · ${fy}`) : t('Loading…', 'جارٍ التحميل…')}</span></div>
         <div className="h-kpi"><span className="h-kl"><i style={{ background: '#A85622' }} />{t('Spent to date', 'المصروف حتى الآن')}</span><b className="h-kv"><small>AED</small> {budget ? money(budget.spent) : '—'}</b><span className="h-km">{budget ? t(`${pctLabel(budget.spent, budget.total)} of budget used`, `${pctLabel(budget.spent, budget.total)} من الميزانية`) : ''}</span></div>
-        <div className="h-kpi"><span className="h-kl"><i style={{ background: '#9A6B0F' }} />{t('Open approvals', 'اعتمادات مفتوحة')}</span><b className="h-kv">{decisions.length}</b><span className="h-km">{t('Requests, leave, assets, HR', 'طلبات، إجازات، أصول، موارد بشرية')}</span></div>
+        <div className="h-kpi"><span className="h-kl"><i style={{ background: '#9A6B0F' }} />{t('My approvals', 'اعتماداتي')}</span><b className="h-kv">{figure(nMe)}</b><span className="h-km">{t('Waiting for your decision', 'بانتظار قرارك')}</span></div>
         <div className="h-kpi"><span className="h-kl"><i style={{ background: '#4B471A' }} />{t('Active projects', 'مشاريع نشطة')}</span><b className="h-kv">{home ? home.projects.active : '—'}</b><span className="h-km">{home ? t(`${home.projects.draft} in draft`, `${home.projects.draft} مسودة`) : ''}</span></div>
         <div className="h-kpi"><span className="h-kl"><i style={{ background: '#8E2A22' }} />{t('Overdue requests', 'طلبات متأخرة')}</span><b className={`h-kv ${v.late.length ? 'h-red' : ''}`}>{v.late.length}</b><span className="h-km">{v.late.length > 0 ? <button type="button" className="h-link" onClick={() => toTable('late')}>{t('Show overdue', 'اعرض المتأخرة')}</button> : t('Past SLA or due date', 'تجاوزت الموعد')}</span></div>
         <div className="h-kpi"><span className="h-kl"><i style={{ background: '#2F6B3A' }} />{t('Departments at risk', 'وحدات معرّضة للخطر')}</span><b className="h-kv">{canSeeCentre ? atRisk : '—'}{canSeeCentre && atRisk === 0 && <em className="h-pill h-ok">{t('All on track', 'الكل على المسار')}</em>}</b><span className="h-km">{t('From budget use and open work', 'من استخدام الميزانية والعمل المفتوح')}</span></div>
@@ -297,8 +275,8 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
         <div className="h-hero">
           <div className="h-box">
             <span className="h-bl">{t('Waiting for your action', 'بانتظار إجرائك')}</span>
-            <b className="h-bn">{nMe}</b>
-            <button type="button" className="h-hb" disabled={nMe === 0} onClick={() => go('requests')}>{nMe === 0 ? t('Nothing to review', 'لا يوجد ما يُراجَع') : t('Start reviewing', 'ابدأ المراجعة')}</button>
+            <b className="h-bn">{figure(nMe)}</b>
+            <button type="button" className="h-hb" disabled={nMe === 0} onClick={() => go('approvals-inbox')}>{nMe === 0 ? t('Nothing to review', 'لا يوجد ما يُراجَع') : t('Start reviewing', 'ابدأ المراجعة')}</button>
           </div>
           <div className="h-box">
             <span className="h-bl">{t('My open requests', 'طلباتي المفتوحة')}</span>
@@ -309,23 +287,24 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
           <div className="h-box h-wide">
             <span className="h-bl">{t('This week', 'هذا الأسبوع')}</span>
             <div className="h-wchips">
-              <span><b>{openMine.length}</b> {t('Open', 'مفتوح')}</span>
-              <span><b>{v.dueToday}</b> {t('Due today', 'مستحق اليوم')}</span>
-              <span><b>{v.doneWeek}</b> {t('Done this week', 'أُنجز هذا الأسبوع')}</span>
-              <span><b>{v.approvedToday}</b> {t('Approved today', 'اعتُمد اليوم')}</span>
-              <span><b>{v.returnedToday}</b> {t('Returned today', 'أُعيد اليوم')}</span>
+              <span><b>{figure(counts.open)}</b> {t('Open tasks', 'مهام مفتوحة')}</span>
+              <span><b>{figure(counts.dueToday)}</b> {t('Due today', 'مستحق اليوم')}</span>
+              <span><b>{figure(counts.doneThisWeek)}</b> {t('Done this week', 'أُنجز هذا الأسبوع')}</span>
+              <span><b>{figure(decidedToday)}</b> {t('Decided today', 'قُرّر اليوم')}</span>
+              <span><b>{figure(counts.overdue)}</b> {t('Overdue tasks', 'مهام متأخرة')}</span>
               <span><b>{v.submittedToday}</b> {t('Submitted today', 'قُدّم اليوم')}</span>
             </div>
           </div>
         </div>
 
         <article className="h-card">
-          <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2><span className="h-mute">{t('Overdue first', 'المتأخر أولًا')}</span><span className="h-pill h-amb">{ar ? `${decisions.length} مفتوح` : `${decisions.length} open`}</span>{canOpen(currentUser, 'approvals-inbox') && <button type="button" className="h-link" onClick={() => go('approvals-inbox')}>{t('All approvals', 'كل الاعتمادات')}</button>}</header>
-          {decisions.length === 0 ? <p className="h-mute">{t('Nothing is waiting for a decision.', 'لا يوجد ما ينتظر قرارًا.')}</p> : (
-            <ul className="h-dl">{decisions.slice(0, 5).map(d => (
-              <li key={d.key}><span className={`h-dot h-d-${d.tone}`} aria-hidden="true" /><div><b>{d.title}</b><em>{d.meta}</em></div><button type="button" className="h-wb" onClick={() => go(d.go)}>{d.action}</button></li>
+          <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2>{known && <span className="h-pill h-amb">{ar ? `${nMe} بانتظارك` : `${nMe} waiting`}</span>}{canOpen(currentUser, 'approvals-inbox') && <button type="button" className="h-link" onClick={() => go('approvals-inbox')}>{t('All approvals', 'كل الاعتمادات')}</button>}</header>
+          {decisions.length === 0 ? <p className="h-mute">{known ? t('Nothing is waiting for a decision.', 'لا يوجد ما ينتظر قرارًا.') : work.error ? '—' : t('Loading…', 'جارٍ التحميل…')}</p> : (
+            <ul className="h-dl">{decisions.slice(0, 5).map(item => (
+              <li key={item.id}><span className="h-dot h-d-amb" aria-hidden="true" /><div><b>{clean(item.title)}</b><em>{[item.more, item.from, item.asked].filter(Boolean).join(' · ')}</em></div><button type="button" className="h-wb" aria-label={`${t('Review', 'مراجعة')}: ${clean(item.title)}`} onClick={() => go(item.url)}>{t('Review', 'مراجعة')}</button></li>
             ))}</ul>
           )}
+          {others.length > 0 && <button type="button" className="h-link" onClick={() => go('/planner')}>{ar ? `و${others.length} في مهامي (طلب وقت إضافي أو طلب قديم)` : `${others.length} more in My tasks (more time, or an older request)`}</button>}
         </article>
 
         <article className="h-card">

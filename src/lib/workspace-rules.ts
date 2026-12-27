@@ -1,5 +1,6 @@
 import { addDaysISO } from '@/lib/attendance';
 import { todayInDubai } from '@/lib/my-tasks';
+import { requestStage } from '@/lib/org-rules';
 import type { MyTask } from '@/types/my-tasks';
 import type { EmployeeWorkReport, WorkReportPeriodType } from '@/types/work-reports';
 
@@ -234,3 +235,30 @@ export const namedIn = (done: string[], report: Pick<ReportWords, 'responsibilit
   return done.filter(title => words.includes(title.toLowerCase())).length;
 };
 export const PERIOD_WORD: Record<WorkReportPeriodType, string> = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };
+
+/* ── Home ─────────────────────────────────────────────────────────────── */
+
+/** Tasks finished this month so far and in the month before. On time counts only the tasks that had a date; null when none had. */
+export function homeMonth(items: WorkItem[], today: string): { done: number; before: number; onTime: number | null } {
+  const month = today.slice(0, 7);
+  const previous = addDaysISO(`${month}-01`, -1).slice(0, 7);
+  const finished = items.filter(item => item.state === 'Done' && !item.approval && item.doneOn);
+  const now = finished.filter(item => item.doneOn.startsWith(month));
+  const dated = now.filter(item => item.due);
+  return {
+    done: now.length, before: finished.filter(item => item.doneOn.startsWith(previous)).length,
+    onTime: dated.length ? Math.round(dated.filter(item => item.doneOn <= item.due).length / dated.length * 100) : null,
+  };
+}
+
+export interface Track { steps: string[]; at: number; end: '' | 'Rejected' | 'Withdrawn' }
+/** Where a request is, on the steps of its own service. An older request has no chain, so it shows one approval. */
+export function requestTrack(r: Record<string, unknown>): Track {
+  const stage = requestStage(r);
+  const approvals = Array.isArray(r.chain) ? r.chain.map(String) : ['Approval'];
+  const steps = ['Sent', ...approvals, 'In progress', 'Done'];
+  if (stage === 'Rejected' || stage === 'Withdrawn') return { steps, at: 0, end: stage };
+  const at = stage === 'Done' ? steps.length - 1 : stage === 'Waiting approval' ? Math.max(1, steps.indexOf(String(r.waitingFor || '')))
+    : stage === 'Draft' || /^Returned/.test(String(r.status)) ? 0 : steps.length - 2;
+  return { steps, at, end: '' };
+}

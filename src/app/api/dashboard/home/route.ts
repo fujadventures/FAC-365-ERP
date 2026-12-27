@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { hasOrganizationAccess } from '@/lib/access-policy';
 import { authenticate } from '@/lib/auth';
 import { getDb, tableColumns } from '@/lib/db';
 import { buildHome, type HomeRow } from '@/lib/home-dashboard';
@@ -6,8 +7,9 @@ import { buildHome, type HomeRow } from '@/lib/home-dashboard';
 /**
  * Figures for the Home dashboard that are not already in the client store:
  * budgets, purchase orders, event deadlines, the finance calendar and the
- * approvals waiting in HR and Assets. Read-only. Super Admin and Manager see
- * the whole Centre; everyone else sees their own unit only.
+ * approvals waiting in HR and Assets. Read-only. The organization (Super Admin and
+ * the managers of Management) sees the whole Centre; everyone else, a department
+ * manager too, sees their own unit only.
  */
 export const dynamic = 'force-dynamic';
 const headers = { 'Cache-Control': 'private, no-store, max-age=0', Vary: 'Cookie, Authorization' };
@@ -17,7 +19,7 @@ export async function GET(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
   try {
     const user = auth.user;
-    const centre = ['Super Admin', 'Manager', 'admin'].includes(user.role);
+    const centre = hasOrganizationAccess(user);
     const db = await getDb();
     const read = (table: string, fields: string[]): HomeRow[] | null => {
       const cols = tableColumns(db, table).filter(c => fields.includes(c));

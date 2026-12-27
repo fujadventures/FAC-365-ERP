@@ -400,7 +400,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   useEffect(() => {
     const start = config.start;
     if (!start || loading) return;
-    if (start.form) openForm(start.form); else if (start.id && rows.some(r => config.idOf(r) === start.id)) { setOpenId(start.id); setDrawerTab('d'); }
+    if (start.form) openForm(start.form, start.button); else if (start.id && rows.some(r => config.idOf(r) === start.id)) { setOpenId(start.id); setDrawerTab('d'); }
     start.done?.();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startKey, loading]);
