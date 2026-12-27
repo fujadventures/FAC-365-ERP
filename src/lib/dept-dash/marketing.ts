@@ -1,3 +1,4 @@
+import { DEPT_NAMES } from './names';
 import { campaignStage, leadStage } from '@/lib/marketing-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
@@ -46,7 +47,7 @@ export function buildMarketing(read: Reader, ctx: DeptCtx): DeptData {
 
   return {
     dept: 'marketing', today, fiscalYear: ctx.fiscalYear,
-    title: L('Marketing', 'التسويق'),
+    title: DEPT_NAMES.marketing.title,
     subtitle: L('Campaigns, content requests, social posts and approvals', 'الحملات وطلبات المحتوى والمنشورات والاعتمادات'),
     kpis: enrich(ctx, [
       { key: 'active', label: L('Active campaigns', 'حملات نشطة'), value: active.length, meta: L(`${camps.length} campaigns on record`, `${camps.length} حملة مسجلة`), color: '#005172' },

@@ -1,3 +1,4 @@
+import { DEPT_NAMES } from './names';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
   LATE_AFTER, openAt, str, num, live, day, is, isDate, daysBetween, money, pctLabel, sumBy, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
@@ -61,7 +62,7 @@ export function buildFinance(read: Reader, ctx: DeptCtx): DeptData {
 
   return {
     dept: 'finance', today, fiscalYear,
-    title: L('Finance', 'المالية'),
+    title: DEPT_NAMES.finance.title,
     subtitle: L(`Budget, purchasing, payables and cash · FY ${fiscalYear}`, `الميزانية والمشتريات والدائنون والنقد · ${fiscalYear}`),
     kpis: enrich(ctx, [
       { key: 'budget', label: L('Approved budget', 'الميزانية المعتمدة'), value: money(allocated), unit: 'AED', meta: L(`${budgets.length} budget lines · FY ${fiscalYear}`, `${budgets.length} بنود · ${fiscalYear}`), color: '#005172' },

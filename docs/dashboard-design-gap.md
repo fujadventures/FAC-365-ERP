@@ -166,3 +166,10 @@ the period, Download and Refresh on the other.
 - `HeadMenu` in `DeptParts.tsx` opens the longer choices. Period: Month, Quarter, Year and the list. Download: Excel, PDF and the report of the period.
 - "Updated" is the time the figures were read, not the clock.
 - The greeting, the role words and the department description left the header. The first cards already say what waits.
+
+### Titles
+
+- The name at the top is the official name the sidebar shows. `src/lib/dept-dash/names.ts` holds it once, for the page, the
+  reports and the alerts; `DeptNames.test.ts` compares it with the sidebar. Reports kept earlier keep the name they were made with.
+- Marketing and Events belong to one office, so each keeps its own title with the office under it.
+- 22px between the page header and the title (14px on a phone). A long name wraps; the controls stay beside it.

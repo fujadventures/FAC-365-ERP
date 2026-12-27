@@ -136,7 +136,7 @@ describe('the monthly report that makes itself', () => {
   });
   it('tells each manager about the own department and the General Manager once', async () => {
     await runMonthlyReports('2026-10-01', '2026-10-01T03:00:00Z');
-    expect((await alerts('sam', 'monthly-report')).map(row => [row.message, row.link])).toEqual([['Monthly report: Information Technology, Sep 2026 is ready.', '/it#saved-reports']]);
+    expect((await alerts('sam', 'monthly-report')).map(row => [row.message, row.link])).toEqual([['Monthly report: Information Technology Unit, Sep 2026 is ready.', '/it#saved-reports']]);
     expect(await alerts('gina', 'monthly-report')).toHaveLength(1);
     expect(await alerts('emp', 'monthly-report')).toEqual([]);
   });

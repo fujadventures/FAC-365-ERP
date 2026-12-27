@@ -7,6 +7,7 @@ import { CALENDARS, canOpen } from '@/lib/can-open';
 import { periodKey } from '@/lib/dept-dash/period';
 import { deltaText, deptReport, reportTitle } from '@/lib/dept-dash/report';
 import { money, openAt, type DeptData, type DeptKpi, type DeptPanel, type L } from '@/lib/dept-dash/core';
+import { DEPT_NAMES } from '@/lib/dept-dash/names';
 import { keepNames } from '@/i18n/sentence-case';
 import type { ModuleId } from '@/types';
 import DecisionDialog, { RESULT_AR, type Deciding } from './DecisionDialog';
@@ -230,7 +231,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
       <header className="h-head h-one">
         <div>
           <h1>{data ? tl(data.title) : '\u00a0'}</h1>
-          <p className="h-sub">{dateLine}{updated && ` · ${t('Updated', 'آخر تحديث')} ${updated}`}</p>
+          <p className="h-sub">{DEPT_NAMES[dept]?.office && `${tl(DEPT_NAMES[dept].office)} · `}{dateLine}{updated && ` · ${t('Updated', 'آخر تحديث')} ${updated}`}</p>
         </div>
         <div className="h-ctl" role="toolbar" aria-label={t('Dashboard actions', 'إجراءات لوحة المتابعة')}>
           {work && <div className="h-seg" role="group" aria-label={t('View', 'العرض')}>

@@ -1,3 +1,4 @@
+import { DEPT_NAMES } from './names';
 import { countOpen, inspectionWaiting, lineStage } from '@/lib/asset-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
@@ -71,7 +72,7 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
 
   return {
     dept: 'assets', today, fiscalYear: ctx.fiscalYear,
-    title: L('Asset Management', 'إدارة الأصول'),
+    title: DEPT_NAMES.assets.title,
     subtitle: L('Register, requests, work orders and maintenance', 'السجل والطلبات وأوامر العمل والصيانة'),
     kpis: enrich(ctx, [
       { key: 'total', label: L('Total assets', 'إجمالي الأصول'), value: assets.length, meta: L(`AED ${money(totalVal)} recorded value`, `${money(totalVal)} درهم القيمة المسجلة`), color: '#005172' },

@@ -1,3 +1,4 @@
+import { DEPT_NAMES } from './names';
 import { placesTaken } from '@/lib/events-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
@@ -67,7 +68,7 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
   const next = upcomingEv[0];
   return {
     dept: 'events', today, fiscalYear: ctx.fiscalYear,
-    title: L('Events', 'الفعاليات'),
+    title: DEPT_NAMES.events.title,
     subtitle: L('Events, milestones, approvals and event finance', 'الفعاليات والمراحل والاعتمادات ومالية الفعاليات'),
     kpis: enrich(ctx, [
       { key: 'upcoming', label: L('Upcoming events', 'فعاليات قادمة'), value: upcomingEv.length, meta: next ? L(`Next: ${str(next.title)} · ${day(next.startDate)}`, `التالية: ${str(next.title)} · ${day(next.startDate)}`) : L('None scheduled', 'لا فعاليات مجدولة'), color: '#005172' },

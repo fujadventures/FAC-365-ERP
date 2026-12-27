@@ -1,3 +1,4 @@
+import { DEPT_NAMES } from './names';
 import {
   L, type Row, type Reader, type DeptCtx, type DeptData, type DeptDecision,
   openAt, str, num, live, day, is, isDate, daysBetween, money, pctLabel, share, countBy, bars, upcoming, sortDecisions, REVIEW, unpack,
@@ -41,7 +42,7 @@ export function buildStrategy(_read: Reader, ctx: DeptCtx): DeptData {
   ] : [];
   return {
     dept: 'strategy', today, fiscalYear: ctx.fiscalYear,
-    title: L('Strategy and Performance', 'الاستراتيجية والأداء'),
+    title: DEPT_NAMES.strategy.title,
     subtitle: L('Strategic goals, initiatives and performance indicators', 'الأهداف الاستراتيجية والمبادرات ومؤشرات الأداء'),
     kpis: enrich(ctx, [
       { key: 'goals', label: L('Strategic goals', 'الأهداف الاستراتيجية'), value: goals.filter(g => g.level === 'Strategic').length, meta: L('Approved and in force', 'الأهداف المسجلة'), color: '#005172' },
@@ -106,7 +107,7 @@ export function buildTraining(read: Reader, ctx: DeptCtx): DeptData {
   const decisions: DeptDecision[] = pending.map(e => ({ key: 'en' + e.id, title: L(`Enrolment · ${str(e.courseName)}`, `تسجيل · ${str(e.courseName)}`), meta: [str(e.studentName), day(e.enrollDate)].filter(Boolean).join(' · '), date: day(e.enrollDate), late: false, go: 'training', action: REVIEW, tone: 'amb' as const }));
   return {
     dept: 'training', today, fiscalYear,
-    title: L('Technical Training', 'التدريب الفني'),
+    title: DEPT_NAMES.training.title,
     subtitle: L('Courses, sessions, trainees and certificates', 'الدورات والجلسات والمتدربون والشهادات'),
     kpis: enrich(ctx, [
       { key: 'courses', label: L('Courses', 'الدورات'), value: activeCourses.length, meta: L(`${courses.length} courses on record`, `${courses.length} دورة مسجلة`), color: '#005172' },

@@ -1,3 +1,4 @@
+import { DEPT_NAMES } from './names';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
   openAt, str, num, day, is, isDate, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, unpack,
@@ -45,7 +46,7 @@ export function buildAdministration(read: Reader, ctx: DeptCtx): DeptData {
 
   return {
     dept: 'administration', today, fiscalYear: ctx.fiscalYear,
-    title: L('Administration', 'الشؤون الإدارية'),
+    title: DEPT_NAMES.administration.title,
     subtitle: L('Official letters, meetings, users and system activity', 'الخطابات الرسمية والاجتماعات والمستخدمون ونشاط النظام'),
     kpis: enrich(ctx, [
       { key: 'users', label: L('Active users', 'المستخدمون النشطون'), value: active.length, meta: L(`${users.length} accounts in total`, `${users.length} حسابًا إجمالًا`), color: '#005172' },

@@ -9,6 +9,7 @@ import type { DeptMine, MineRow } from '@/lib/dept-dash/mine';
 import type { Job, UnitWork, WorkAct } from '@/lib/dept-dash/work';
 import { navigateTo } from '@/lib/erp-routes';
 import { daysText, Icon, KpiCard, RowText, type IconName } from './DeptParts';
+import { DEPT_NAMES } from '@/lib/dept-dash/names';
 import { deptName } from './requestModel';
 
 /*
@@ -156,7 +157,7 @@ export function DeptStaff({ dept }: { dept: string }) {
   }, [dept]);
   useEffect(() => { setData(null); void load(); }, [load]);
 
-  const name = data ? deptName(data.name, ar) : '';
+  const name = data ? deptName(data.name, ar) : '', named = DEPT_NAMES[dept];
   const words: Record<MineRow['needs'], string> = { answer: t('Answer', 'أجب'), correct: t('Correct', 'صحّح'), rate: t('Rate', 'قيّم'), '': t('Open', 'افتح') };
   const row = (r: MineRow, label: string) => <li key={r.key}><span className={`h-dot h-d-${r.tone}`} aria-hidden="true" /><RowText title={r.title} meta={tl(r.meta)} />
     {r.go ? <button type="button" className="h-wb" aria-label={`${label}: ${r.title}`} onClick={() => navigateTo(r.go!)}>{label}</button>
@@ -166,8 +167,8 @@ export function DeptStaff({ dept }: { dept: string }) {
   const card = (key: string, label: L, value: string | null, meta: L, color: string) => <KpiCard key={key} ar={ar} k={{ key, label, value, meta, color }} />;
   const ask = data ? [...(OWN_DOORS[dept] || []), ...data.ask.filter(s => dept !== 'hr' || !IN_HR.test(s.name.en)).map(s => ({ label: s.name, icon: 'plus' as IconName, go: `/requests?mine=1&service=${encodeURIComponent(s.id)}` }))].slice(0, 6) : [];
   return <div className="h360" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'} data-dept={dept}>
-    <header className="h-head"><div><h1>{name || '\u00a0'}</h1>
-      <p className="h-sub">{t('My view', 'عرضي')}{data ? ` · ${!data.needs ? t('nothing needs you now', 'لا شيء يحتاجك الآن') : t(`${data.needs} ${data.needs === 1 ? 'thing needs' : 'things need'} you`, `يحتاجك: ${data.needs}`)}` : ''}</p></div></header>
+    <header className="h-head"><div><h1>{named ? tl(named.title) : name || '\u00a0'}</h1>
+      <p className="h-sub">{named?.office && `${tl(named.office)} · `}{t('My view', 'عرضي')}{data ? ` · ${!data.needs ? t('nothing needs you now', 'لا شيء يحتاجك الآن') : t(`${data.needs} ${data.needs === 1 ? 'thing needs' : 'things need'} you`, `يحتاجك: ${data.needs}`)}` : ''}</p></div></header>
     {error && <p className="h-err" role="alert">{t('Your requests could not be loaded.', 'تعذّر تحميل طلباتك.')} <button type="button" className="h-link" onClick={() => void load()}>{t('Retry', 'إعادة المحاولة')}</button></p>}
     {!data ? !error && <p className="h-mute" role="status">{t('Loading…', 'جارٍ التحميل…')}</p> : <>
       <section className="h-kpis h-k3" aria-label={t('My figures', 'أرقامي')}>

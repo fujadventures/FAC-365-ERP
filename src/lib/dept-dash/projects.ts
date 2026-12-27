@@ -1,3 +1,4 @@
+import { DEPT_NAMES } from './names';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
   LATE_AFTER, openAt, str, num, live, day, is, isDate, money, pctLabel, share, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
@@ -47,7 +48,7 @@ export function buildProjects(read: Reader, ctx: DeptCtx): DeptData {
 
   return {
     dept: 'projects', today, fiscalYear: ctx.fiscalYear,
-    title: L('Projects', 'المشاريع'),
+    title: DEPT_NAMES.projects.title,
     subtitle: L('Projects, tasks, costs and approvals', 'المشاريع والمهام والتكاليف والاعتمادات'),
     kpis: enrich(ctx, [
       { key: 'active', label: L('Active projects', 'مشاريع نشطة'), value: active.length, meta: L(`${projects.length} projects on record`, `${projects.length} مشروعًا مسجلًا`), color: '#005172' },

@@ -90,10 +90,10 @@ describe('every department, every period', () => {
     const ctx = at('2026-11');
     const data = { ...DEPT_DASHBOARDS.it.build(fixture({ tickets: [{ id: 'T1', title: 'Printer', status: 'Resolved', createdDate: '2026-10-02', resolvedDate: '2026-11-03' }] }), ctx), period: { key: '2026-11', grain: 'month' as const, name: ctx.period!.name, running: false, choices: [] } };
     const en = deptReport(data, false, 'Test IT', []);
-    expect(en).toMatchObject({ title: 'Information Technology · Monthly report · Nov 2026', filename: 'it-monthly-report-2026-11.pdf', generatedBy: 'Test IT', language: 'en' });
+    expect(en).toMatchObject({ title: 'Information Technology Unit · Monthly report · Nov 2026', filename: 'it-monthly-report-2026-11.pdf', generatedBy: 'Test IT', language: 'en' });
     expect(en.signatures).toBeUndefined();
     expect(en.sections!.map(s => s.title)).toEqual(['Tickets opened and resolved']);
     expect(en.notes!.join(' ')).toMatch(/Nothing recorded for: .*Upcoming deadlines/);
-    expect(deptReport(data, true, 'Test IT', []).title).toBe('تقنية المعلومات · التقرير الشهري · نوفمبر 2026');
+    expect(deptReport(data, true, 'Test IT', []).title).toBe('شعبة تقنية المعلومات · التقرير الشهري · نوفمبر 2026');
   });
 });

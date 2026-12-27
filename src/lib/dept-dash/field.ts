@@ -1,3 +1,4 @@
+import { DEPT_NAMES } from './names';
 import { safeCapacity, visitorsBetween, visitorsOn } from '@/lib/destination-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
@@ -45,7 +46,7 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
   const highInc = openInc.filter(i => is(i.severity, /critical|high/i));
   return {
     dept: 'destination', today, fiscalYear,
-    title: L('Destinations', 'الوجهات'),
+    title: DEPT_NAMES.destination.title,
     subtitle: L('Sites, rangers, inspections, incidents and fines', 'المواقع والحراس والتفتيش والحوادث والمخالفات'),
     kpis: enrich(ctx, [
       { key: 'sites', label: L('Sites open', 'مواقع مفتوحة'), value: openSites.length, meta: L(`${sites.length} sites on record`, `${sites.length} موقعًا مسجلًا`), color: '#005172' },
@@ -131,7 +132,7 @@ export function buildExploration(read: Reader, ctx: DeptCtx): DeptData {
   const pill = (v: unknown) => L(str(v) || '—', str(v) || '—');
   return {
     dept: 'exploration', today, fiscalYear,
-    title: L('Exploration', 'الاستكشاف'),
+    title: DEPT_NAMES.exploration.title,
     subtitle: L('Missions, routes, heritage finds and safety in the field', 'المهام والمسارات والمكتشفات التراثية والسلامة الميدانية'),
     kpis: enrich(ctx, [
       { key: 'field', label: L('In the field', 'في الميدان'), value: field.length, meta: L(`${live_.length} running or coming`, `${live_.length} جارية أو قادمة`), color: '#005172' },

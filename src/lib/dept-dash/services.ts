@@ -1,3 +1,4 @@
+import { DEPT_NAMES } from './names';
 import { feedbackStage, guideStage, kindOf, permitActive, permitOpen, permitRef, permitStage, permitTitle, type Rec } from '@/lib/services-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
@@ -28,7 +29,7 @@ export function buildServices(read: Reader, ctx: DeptCtx): DeptData {
   const decisions: DeptDecision[] = review.map(p => ({ key: 'pm' + p.id, title: L(`${permitTitle(p)} · ${str(p.company)}`, `${permitTitle(p)} · ${str(p.company)}`), meta: `${ageDays(str(p.submittedDate), today)} d`, date: day(p.submittedDate), late: ageDays(str(p.submittedDate), today) > 5, go: '/services/permits', action: REVIEW, tone: 'amb' as const }));
   return {
     dept: 'services', today, fiscalYear,
-    title: L('Services and Permits', 'الخدمات والتصاريح'),
+    title: DEPT_NAMES.services.title,
     subtitle: L('Permit applications, licences, event permits and complaints', 'طلبات التصاريح والتراخيص وتصاريح الفعاليات والشكاوى'),
     kpis: enrich(ctx, [
       { key: 'open', label: L('Open applications', 'طلبات مفتوحة'), value: waiting.length, meta: L(`${permits.length} applications on record`, `${permits.length} طلبًا مسجلًا`), color: '#005172' },

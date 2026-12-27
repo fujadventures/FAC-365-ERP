@@ -1,3 +1,4 @@
+import { DEPT_NAMES } from './names';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
   openAt, str, num, live, day, is, isDate, daysBetween, countBy, sumBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
@@ -54,7 +55,7 @@ export function buildHr(read: Reader, ctx: DeptCtx): DeptData {
 
   return {
     dept: 'hr', today, fiscalYear: ctx.fiscalYear,
-    title: L('Human Resources', 'الموارد البشرية'),
+    title: DEPT_NAMES.hr.title,
     subtitle: L('People, attendance, leave and recruitment', 'الموظفون والحضور والإجازات والتوظيف'),
     kpis: enrich(ctx, [
       { key: 'emp', label: L('Employees', 'الموظفون'), value: emps.length, meta: L(`${countBy(emps, e => str(e.dept)).length} departments`, `${countBy(emps, e => str(e.dept)).length} وحدات`), color: '#005172' },

@@ -1,3 +1,4 @@
+import { DEPT_NAMES } from './names';
 import { PAUSED_STATUSES, stampMs } from '@/lib/it-service-desk';
 import { markText } from '@/lib/it-plan-rules';
 import {
@@ -66,7 +67,7 @@ export function buildIt(read: Reader, ctx: DeptCtx): DeptData {
   const planTrend = plan?.score != null && scored.length > 1 ? (() => { const before = scored[scored.length - 2]; const diff = Math.round((scored[scored.length - 1].value - before.value) * 100) / 100; return { trend: scored, delta: { dir: diff > 0 ? 'up' as const : diff < 0 ? 'down' as const : 'same' as const, text: String(Math.abs(diff)), good: diff ? diff > 0 : null, vs: L(`vs ${before.label.en}`, `مقارنة بـ${before.label.ar}`) } }; })() : {};
   return {
     dept: 'it', today, fiscalYear: ctx.fiscalYear,
-    title: L('Information Technology', 'تقنية المعلومات'),
+    title: DEPT_NAMES.it.title,
     subtitle: L('Tickets, requests, systems and the operational plan', 'التذاكر والطلبات والأنظمة والخطة التشغيلية'),
     kpis: enrich(ctx, [
       { key: 'open', label: L('Open tickets', 'تذاكر مفتوحة'), value: open.length, meta: L(`${tickets.length} tickets on record`, `${tickets.length} تذكرة مسجلة`), color: '#005172' },
