@@ -50,6 +50,8 @@ describe('Arabic on the Organization pages', () => {
     expect(say('2 days at Race Maker')).toBe('الأيام: 2 · لدى Race Maker');
     expect(say('1 Jan 2027 to 5 Jan 2027')).toBe('من 1 Jan 2027 إلى 5 Jan 2027');
     expect(say('IT does this. The due date is the day you need it. Approval: Manager → Department head.')).toBe('تتولاها تقنية المعلومات. تاريخ الاستحقاق هو اليوم الذي تحتاجها فيه. الاعتماد: المدير ← رئيس الإدارة.');
+    expect(say('Service level: 3 working days.')).toBe('مستوى الخدمة بأيام العمل: 3.');
+    expect(say('Only Finance can add its services.')).toBe('لا تُضاف خدمات المالية إلا من قِبل موظفيها.');
     expect(say('Set → Delegate accepts → Active → Ended')).toBe('تسجيل الغياب ← قبول المفوَّض ← ساري ← منتهٍ');
     expect(say('Race Makers · Beach B')).toBeNull();
     expect(say('Race Makers')).toBeNull();
