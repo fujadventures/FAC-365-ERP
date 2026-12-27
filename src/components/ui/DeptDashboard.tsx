@@ -62,8 +62,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const [savedError, setSavedError] = useState('');
   const [deciding, setDeciding] = useState<Deciding | null>(null);
   const [said, setSaid] = useState('');
-  /** null: the view that belongs to the reader's role. */
-  const [chosen, setChosen] = useState<'unit' | 'mine' | null>(null);
+  const [team, setTeam] = useState(true);
   const hasSaved = !!data?.saved;
   // The alert about a new report links straight to the list.
   useEffect(() => { if (hasSaved && window.location.hash === '#saved-reports') document.getElementById('saved-reports')?.scrollIntoView({ block: 'center' }); }, [hasSaved]);
@@ -85,14 +84,33 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const go = (to: string) => { if (to.startsWith('/')) navigateTo(to); else setActiveModule(to); };
   const opener = (to?: string) => (to && canOpen(currentUser, to, dept) ? () => go(to) : undefined);
 
-  // Older requests to this department, which are not in the approval inbox.
+  // My work, from the request store (same rules as Home).
   const w = useMemo(() => {
+    const all = (requests || []) as any[];
     const codes = requestDepts.map(c => c.toLowerCase());
-    const toDept = ((requests || []) as any[]).filter(r => codes.includes(String(r.targetDept || '').toLowerCase()));
+    const needsMe = all.filter(r => {
+      if (reqGroup(r) === 'done') return false;
+      if (r.managerApproval === 'Pending' && myName && r.managerName === myName) return true;
+      return (r.assignedTo === me || r.assignedOfficer === me) && r.submittedBy !== me;
+    });
+    const mine = all.filter(r => r.submittedBy === me);
+    const openMine = mine.filter(r => reqGroup(r) !== 'done');
+    const today = now.toISOString().slice(0, 10);
+    let approvedToday = 0, returnedToday = 0;
+    for (const r of all) for (const h of (r.history || [])) {
+      if (h.user !== me || String(h.date).slice(0, 10) !== today) continue;
+      if (/approv|complet|resolv/i.test(h.action)) approvedToday++;
+      else if (/return|reject|correction/i.test(h.action)) returnedToday++;
+    }
+    const weekAgo = now.getTime() - 7 * 864e5;
+    const doneWeek = all.filter(r => (r.submittedBy === me || r.assignedTo === me) && Date.parse(r.resolvedDate || '') >= weekAgo).length;
+    const dueToday = openMine.concat(needsMe).filter(r => String(r.dueDate || '').slice(0, 10) === today).length;
+    const toDept = all.filter(r => reqGroup(r) === 'pending' && codes.includes(String(r.targetDept || '').toLowerCase()));
     // Only the person asked, a manager of the department or the organisation may answer. A catalogue request is in the approval inbox already.
-    const toAnswer = toDept.filter(r => reqGroup(r) === 'pending' && !r.serviceId && r.submittedBy !== me && (data?.manages || r.assignedTo === me || r.assignedOfficer === me));
-    return { toAnswer, lateDept: toDept.filter(r => isOverdue(r, now)) };
-  }, [requests, requestDepts, me, data?.manages, now]);
+    const toAnswer = toDept.filter(r => !r.serviceId && r.submittedBy !== me && (data?.manages || r.assignedTo === me || r.assignedOfficer === me));
+    const lateDept = all.filter(r => codes.includes(String(r.targetDept || '').toLowerCase()) && isOverdue(r, now));
+    return { needsMe, openMine, returned: openMine.filter(r => reqGroup(r) === 'returned').length, approvedToday, returnedToday, doneWeek, dueToday, submittedToday: mine.filter(r => String(r.date).slice(0, 10) === today).length, toAnswer, lateDept };
+  }, [requests, requestDepts, me, myName, data?.manages, now]);
 
   const decisions = useMemo(() => {
     const ageDays = (d: string) => { const ts = Date.parse(d); return Number.isFinite(ts) ? Math.floor((now.getTime() - ts) / 864e5) : 0; };
@@ -112,9 +130,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const dateLine = ar ? `${DAY_AR[now.getDay()]} ${now.getDate()} ${MONTH_AR[now.getMonth()]} ${now.getFullYear()}` : `${DAY_EN[now.getDay()]} ${now.getDate()} ${MONTH_LONG[now.getMonth()]} ${now.getFullYear()}`;
   const nDec = decisions.length;
   const work = data?.work;
-  // Before the figures arrive the role on the account already says which view comes.
-  const usual = data ? (data.manages || !data.member ? 'unit' : 'mine') : /manager|admin|supervisor/i.test(String(currentUser.role || '')) ? 'unit' : 'mine';
-  const view = data && !work ? 'unit' : chosen || usual;
+  const nMe = w.needsMe.length;
   const updated = readAt ? `${String(readAt.getHours()).padStart(2, '0')}:${String(readAt.getMinutes()).padStart(2, '0')}` : '';
   const deadlines = data?.deadlines || [];
   const soon = deadlines.filter(d => d.days >= 0 && d.days <= 3);
@@ -130,40 +146,10 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const tall = (p: DeptPanel) => (p.kind === 'cols' ? 4 : p.kind === 'bars' ? (p.rows.length + (p.extra?.rows.length ? p.extra.rows.length + 1 : 0)) / 2 : p.kind === 'list' ? Math.min(5, p.items.length) : 0);
   const flow = (data?.panels || []).filter(p => p.kind !== 'table' && !isEmpty(p)).sort((a, b) => tall(b) - tall(a));
   const tables = (data?.panels || []).filter(p => p.kind === 'table' && !isEmpty(p));
-  const decisionCard = (
-        <article key="decisions" className="h-card" id={`dd-${dept}-dec`}>
-          <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2><span className="h-pill h-amb">{ar ? `${nDec} مفتوح` : `${nDec} open`}</span>{canOpen(currentUser, approvalsGo, dept) && <button type="button" className="h-link" onClick={() => go(approvalsGo)}>{t('All approvals', 'كل الاعتمادات')}</button>}</header>
-          {nDec === 0 ? (!data ? <p className="h-mute">{t('Loading…', 'جارٍ التحميل…')}</p> : (
-            <div className="h-clear">
-              <div className="h-clear-ok"><span className="h-clear-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.2 4.2L19 7" /></svg></span><div><b>{t('All clear', 'لا شيء معلق')}</b><em>{t('Nothing here is waiting for your decision.', 'لا يوجد هنا ما ينتظر قرارك.')}</em></div></div>
-              {deadlines.length > 0 && <>
-                <p className="h-clear-h">{deadlines[0].days < 0 ? t('Late and coming up', 'المتأخر والقادم') : t('Coming up next', 'القادم')}</p>
-                <ul className="h-dl">{deadlines.slice(0, 3).map((d, i) => (
-                  <li key={d.date + i}><span className={`h-dot h-d-${d.days <= 3 ? 'red' : d.days <= 7 ? 'amb' : 'gry'}`} aria-hidden="true" /><RowText title={d.title} meta={`${tl(d.source)} · ${d.date}`} open={opener(d.go)} /><span className="h-mute">{daysText(d.days, ar)}</span></li>
-                ))}</ul>
-              </>}
-            </div>
-          )) : (
-            <ul className="h-dl">{decisions.slice(0, 5).map(d => (
-              <li key={d.key}><span className={`h-dot h-d-${d.tone}`} aria-hidden="true" /><RowText title={d.title} meta={d.meta} open={d.decide ? opener(d.go) : undefined} /><button type="button" className="h-wb" aria-label={`${d.action}: ${d.title}`} onClick={() => { const { decide } = d; if (decide) { setSaid(''); setDeciding({ title: d.title, meta: d.meta, go: d.go, decide }); } else go(d.go); }}>{d.action}</button></li>
-            ))}</ul>
-          )}
-        </article>
-  );
   const cards: React.ReactNode[] = flow.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} opener={opener} />);
   cards.push(<DeadlinesCard key="deadlines" deadlines={deadlines} now={now} ar={ar} go={go} opener={opener} calendarGo={CALENDARS[dept]} />);
   const noBudget = data?.budget?.status === 'none';
   if (data?.budget && !noBudget) cards.push(<BudgetCard key="budget" b={data.budget} ar={ar} go={go} canOpenBudget={canOpen(currentUser, data.budget.go, dept)} />);
-  cards.push(
-        <article key="quick" className="h-card">
-          <h2 className="h-h2">{t('Quick actions', 'إجراءات سريعة')}</h2>
-          <div className="h-qa">{actions.slice(0, 6).map(a => (
-            <button type="button" key={a.go + a.label.en} onClick={() => go(a.go)}><span><Icon name={a.icon} /></span>{tl(a.label)}</button>
-          ))}</div>
-        </article>
-  );
-  // Without the row of the manager above, a decision the reader still has to take leads the overview.
-  if (nDec > 0 && !work?.unit) cards.unshift(decisionCard);
   // Rows of three; a lone last card would leave a wide empty row, so the last four split 2 + 2.
   const rows: React.ReactNode[][] = [];
   const cut = cards.length % 3 === 1 && cards.length >= 4 ? cards.length - 4 : cards.length;
@@ -199,13 +185,14 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
     } catch { setSavedError(t('The report could not be opened. Please try again.', 'تعذّر فتح التقرير. حاول مرة أخرى.')); }
     setMaking(false);
   };
+  const q = (c: unknown) => `"${String(c ?? '').replace(/"/g, '""')}"`;
+  const exportJobs = () => {
+    if (!work) return;
+    const jobs = [[t('Job', 'العمل'), t('Kind', 'النوع'), t('Finish by', 'الموعد'), t('State', 'الحالة')], ...work.mine.jobs.map(j => [j.title, tl(j.kind), j.due, j.late ? t('Late', 'متأخر') : t('On time', 'في الوقت')]), ...work.mine.waiting.map(j => [j.title, tl(j.kind), j.due, tl(j.withWho)])];
+    download(jobs.map(line => line.map(q).join(',')), 'my-jobs');
+  };
   const exportCsv = () => {
     if (!data) return;
-    const q = (c: unknown) => `"${String(c ?? '').replace(/"/g, '""')}"`;
-    if (view === 'mine' && work) {
-      const jobs = [[t('Job', 'العمل'), t('Kind', 'النوع'), t('Finish by', 'الموعد'), t('State', 'الحالة')], ...work.mine.jobs.map(j => [j.title, tl(j.kind), j.due, j.late ? t('Late', 'متأخر') : t('On time', 'في الوقت')]), ...work.mine.waiting.map(j => [j.title, tl(j.kind), j.due, tl(j.withWho)])];
-      return download(jobs.map(line => line.map(q).join(',')));
-    }
     const lines = [[t('Figure', 'المؤشر'), t('Value', 'القيمة'), t('Detail', 'التفاصيل'), t('Change', 'التغيير')].map(q).join(',')];
     if (data.period) lines.unshift([t('Period', 'الفترة'), tl(data.period.name)].map(q).join(','));
     for (const k of data.kpis) lines.push([tl(k.label), `${k.unit ? k.unit + ' ' : ''}${k.value ?? '—'}`, tl(k.meta), deltaText(k, ar)].map(q).join(','));
@@ -218,13 +205,12 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
     }
     download(lines);
   };
-  const download = (lines: string[]) => {
+  const download = (lines: string[], name = 'dashboard') => {
     const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${dept}-dashboard-${now.toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${dept}-${name}-${now.toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
   };
 
   const shared = { ar, opener, onDone: (result: string) => { setSaid(result); changed(); } };
-  const blank = (count: number) => Array.from({ length: count }, (_, i) => <div className="h-kpi" key={i} aria-hidden="true"><span className="h-kl">&nbsp;</span><b className="h-kv">—</b><span className="h-km">{t('Loading…', 'جارٍ التحميل…')}</span></div>);
 
   return (
     <div className="h360" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'} data-dept={dept}>
@@ -234,38 +220,22 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
           <p className="h-sub">{DEPT_NAMES[dept]?.office && `${tl(DEPT_NAMES[dept].office)} · `}{dateLine}{updated && ` · ${t('Updated', 'آخر تحديث')} ${updated}`}</p>
         </div>
         <div className="h-ctl" role="toolbar" aria-label={t('Dashboard actions', 'إجراءات لوحة المتابعة')}>
-          {work && <div className="h-seg" role="group" aria-label={t('View', 'العرض')}>
-            {(['unit', 'mine'] as const).map(v => <button type="button" key={v} aria-pressed={view === v} onClick={() => setChosen(v)}>{v === 'unit' ? t('Whole unit', 'الوحدة كاملة') : t('My work', 'عملي')}</button>)}
-          </div>}
-          {view === 'unit' && shown && <HeadMenu icon="cal" text={periodName} label={`${t('Period', 'الفترة')}: ${periodName}`}>{close => <>
+          {shown && <HeadMenu icon="cal" text={periodName} label={`${t('Period', 'الفترة')}: ${periodName}`}>{close => <>
             <div className="h-seg" role="group" aria-label={t('Length of the period', 'مدة الفترة')}>
               {(['month', 'quarter', 'year'] as const).map(g => <button type="button" key={g} aria-pressed={shown.grain === g} onClick={() => pickGrain(g)}>{g === 'month' ? t('Month', 'شهر') : g === 'quarter' ? t('Quarter', 'ربع') : t('Year', 'سنة')}</button>)}
             </div>
             <div className="h-when" role="group" aria-label={t('Choose the period', 'اختر الفترة')}>{shown.choices.map(c => <button type="button" key={c.key} aria-pressed={c.key === shown.key} onClick={() => { setPeriod(c.key); close(); }}>{tl(c.name)}</button>)}</div>
           </>}</HeadMenu>}
           <HeadMenu icon="download" text={making ? t('Preparing…', 'جارٍ الإعداد…') : t('Download', 'تنزيل')} disabled={!data || making}>{close => <div className="h-get">
-            <button type="button" onClick={() => { close(); exportCsv(); }}><b>Excel</b><em>{view === 'mine' ? t('The list of your jobs', 'قائمة أعمالك') : t('All figures as a table', 'كل الأرقام في جدول')}</em></button>
+            <button type="button" onClick={() => { close(); exportCsv(); }}><b>Excel</b><em>{t('All figures as a table', 'كل الأرقام في جدول')}</em></button>
+            {work && <button type="button" onClick={() => { close(); exportJobs(); }}><b>{t('My jobs', 'أعمالي')}</b><em>{t('The list of your jobs, in Excel', 'قائمة أعمالك في Excel')}</em></button>}
             <button type="button" onClick={() => { close(); window.print(); }}><b>PDF</b><em>{t('This page as you see it', 'هذه الصفحة كما تراها')}</em></button>
-            {view === 'unit' && shown && <button type="button" onClick={() => { close(); report(); }}><b>{tl(reportTitle(shown.grain))}</b><em>{t('A finished PDF for', 'ملف PDF جاهز لـ')} {periodName}</em></button>}
+            {shown && <button type="button" onClick={() => { close(); report(); }}><b>{tl(reportTitle(shown.grain))}</b><em>{t('A finished PDF for', 'ملف PDF جاهز لـ')} {periodName}</em></button>}
           </div>}</HeadMenu>
           <button type="button" className="h-btn h-sq" aria-label={t('Refresh', 'تحديث')} title={t('Refresh', 'تحديث')} onClick={refresh}><Icon name="refresh" /></button>
         </div>
       </header>
 
-      {error && <p className="h-err" role="alert">{error} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
-      {said && <p className="h-past" role="status">{said}</p>}
-      {deciding && <DecisionDialog key={deciding.go} item={deciding} ar={ar} onClose={() => setDeciding(null)} onOpen={go}
-        onDone={result => { setSaid(`${t(result, RESULT_AR[result])}: ${deciding.title}`); setDeciding(null); changed(); }} />}
-      {view === 'mine' ? <>
-        {nDec > 0 && <section className="h-r1">{decisionCard}</section>}
-        {work ? <OwnWork work={work} {...shared} /> : <section className="h-kpis h-k4" aria-label={t('My figures', 'أرقامي')}>{blank(4)}</section>}
-      </> : <>
-      {shown && !shown.running && <p className="h-past" role="status">{t(`Showing ${shown.name.en}. Cards marked Today, the lists, deadlines and budget show today's position.`, `تعرض ${shown.name.ar}. البطاقات المشار إليها بـ«اليوم» والقوائم والمواعيد والميزانية تعرض وضع اليوم.`)}</p>}
-      <section className="h-kpis" aria-label={t('Key figures', 'الأرقام الرئيسية')}>
-        {data ? data.kpis.map(k => (
-          <KpiCard key={k.key} k={k} ar={ar} open={k.go && canOpen(currentUser, k.go, dept) ? () => go(k.go!) : undefined} />
-        )) : blank(7)}
-      </section>
       {alertText.length > 0 && alertOpen && (
         <div className="h-alert" role="status">
           <span className="h-aic"><Icon name="alert" /></span>
@@ -274,12 +244,83 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
           <button type="button" className="h-ax" aria-label={t('Dismiss', 'إغلاق')} onClick={() => setAlertOpen(false)}><Icon name="x" /></button>
         </div>
       )}
+      {error && <p className="h-err" role="alert">{error} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
+      {shown && !shown.running && <p className="h-past" role="status">{t(`Showing ${shown.name.en}. Cards marked Today, the lists, deadlines and budget show today's position.`, `تعرض ${shown.name.ar}. البطاقات المشار إليها بـ«اليوم» والقوائم والمواعيد والميزانية تعرض وضع اليوم.`)}</p>}
+      {said && <p className="h-past" role="status">{said}</p>}
+      {deciding && <DecisionDialog key={deciding.go} item={deciding} ar={ar} onClose={() => setDeciding(null)} onOpen={go}
+        onDone={result => { setSaid(`${t(result, RESULT_AR[result])}: ${deciding.title}`); setDeciding(null); changed(); }} />}
       {data?.note && <div className="h-card h-note h-dnote"><span className="h-nic"><Icon name="info" size={22} /></span><p className="h-def">{tl(data.note)}</p></div>}
-      {work?.unit && <UnitRow unit={work.unit} decisions={decisionCard} {...shared} />}
+
+      <section className="h-kpis" aria-label={t('Key figures', 'الأرقام الرئيسية')}>
+        {(data?.kpis || Array.from({ length: 7 }, (_, i) => null)).map((k, i) => k ? (
+          <KpiCard key={k.key} k={k} ar={ar} open={k.go && canOpen(currentUser, k.go, dept) ? () => go(k.go!) : undefined} />
+        ) : <div className="h-kpi" key={i} aria-hidden="true"><span className="h-kl">&nbsp;</span><b className="h-kv">—</b><span className="h-km">{t('Loading…', 'جارٍ التحميل…')}</span></div>)}
+      </section>
+
+      <section className="h-work">
+        <div className="h-hero">
+          <div className="h-box">
+            <span className="h-bl">{t('Waiting for your action', 'بانتظار إجرائك')}</span>
+            <b className="h-bn">{nMe}</b>
+            <button type="button" className="h-hb" disabled={nMe === 0} onClick={() => go('requests')}>{nMe === 0 ? t('Nothing to review', 'لا يوجد ما يُراجَع') : t('Start reviewing', 'ابدأ المراجعة')}</button>
+          </div>
+          <div className="h-box">
+            <span className="h-bl">{t('My open requests', 'طلباتي المفتوحة')}</span>
+            <em className="h-chip">{ar ? `${w.returned} معاد إليك` : `${w.returned} back with you`}</em>
+            <b className="h-bn">{w.openMine.length}</b>
+            <button type="button" className="h-hl" onClick={() => go('requests')}>{t('Track your requests →', 'تابِع طلباتك ←')}</button>
+          </div>
+          <div className="h-box h-wide">
+            <span className="h-bl">{t('This week', 'هذا الأسبوع')}</span>
+            <div className="h-wchips">
+              <span><b>{w.openMine.length}</b> {t('Open', 'مفتوح')}</span>
+              <span><b>{w.dueToday}</b> {t('Due today', 'مستحق اليوم')}</span>
+              <span><b>{w.doneWeek}</b> {t('Done this week', 'أُنجز هذا الأسبوع')}</span>
+              <span><b>{w.approvedToday}</b> {t('Approved today', 'اعتُمد اليوم')}</span>
+              <span><b>{w.returnedToday}</b> {t('Returned today', 'أُعيد اليوم')}</span>
+              <span><b>{w.submittedToday}</b> {t('Submitted today', 'قُدّم اليوم')}</span>
+            </div>
+          </div>
+        </div>
+
+        <article className="h-card" id={`dd-${dept}-dec`}>
+          <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2><span className="h-mute">{t('Overdue first', 'المتأخر أولًا')}</span><span className="h-pill h-amb">{ar ? `${nDec} مفتوح` : `${nDec} open`}</span>{canOpen(currentUser, approvalsGo, dept) && <button type="button" className="h-link" onClick={() => go(approvalsGo)}>{t('All approvals', 'كل الاعتمادات')}</button>}</header>
+          {nDec === 0 ? (!data ? <p className="h-mute">{t('Loading…', 'جارٍ التحميل…')}</p> : (
+            <div className="h-clear">
+              <div className="h-clear-ok"><span className="h-clear-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.2 4.2L19 7" /></svg></span><div><b>{t('All clear', 'لا شيء معلق')}</b><em>{t('Nothing here is waiting for your decision.', 'لا يوجد هنا ما ينتظر قرارك.')}</em></div></div>
+              {deadlines.length > 0 && <>
+                <p className="h-clear-h">{deadlines[0].days < 0 ? t('Late and coming up', 'المتأخر والقادم') : t('Coming up next', 'القادم')}</p>
+                <ul className="h-dl">{deadlines.slice(0, 3).map((d, i) => (
+                  <li key={d.date + i}><span className={`h-dot h-d-${d.days <= 3 ? 'red' : d.days <= 7 ? 'amb' : 'gry'}`} aria-hidden="true" /><RowText title={d.title} meta={`${tl(d.source)} · ${d.date}`} open={opener(d.go)} /><span className="h-mute">{daysText(d.days, ar)}</span></li>
+                ))}</ul>
+              </>}
+            </div>
+          )) : (
+            <ul className="h-dl">{decisions.slice(0, 5).map(d => (
+              <li key={d.key}><span className={`h-dot h-d-${d.tone}`} aria-hidden="true" /><RowText title={d.title} meta={d.meta} open={d.decide ? opener(d.go) : undefined} /><button type="button" className="h-wb" aria-label={`${d.action}: ${d.title}`} onClick={() => { const { decide } = d; if (decide) { setSaid(''); setDeciding({ title: d.title, meta: d.meta, go: d.go, decide }); } else go(d.go); }}>{d.action}</button></li>
+            ))}</ul>
+          )}
+        </article>
+
+        <article className="h-card">
+          <h2 className="h-h2">{t('Quick actions', 'إجراءات سريعة')}</h2>
+          <div className="h-qa">{actions.slice(0, 6).map(a => (
+            <button type="button" key={a.go + a.label.en} onClick={() => go(a.go)}><span><Icon name={a.icon} /></span>{tl(a.label)}</button>
+          ))}</div>
+        </article>
+      </section>
 
       <h2 className="h-sec">{data ? (ar ? `نظرة على ${data.title.ar}` : `${data.title.en} overview`) : '\u00a0'} <small>{t('Every figure from department records', 'كل رقم من سجلات الوحدة')}</small></h2>
       {rows.map((r, i) => <section key={i} className={r.length === 3 ? 'h-r3' : r.length === 2 ? 'h-r2' : 'h-r1'}>{r}</section>)}
       {tables.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} opener={opener} />)}
+      {work && <>
+        <div className="h-own"><h2 className="h-sec">{work.unit ? t('Team and own work', 'الفريق وعملي') : t('My work here', 'عملي هنا')} <small>{t('Today, from the open jobs of the unit', 'اليوم، من أعمال الوحدة المفتوحة')}</small></h2>
+          {work.unit && <div className="h-seg" role="group" aria-label={t('Whose work', 'عمل من')}>
+            <button type="button" aria-pressed={team} onClick={() => setTeam(true)}>{t('Team', 'الفريق')}</button>
+            <button type="button" aria-pressed={!team} onClick={() => setTeam(false)}>{t('My work', 'عملي')}</button>
+          </div>}</div>
+        {work.unit && team ? <UnitRow unit={work.unit} {...shared} /> : <OwnWork work={work} {...shared} />}
+      </>}
       {data?.saved && (
         <article className="h-card" id="saved-reports">
           <header className="h-ch"><div><h2>{t('Saved monthly reports', 'التقارير الشهرية المحفوظة')}</h2><p>{t('The ERP makes one in the first days of each month. Its figures stay as they were.', 'يُعدّ النظام تقريرًا في الأيام الأولى من كل شهر، وتبقى أرقامه كما كانت.')}</p></div></header>
@@ -298,7 +339,6 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
             {noBudget && <li data-panel="budget"><b>{t('Budget snapshot', 'لمحة الميزانية')}</b><span>{t('No approved budget line for this fiscal year yet.', 'لا يوجد بند ميزانية معتمد لهذه السنة المالية بعد.')}</span></li>}</ul>
         </article>
       )}
-      </>}
     </div>
   );
 }

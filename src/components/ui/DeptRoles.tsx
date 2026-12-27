@@ -67,8 +67,8 @@ function Jobs({ jobs, meta, label, acts, empty, ar, opener, onDone, all }: Share
 }
 const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
 
-/** The unit for its manager: what is late, and how much work each person has. `decisions` is the card of the dashboard itself. */
-export function UnitRow({ unit, decisions, ...shared }: Shared & { unit: NonNullable<UnitWork['unit']>; decisions: ReactNode }) {
+/** The unit for its manager: what is late, and how much work each person has. */
+export function UnitRow({ unit, ...shared }: Shared & { unit: NonNullable<UnitWork['unit']> }) {
   const { ar } = shared;
   const t = (en: string, a: string) => (ar ? a : en);
   /** null: the late jobs of everybody. '' : the jobs without an owner. */
@@ -83,8 +83,7 @@ export function UnitRow({ unit, decisions, ...shared }: Shared & { unit: NonNull
   const bar = (name: string, label: string, open: number, late: number, note: string) => <div className="h-brow h-brow4" key={label}>
     <button type="button" className="h-row h-who" aria-pressed={who === name} title={label} onClick={() => pick(who === name ? null : name)}>{label}</button>
     <span className="h-track"><i style={{ width: `${(open / max) * 100}%`, ...(late ? { background: 'var(--crit)' } : {}) }} /></span><b>{open}</b><em className={late ? 'h-red' : 'h-mute'}>{note}</em></div>;
-  return <section className="h-r3" aria-label={t('What needs you', 'ما يحتاجك')}>
-    {decisions}
+  return <section className="h-r2" aria-label={t('The team', 'الفريق')}>
     <Card focusRef={heading} title={who === null ? t('Late in the unit', 'متأخر في الوحدة') : who ? t(`Jobs of ${who}`, `أعمال ${who}`) : t('Not assigned', 'غير مُسند')}
       pill={who === null ? t(`${unit.late} late`, `${unit.late} متأخر`) : t(`${jobs.length} open`, `${jobs.length} مفتوح`)} tone={who === null && unit.late ? 'h-redp' : 'h-amb'}
       more={who !== null ? { label: t('Back to late', 'عودة إلى المتأخر'), run: () => pick(null) } : jobs.length > SHORT ? { label: all ? t('Show less', 'عرض أقل') : t('See all', 'عرض الكل'), run: () => setAll(!all) } : undefined}>

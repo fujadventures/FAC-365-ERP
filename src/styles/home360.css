@@ -345,6 +345,7 @@ body:has(.h360[data-dept]) .fac-module-heading{display:none!important}
 /* The top of a department dashboard: its name and four controls in one row. The longer choices open under their button. */
 .h360 .h-one{align-items:center}
 .h360 .h-one .h-ctl{align-items:center}
+.h360 .h-own{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 /* Air between the page header and the title; a long name wraps, the controls stay beside it. */
 .h360[data-dept]{padding-block-start:16px}
 @media (min-width:1101px){.h360 .h-one{flex-wrap:nowrap}.h360 .h-one>div:first-child{min-width:0}.h360 .h-one .h-ctl{flex:none;flex-wrap:nowrap}}

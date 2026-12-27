@@ -25,19 +25,21 @@ const data = (more: Partial<DeptData>): DeptData => ({
 } as DeptData);
 const MANAGER = data({ manages: true }); MANAGER.work!.unit = { jobs: unitJobs, late: 2, unassigned: 1, people: [{ name: 'Noor Test', open: 2, late: 1 }, { name: 'Omar Test', open: 0, late: 0 }] };
 const OFFICER = data({ manages: false, decisions: [] });
-const show = async (body: DeptData) => { vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body)))); render(<DeptDashboard dept="it" actions={[{ label: L('New ticket'), icon: 'ticket', go: '/it/tickets?add=1' }]} />); await screen.findByRole('button', { name: /^(Whole unit|الوحدة كاملة)$/ }).catch(() => screen.findByText('Figure 0')); };
+const show = async (body: DeptData) => { vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body)))); render(<DeptDashboard dept="it" actions={[{ label: L('New ticket'), icon: 'ticket', go: '/it/tickets?add=1' }]} />); await screen.findByText('Figure 0'); };
 const card = (name: string | RegExp) => screen.getByRole('heading', { name }).closest('article')!;
 
 beforeEach(() => { vi.clearAllMocks(); erp.lang = 'en'; erp.role = 'Manager'; vi.mocked(apiJson).mockResolvedValue({}); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('the manager', () => {
-  it('opens on the whole unit: decisions, late work and people first, then the seven figures', async () => {
+  it('keeps the first look of the dashboard and finds the team lower down', async () => {
     await show(MANAGER);
-    expect(screen.getByRole('button', { name: 'Whole unit' })).toHaveAttribute('aria-pressed', 'true');
     expect(document.querySelectorAll('[data-kpi]')).toHaveLength(7);
     const order = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
-    expect(order.slice(0, 3)).toEqual(['Needs your decision', 'Late in the unit', 'Team workload']);
+    expect(order.slice(0, 2)).toEqual(['Needs your decision', 'Quick actions']);
+    expect(order.indexOf('Late in the unit')).toBeGreaterThan(order.findIndex(name => name!.startsWith('IT overview')));
+    expect(order.filter(name => name === 'Needs your decision')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Team' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(card('Late in the unit')).getAllByRole('button').map(b => b.textContent)).toEqual(['Open', 'Assign']);
   });
   it('shows the jobs of a person after a click on the name, and goes back', async () => {
@@ -49,25 +51,25 @@ describe('the manager', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Not assigned' }));
     expect(within(card('Not assigned')).getAllByRole('listitem')).toHaveLength(1);
   });
-  it('switches to the own work, where the period and the monthly report have no place', async () => {
+  it('switches to the own work in the same place, and the figures stay', async () => {
     await show(MANAGER);
     fireEvent.click(screen.getByRole('button', { name: 'My work' }));
-    expect(document.querySelectorAll('[data-kpi]')).toHaveLength(4);
-    expect(screen.queryByRole('button', { name: /^Period/ })).toBeNull();
+    expect(card('My jobs, in order')).toBeInTheDocument();
+    expect(screen.queryByText('Team workload')).toBeNull();
+    expect(screen.getByText('Figure 0')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Download' }));
-    expect(screen.getByRole('button', { name: /^Excel/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /report/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /^My jobs/ })).toBeInTheDocument();
   });
 });
 
 describe('the officer', () => {
-  it('opens on the own work', async () => {
+  it('sees the same dashboard, with the own work lower down and nobody else\'s', async () => {
     erp.role = 'Employee';
     await show(OFFICER);
-    expect(screen.getByRole('button', { name: 'My work' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Figure 0')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for your action')).toBeInTheDocument();
     expect(within(card('My jobs, in order')).getByRole('button', { name: 'Continue: My ticket' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Whole unit' }));
-    expect(document.querySelectorAll('[data-kpi]')).toHaveLength(7);
+    expect(screen.queryByRole('button', { name: 'Team' })).toBeNull();
     expect(screen.queryByText('Team workload')).toBeNull();
   });
   it('takes a job once, through its module, and reads the page again', async () => {

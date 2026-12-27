@@ -145,24 +145,24 @@ Approved design: 3 images shown to the owner on 27 December. One address per dep
 
 | Reader | First view | Where it is built |
 |---|---|---|
-| Manager of the department, organisation manager | **Whole unit**: the 7 figures, the alert, then Needs your decision, Late in the unit, Team workload, and the overview | `UnitRow` in `DeptRoles.tsx` |
-| Officer of the department | **My work**: 4 figures, My jobs in order, Not assigned yet, Waiting for others. "Whole unit" shows the figures | `OwnWork` in `DeptRoles.tsx` |
+| Manager of the department, organisation manager | The approved dashboard. Lower down, "Team and own work": Late in the unit, Team workload, or My work | `UnitRow`, `OwnWork` in `DeptRoles.tsx` |
+| Officer of the department | The approved dashboard. Lower down, "My work here": 4 figures, My jobs in order, Not assigned yet, Waiting for others | `OwnWork` in `DeptRoles.tsx` |
 | Everybody else | **My view**: own requests to the department, ways to ask it, notices and guides. No figure of the department | `DeptStaff`, `/api/dashboard/dept/<id>/mine` |
 
-- The 7 figures stand straight under the title, as in the approved dashboards. Owner's decision, 28 December 2026: the three cards had been put above them.
+- Owner's decision, 28 December 2026: the first look of the dashboard does not change. Alert, 7 figures, then the olive card, Needs
+  your decision and Quick actions. The role view stands after the overview.
 - `src/lib/dept-dash/work.ts` turns each register into one list of jobs (`deptJobs`) and cuts it to the reader (`unitWork`).
   Nothing is stored. Names and jobs of other people leave the server only for a manager.
 - Take and Remind send the owning module's own command. A job that cannot be taken that way has "Open". A manager gives a job on its own page.
 - A private to-do never appears in a unit. A request with an IT ticket is counted once, as the ticket.
 - Finance and HR records name no person, so they show as "Not assigned" and open their page.
 - After a change the dashboard sends `<dept>-records-changed`, so lists the module keeps loaded are read again.
-- "Quick actions" moved into the overview. "My work" has no period and no monthly report, because it is about today.
+- "My work" has no period, because it is about today. Its Excel list is in the Download menu.
 - Home: "IT help" opens `/it` for people outside IT.
 
 ## One row at the top (28 December 2026)
 
-The owner chose design 1 of 3 images. All 13 department dashboards: name, day and "Updated" on one side; Whole unit / My work,
-the period, Download and Refresh on the other.
+The owner chose design 1 of 3 images. All 13 department dashboards: name, day and "Updated" on one side; the period, Download and Refresh on the other.
 
 - `HeadMenu` in `DeptParts.tsx` opens the longer choices. Period: Month, Quarter, Year and the list. Download: Excel, PDF and the report of the period.
 - "Updated" is the time the figures were read, not the clock.
