@@ -9,6 +9,8 @@ const SHOWN = 3;
 const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const dayName = (iso: string, ar: boolean) => `${Number(iso.slice(8, 10))} ${(ar ? MON_AR : MON_EN)[Number(iso.slice(5, 7)) - 1]}`;
+/** A name or title inside an Arabic line, in either script, keeps its own direction. */
+const own = (words: string, ar: boolean) => ar ? `\u2068${words}\u2069` : words;
 /** The first few by name, the others as a number. */
 const some = (names: string[], ar: boolean) => {
   const rest = names.length - SHOWN;
@@ -28,7 +30,7 @@ export function morningText({ late, due, approvals, meetings }: { late: number; 
     late ? arLate(late) : '', due ? `${arTasks(due)} ${due === 2 ? 'مطلوبتان' : 'مطلوبة'} اليوم` : '',
     approvals ? `${plural(approvals, 'ar', 'قرار واحد', 'قراران', 'قرارات', 'قرارًا')} بانتظارك` : '',
   ].filter(Boolean).join('، ');
-  const list = (ar: boolean) => some(meetings.map(m => [m.time, m.title].filter(Boolean).join(' ')), ar);
+  const list = (ar: boolean) => some(meetings.map(m => [m.time, m.title && own(m.title, ar)].filter(Boolean).join(' ')), ar);
   return {
     en: [work && work + '.', meetings.length ? `Meetings: ${list(false)}.` : ''].filter(Boolean).join(' '),
     ar: [workAr && workAr + '.', meetings.length ? `الاجتماعات: ${list(true)}.` : ''].filter(Boolean).join(' '),
@@ -37,8 +39,8 @@ export function morningText({ late, due, approvals, meetings }: { late: number; 
 
 export function weeklyText({ done, late, away }: { done: number; late: { title: string; who: string }[]; away: { name: string; from: string; to: string }[] }): Said | null {
   if (!done && !late.length && !away.length) return null;
-  const tasks = (ar: boolean) => some(late.map(item => `${item.title} (${item.who})`), ar);
-  const people = (ar: boolean) => some(away.map(one => `${one.name} (${one.from === one.to ? dayName(one.from, ar) : `${dayName(one.from, ar)} ${ar ? 'إلى' : 'to'} ${dayName(one.to, ar)}`})`), ar);
+  const tasks = (ar: boolean) => some(late.map(item => `${own(item.title, ar)} (${own(item.who, ar)})`), ar);
+  const people = (ar: boolean) => some(away.map(one => `${own(one.name, ar)} (${one.from === one.to ? dayName(one.from, ar) : `${dayName(one.from, ar)} ${ar ? 'إلى' : 'to'} ${dayName(one.to, ar)}`})`), ar);
   return {
     en: [`${done || 'No'} ${done > 1 ? 'tasks were' : 'task was'} finished last week.`, late.length ? `${late.length} ${late.length === 1 ? 'is' : 'are'} late now: ${tasks(false)}.` : '', away.length ? `On leave this week: ${people(false)}.` : ''].filter(Boolean).join(' '),
     ar: [done ? `أُنجز الأسبوع الماضي: ${arTasks(done)}.` : 'لم تُنجز أي مهمة الأسبوع الماضي.', late.length ? `${arLate(late.length)} الآن: ${tasks(true)}.` : '', away.length ? `في إجازة هذا الأسبوع: ${people(true)}.` : ''].filter(Boolean).join(' '),
@@ -46,7 +48,7 @@ export function weeklyText({ done, late, away }: { done: number; late: { title: 
 }
 
 export function lateTaskText(items: { title: string; who: string; days: number }[]): Said {
-  const list = (ar: boolean) => some(items.map(item => `${item.title} (${item.who}${ar ? '، ' : ', '}${plural(item.days, ar ? 'ar' : 'en', 'يوم واحد', 'يومان', 'أيام', 'يومًا', 'day', 'days')})`), ar);
+  const list = (ar: boolean) => some(items.map(item => `${own(item.title, ar)} (${own(item.who, ar)}${ar ? '، ' : ', '}${plural(item.days, ar ? 'ar' : 'en', 'يوم واحد', 'يومان', 'أيام', 'يومًا', 'day', 'days')})`), ar);
   return {
     en: `${items.length === 1 ? 'A task you gave is late' : `${items.length} tasks you gave are late`}: ${list(false)}.`,
     ar: `${items.length === 1 ? 'مهمة كلّفت بها متأخرة' : `مهام كلّفت بها متأخرة (${items.length})`}: ${list(true)}.`,

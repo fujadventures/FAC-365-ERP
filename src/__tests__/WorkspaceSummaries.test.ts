@@ -61,7 +61,7 @@ beforeAll(async () => {
 describe('the words of the summaries', () => {
   it('says the morning in one line, in both languages, or nothing at all', () => {
     expect(morningText({ late: 2, due: 1, approvals: 3, meetings: [{ time: '10:00', title: 'Weekly' }] })).toEqual({
-      en: '2 tasks are late, 1 is due today, 3 decisions wait for you. Meetings: 10:00 Weekly.', ar: 'مهمتان متأخرتان، مهمة واحدة مطلوبة اليوم، 3 قرارات بانتظارك. الاجتماعات: 10:00 Weekly.',
+      en: '2 tasks are late, 1 is due today, 3 decisions wait for you. Meetings: 10:00 Weekly.', ar: 'مهمتان متأخرتان، مهمة واحدة مطلوبة اليوم، 3 قرارات بانتظارك. الاجتماعات: 10:00 \u2068Weekly\u2069.',
     });
     expect(morningText({ late: 0, due: 1, approvals: 0, meetings: [] })!.en).toBe('1 task is due today.');
     expect(morningText({ late: 0, due: 0, approvals: 0, meetings: [] })).toBeNull();
@@ -72,6 +72,8 @@ describe('the words of the summaries', () => {
     const many = weeklyText({ done: 0, late: ['a', 'b', 'c', 'd', 'e'].map(title => ({ title, who: 'Bo' })), away: [] })!;
     expect(many.en).toBe('No task was finished last week. 5 are late now: a (Bo), b (Bo), c (Bo) and 2 more.');
     expect(weeklyText({ done: 0, late: [], away: [] })).toBeNull();
+    // An English name inside Arabic keeps its own place in the line.
+    expect(lateTaskText([{ title: 'a', who: 'Bo', days: 3 }]).ar).toContain('\u2068a\u2069 (\u2068Bo\u2069، 3 أيام)');
     expect(lateTaskText([{ title: 'a', who: 'Bo', days: 3 }]).en).toBe('A task you gave is late: a (Bo, 3 days).');
   });
   it('knows the first working day of a week', () => {
@@ -91,7 +93,7 @@ describe('sending them', () => {
     expect(more).toEqual([]);
     expect(mine).toMatchObject({ title: 'Your day', link: '/my-work', read: false });
     expect(mine.message).toBe('Your day: 3 tasks are late, 1 is due today. Meetings: 10:00 Weekly.');
-    expect(mine.messageAr).toContain('الاجتماعات: 10:00 Weekly');
+    expect(mine.messageAr).toContain('الاجتماعات: 10:00 \u2068Weekly\u2069');
     expect([await alerts('bob', 'morning'), await alerts('idle', 'morning'), await alerts('sam', 'morning')]).toEqual([[], [], []]); // on leave, nothing to do, muted
   });
   it('puts yesterday’s morning away when the new one comes', async () => {
