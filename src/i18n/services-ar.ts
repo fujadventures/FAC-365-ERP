@@ -13,7 +13,7 @@ export const TEMPLATE_AR: Record<string, string> = {
   'Show as': 'طريقة العرض', 'From date': 'من تاريخ', 'To date': 'إلى تاريخ', 'Reset all': 'إعادة ضبط الكل', 'Apply this saved view': 'طبّق طريقة العرض المحفوظة', 'Name this view': 'سمِّ طريقة العرض',
   'Name for the saved view': 'اسم طريقة العرض المحفوظة', 'Save view': 'احفظ طريقة العرض', 'Selected rows': 'الصفوف المحددة', 'Clear selection': 'ألغِ التحديد', 'Loading records…': 'جارٍ تحميل السجلات…',
   'Select every row on this page': 'حدّد كل صفوف هذه الصفحة', 'Sort': 'ترتيب', 'Download PDF': 'نزّل PDF', 'No records yet': 'لا توجد سجلات بعد', 'New records appear here as soon as they are saved.': 'تظهر السجلات الجديدة هنا فور حفظها.',
-  'Showing 0': 'عرض 0', 'Rows per page': 'عدد الصفوف في الصفحة', 'Previous page': 'الصفحة السابقة', 'Next page': 'الصفحة التالية', 'Comments': 'التعليقات', 'More details': 'تفاصيل إضافية',
+  'Showing 0': 'عرض 0', 'Nothing here': 'لا شيء هنا', 'Rows per page': 'عدد الصفوف في الصفحة', 'Previous page': 'الصفحة السابقة', 'Next page': 'الصفحة التالية', 'Comments': 'التعليقات', 'More details': 'تفاصيل إضافية',
   'No documents yet.': 'لا توجد مستندات بعد.', 'Adding…': 'جارٍ الإضافة…', 'No history yet.': 'لا يوجد سجل بعد.', 'Write a comment… use @ to mention': 'اكتب تعليقًا… استخدم @ للإشارة إلى شخص',
   'This field is required': 'هذا الحقل مطلوب', 'Save as draft': 'احفظ كمسودة', 'Saved as draft': 'حُفظت المسودة', 'Saving…': 'جارٍ الحفظ…', 'Undo': 'تراجع', 'Restored': 'تمت الاستعادة', 'Saved': 'تم الحفظ',
   'Select…': 'اختر…', 'Add another…': 'أضف خيارًا آخر…', 'Drop files or': 'أفلت الملفات هنا أو', 'browse': 'تصفّح', 'Data reloaded from the server': 'أُعيد تحميل البيانات من الخادم',
@@ -157,6 +157,7 @@ type Word = (text: string) => string;
 const SHARED: [RegExp, (m: string[], ar: Word) => string][] = [
   [/^Updated (\d\d:\d\d)$/, m => `آخر تحديث ${m[1]}`],
   [/^Showing (\d+)[–-](\d+) of (\d+) · (\d+) in total$/, m => `عرض ${m[1]}–${m[2]} من ${m[3]} · الإجمالي ${m[4]}`],
+  [/^· (\d+) in total$/, m => `· الإجمالي ${m[1]}`],
   [/^(\d+) selected rows$/, m => `الصفوف المحددة: ${m[1]}`],
   [/^Search (.+)$/, (m, ar) => `ابحث في ${ar(m[1])}`],
   [/^(View|Edit|Delete|Select) ([A-Z]{2,}[-\d][\w-]*)$/, m => `${({ View: 'اعرض', Edit: 'عدّل', Delete: 'احذف', Select: 'حدّد' } as Record<string, string>)[m[1]]} ${m[2]}`],

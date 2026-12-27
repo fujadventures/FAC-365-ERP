@@ -1,6 +1,6 @@
 # Organization department (V2)
 
-Date: 2026-12-24 · Branch: pc-backup · Status: **built, joined with the dashboards and the IT plan on branch pc-backup-llgaxc (27 Dec 2026), checked on a copy, not live**
+Date: 2026-12-24 · Branch: pc-backup · Status: **built, joined with the dashboards and the IT plan on branch pc-backup-llgaxc (27 Dec 2026), checked on a copy; the owner says it is live (27 Dec 2026)**
 
 Designs: folder `01-Organization` of the approved "erp design" folder. The 7 inner pages run on `PageV2`.
 Pages live in `src/components/modules/organization/*V2.tsx`; what they share is in `useOrganization.tsx`.
@@ -52,4 +52,7 @@ Requests made before the catalogue, and finance forms, stay in the old screen: `
 | Several departments have no manager login | The organization manager decides for them |
 | No KPI readings and few budgets yet | Status shows "—" and "On track" for these departments |
 | Decision history starts on the day it goes live | Average decision time and approval reports start empty |
-| The seven pages and three menu names are in English only | On the Arabic screen they read right to left, but the words stay English |
+
+## Arabic
+
+The words of the seven pages are in `src/i18n/organization-ar.ts` and are used only on their addresses; the menu names are used everywhere. `OrganizationArabic.test.ts` fails when a sentence of these pages or a refusal of the server has no Arabic. Titles, names, notes and saved history lines stay as they were typed. Downloaded PDF and Excel files, notifications and the old request screen stay in English. **Open: a person who reads Arabic must check the wording.**
