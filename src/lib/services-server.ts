@@ -228,7 +228,7 @@ export async function servicesRead(req: NextRequest) {
     const covering: { seat: string; who: string[] }[] = [];
     for (const [seat, holds] of Object.entries(SERVICES_SEATS)) {
       if (seats.includes(seat)) continue;
-      const pick = await pickApprover({ ...me, name: user.name || undefined }, holds);
+      const pick = await pickApprover({ ...me, name: user.name || undefined }, holds, [], 'reading');
       if (pick?.onBehalfOf) covering.push({ seat, who: [pick.onBehalfOf, text(pick.profile.name)] });
     }
     const visible = (rows: Row[]) => staff ? rows : rows.filter(row => open.has(text(row.recordId)));
@@ -287,7 +287,7 @@ export async function servicesCommand(req: NextRequest, area: string, run: (cmd:
     for (const [seat, holds] of Object.entries(SERVICES_SEATS)) {
       if (holds(me)) { seats.push(seat); continue; }
       if (!DECISIONS.includes(cmd.action)) continue;
-      const pick = await pickApprover(me, holds);
+      const pick = await pickApprover(me, holds, [], { module: 'Services', id: cmd.body.id });
       if (!pick?.onBehalfOf) continue;
       seats.push(seat);
       covering.push(pick.onBehalfOf, String(pick.profile.name || ''));

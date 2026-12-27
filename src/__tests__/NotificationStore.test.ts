@@ -40,7 +40,8 @@ describe('notification store (database-backed, Dec 2026)', () => {
     await addNotification({ id: 'N3', user: 'asma', message: 'b', dedupeKey: 'lpo-sent-7' });
     expect(first.duplicate).toBe(false);
     expect(again.duplicate).toBe(true);
-    expect((await listNotifications('asma', false)).map(n => n.id)).toEqual(['N1', 'N2']);
+    // Both are written in the same moment, so their order says nothing here.
+    expect((await listNotifications('asma', false)).map(n => n.id).sort()).toEqual(['N1', 'N2']);
   });
 
   it('marks only the caller’s own notifications as read', async () => {

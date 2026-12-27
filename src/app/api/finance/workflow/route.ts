@@ -12,6 +12,8 @@ import {POST as createSupplierPayment} from '@/app/api/ap/payments/route';
 import {POST as allocateSupplierPayment} from '@/app/api/ap/payments/allocate/route';
 import {POST as createSupplierBill} from '@/app/api/ap/invoices/route';
 import {rows} from '@/lib/finance-store';
+import {dubaiToday} from '@/lib/marketing-server';
+import {lpoStop} from '@/lib/org-records';
 
 const requestTransitions:Record<string,string[]>={
  Draft:['Draft','Assigned'],Submitted:['Assigned'],Assigned:['Under Finance Review'],
@@ -59,7 +61,7 @@ export async function POST(req:NextRequest){
   // Out of office (B4b): manager approval may use the authority of the manager
   // being covered for, never on that manager's own request. Finance review and
   // payment are not delegated.
-  const managerPick=isManager(auth.user)?{onBehalfOf:null}:existing&&owner!==auth.username?await pickApprover({...auth.user,username:auth.username},isManager,[owner]):null;
+  const managerPick=isManager(auth.user)?{onBehalfOf:null}:existing&&owner!==auth.username?await pickApprover({...auth.user,username:auth.username},isManager,[owner],{module:'Finance',id:existing.id}):null;
   const finance=isFinanceStaff(auth.user),manager=!!managerPick;
   if(!finance&&!manager&&owner!==auth.username)return NextResponse.json({error:'You cannot change another employee’s request.'},{status:403});
   const from=String(existing?.status||''),to=String(data.status||'');
@@ -97,6 +99,8 @@ export async function POST(req:NextRequest){
   }
   if(existing&&!existing.lpoNumber&&!migrate&&['LPO Created','LPO Generated'].includes(to)){
     const db=await getDb();
+    const stop = hasOrganizationAccess(auth.user) ? '' : lpoStop(db, data.dept || data.department || data.submittedDept, Number(data.lpoTotal ?? data.estimatedAmount ?? data.totalEstimated) || 0, dubaiToday());
+    if (stop) return NextResponse.json({ error: stop }, { status: 409 });
     data.lpoNumber = issueDocumentNumber(db, 'LPO', data.lpoDate || new Date().toISOString(), 'workflow-lpo:' + kind + ':' + data.id);
   }
   const savedData={...data};

@@ -9,7 +9,7 @@ vi.mock('@/lib/db', async load => ({
 }));
 vi.mock('@/lib/user-store', () => ({ getUsers: async () => [], getUserByUsername: async () => null }));
 
-import { createDelegation, pickApprover } from '@/lib/approval-engine';
+import { acceptDelegation, createDelegation, pickApprover } from '@/lib/approval-engine';
 import { beginChangeContext, currentChangeActor, resetChangeLogCache } from '@/lib/change-log';
 import { coveredHrRows, hrWriteDenial, type HrScope } from '@/lib/hr-access';
 import { canApprovePurchase } from '@/lib/finance-purchase-posting';
@@ -26,6 +26,8 @@ const u = (name: string) => ({ ...USERS.find(x => x.username === name)! });
 const staff = u('arshed');   // Employee, IT
 const finMgr = u('asma');    // Manager, Finance
 
+const cover = async (input: Parameters<typeof createDelegation>[0]) => acceptDelegation((await createDelegation(input, input.delegator)).id, input.delegate);
+
 describe('out of office across approval types (B4b)', () => {
   it('uses the actor’s own authority first, without "on behalf of"', async () => {
     const holder = beginChangeContext(); holder.user = finMgr.username;
@@ -37,7 +39,7 @@ describe('out of office across approval types (B4b)', () => {
   it('borrows the absent approver’s authority only while covering, and marks it', async () => {
     const holder = beginChangeContext(); holder.user = staff.username;
     expect(await pickApprover(staff, p => canApprovePurchase(p))).toBeNull();
-    await createDelegation({ delegator: finMgr.username, delegate: staff.username, startDate: today, endDate: today }, finMgr.username);
+    await cover({ delegator: finMgr.username, delegate: staff.username, startDate: today, endDate: today });
     const pick = await pickApprover(staff, p => canApprovePurchase(p));
     expect(pick).toMatchObject({ onBehalfOf: finMgr.username });
     expect(pick?.profile.username).toBe(finMgr.username);
@@ -45,13 +47,14 @@ describe('out of office across approval types (B4b)', () => {
   });
 
   it('never decides the absent approver’s own record', async () => {
-    await createDelegation({ delegator: finMgr.username, delegate: staff.username, startDate: today, endDate: today }, finMgr.username);
+    await cover({ delegator: finMgr.username, delegate: staff.username, startDate: today, endDate: today });
     expect(await pickApprover(staff, p => canApprovePurchase(p), [finMgr.name])).toBeNull();
     expect(await pickApprover(staff, p => canApprovePurchase(p), [finMgr.username])).toBeNull();
   });
 
   it('stops when the period is over', async () => {
-    await createDelegation({ delegator: finMgr.username, delegate: staff.username, startDate: '2026-01-01', endDate: '2026-01-02' }, finMgr.username);
+    await cover({ delegator: finMgr.username, delegate: staff.username, startDate: today, endDate: today });
+    state.db!.run("UPDATE approval_delegations SET start_date = '2026-01-01', end_date = '2026-01-02'");
     expect(await pickApprover(staff, p => canApprovePurchase(p))).toBeNull();
   });
 });

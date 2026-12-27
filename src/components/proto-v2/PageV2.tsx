@@ -392,6 +392,15 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     if (row) onOpenRef.current?.(row);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId]);
+  /* A link may ask for one record or a filled-in form; that happens once, after the rows are here. */
+  const startKey = config.start?.key;
+  useEffect(() => {
+    const start = config.start;
+    if (!start || loading) return;
+    if (start.form) openForm(start.form); else if (start.id && rows.some(r => config.idOf(r) === start.id)) { setOpenId(start.id); setDrawerTab('d'); }
+    start.done?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startKey, loading]);
   /** What the design calls this record; the stored status may have another name. */
   const stageText = (row: T) => config.stageOf?.(row) ?? config.statusOf(row);
   const flow = open && config.flow ? typeof config.flow === 'function' ? config.flow(open) : config.flow : [];
@@ -684,7 +693,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               return (
                 <button key={a.label} className={`btn btn-xs ${a.tone === 'primary' ? 'btn-primary' : 'btn-secondary'}`} disabled={!ok.length}
                   title={ok.length < selectedRows.length ? `Runs on ${ok.length} of the ${selectedRows.length} selected` : undefined}
-                  onClick={() => { void a.run(ok); setSelected([]); say(`${a.label}: ${ok.length} done`); }}>
+                  onClick={() => { setSelected([]); void settle(a.run(ok)).then(r => say(r.error || r.message || `${a.label}: ${ok.length} done`)); }}>
                   {a.icon ? <Icon name={a.icon} size={15} /> : null}{a.label}
                 </button>
               );

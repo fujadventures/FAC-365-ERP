@@ -1,4 +1,5 @@
 'use client';
+import { navigateTo } from '@/lib/erp-routes';
 import EmployeeHrUpdates from './hr/EmployeeHrUpdates';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowUpRight,CalendarDays,CheckCircle2,Clock3,RefreshCw,AlertCircle,ClipboardList,X} from 'lucide-react';
@@ -9,7 +10,7 @@ import type {ModuleId} from '@/types';
 import styles from './EmployeeDashboard.module.css';
 type Filter='all'|'today'|'overdue'|'returned';
 export default function EmployeeDashboard(){
- const {currentUser,setActiveModule,setFocusRequestId,openReqModal}=useERP();
+ const {currentUser,setActiveModule,setFocusRequestId}=useERP();
  const [payload,setData]=useState<HomeSnapshot|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[filter,setFilter]=useState<Filter>('all'),[selected,setSelected]=useState<HomeItem|null>(null),[showSources,setShowSources]=useState(false);
  const data=payload&&(payload.viewerId===currentUser?.id||payload.viewerId===currentUser?.username)?payload:null;
  const [limit,setLimit]=useState(12),[requestLimit,setRequestLimit]=useState(8);
@@ -32,7 +33,7 @@ const safeShow=()=>{const d=dialog.current as (HTMLDialogElement & { showModal?:
  const row=(i:HomeItem)=><button type="button" key={i.source+':'+i.id} className={styles.row} onClick={()=>open(i)}><span className={styles.rowMain}><strong>{i.title}</strong><small>{i.id} · {i.module} · {i.next}</small></span><span><b className={styles.status}>{i.status}</b><small>{i.due?'Due '+i.due:'No deadline recorded'}</small></span><ArrowUpRight size={16} aria-hidden="true"/></button>;
  const empty=(text:string)=><p className={styles.empty}><CheckCircle2 size={21} aria-hidden="true"/>{text}</p>;
  return <main className={styles.root} aria-busy={loading}>
-  <header className={styles.heading}><div><p className={styles.eyebrow}>YOUR PERSONAL WORKSPACE</p><h1>Welcome, {currentUser?.name||'Employee'}</h1><p>{currentUser?.dept} · Assigned work, requests and your next actions.</p></div><div className={styles.actions}><button onClick={()=>void reload()} disabled={loading}><RefreshCw size={15}/> {loading?'Loading…':'Refresh'}</button><button className={styles.primary} onClick={()=>openReqModal()}>New request</button></div></header>
+  <header className={styles.heading}><div><p className={styles.eyebrow}>YOUR PERSONAL WORKSPACE</p><h1>Welcome, {currentUser?.name||'Employee'}</h1><p>{currentUser?.dept} · Assigned work, requests and your next actions.</p></div><div className={styles.actions}><button onClick={()=>void reload()} disabled={loading}><RefreshCw size={15}/> {loading?'Loading…':'Refresh'}</button><button className={styles.primary} onClick={()=>navigateTo('/requests?new=1')}>New request</button></div></header>
   {error&&<div role="alert" className={styles.error}><AlertCircle size={19}/>{error}{data&&' Previously loaded information remains visible.'}</div>}
   {data&&<><div className={styles.snapshot}><CalendarDays size={14}/>{today} · Asia/Dubai <span>Loaded {new Date(data.generatedAt).toLocaleTimeString('en-GB',{timeZone:'Asia/Dubai',hour:'2-digit',minute:'2-digit'})}</span></div>
   <div className={styles.summary} aria-label="Filter my work">{([{id:'all',title:'Open assigned work',value:work.length},{id:'today',title:'Due today',value:dueToday.length},{id:'overdue',title:'Overdue',value:overdue.length},{id:'returned',title:'Blocked / corrections',value:returned.length}] as const).map(s=><button key={s.id} onClick={()=>setFilter(s.id)} aria-pressed={filter===s.id}><strong>{s.value}</strong><span>{s.title}</span></button>)}</div>

@@ -186,9 +186,9 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
   const myUnit = canSeeCentre ? undefined : deptIds[0];
   const calendarGo = canSeeCentre ? CALENDARS.administration : myUnit && CALENDARS[myUnit];
   const quick = [
-    { en: 'New request', ar: 'طلب جديد', go: 'requests', icon: I.plus },
+    { en: 'New request', ar: 'طلب جديد', go: '/requests?new=1', icon: I.plus },
     { en: 'Approvals', ar: 'الاعتمادات', go: 'approvals-inbox', icon: I.inbox },
-    { en: 'Official letter', ar: 'خطاب رسمي', go: 'official-letters', icon: I.mail },
+    { en: 'Official letter', ar: 'خطاب رسمي', go: '/administration/outgoing', icon: I.mail },
     { en: 'Budget transfer', ar: 'مناقلة ميزانية', go: 'budget-management', icon: I.swap },
     { en: 'Reports', ar: 'التقارير', go: 'reports', icon: I.chart },
     ...(calendarGo ? [{ en: 'Calendar', ar: 'التقويم', go: calendarGo, icon: I.cal }] : []),

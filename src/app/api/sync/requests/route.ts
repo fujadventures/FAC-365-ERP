@@ -27,6 +27,7 @@ export async function POST(req: NextRequest) {
     }
     const existing=await getRequestById(id);const actor={...auth.user,username:auth.username};
     if(existing&&!(await canSeeRequest(actor,existing)))return NextResponse.json({error:'Request access denied.'},{status:403});
+    if(existing?.serviceId||body.serviceId)return NextResponse.json({error:'This request is handled on the Requests page.'},{status:409});
     const denial=requestIdentityDenial(actor,body,existing);if(denial)return NextResponse.json({error:denial},{status:403});
     // Updating an existing request through this endpoint must pass the same
     // decision rules as PUT /api/sync/requests/[id] (it used to skip them).
