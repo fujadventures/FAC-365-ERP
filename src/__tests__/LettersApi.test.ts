@@ -5,8 +5,9 @@ import { DELETE, GET, POST } from '@/app/api/data/route';
 import { INITIAL_LETTERS } from '@/data/administration';
 import { adminLetterCodec, toAdvancedLetter } from '@/lib/admin-datasets';
 import { collectWaitingItems } from '@/lib/approval-waiting';
-import { queryById, upsert } from '@/lib/db';
+import { ensureOfficeSchema, queryById, upsert } from '@/lib/db';
 import { letterErrorText, letterSave } from '@/lib/letter-rules';
+import { officeRecords } from '@/lib/office-store';
 import type { AdvancedLetter } from '@/types';
 
 type Who = { name: string; role: string; dept: string };
@@ -37,7 +38,7 @@ vi.mock('@/lib/approval-engine', () => {
 
 const letter = (id: string, over: Partial<AdvancedLetter> = {}): AdvancedLetter => toAdvancedLetter({
   id, letterNo: 'typed by the browser', subject: id, recipient: 'Bank', description: '', body: '<p>Text</p>', date: '2026-12-20', type: 'External', priority: 'Medium', direction: 'Outgoing',
-  status: 'Pending Manager Approval', createdBy: 'somebody', createdByName: 'Some Body', attachments: [], comments: [], managerAssignedTo: 'boss', ...over,
+  status: 'Pending Manager Approval', createdBy: 'somebody', createdByName: 'Some Body', attachments: [], comments: [], managerAssignedTo: 'gm', ...over,
 } as AdvancedLetter);
 async function send(who: string, ...letters: AdvancedLetter[]) {
   state.who = who;
@@ -53,6 +54,7 @@ const signed = (name: string) => [{ id: 's1', userId: name, userName: name, user
 beforeEach(async () => {
   const SQL = await initSqlJs();
   state.db = new SQL.Database(); state.cover = {};
+  ensureOfficeSchema(state.db);
   state.db.run(`CREATE TABLE admin_letters (id TEXT PRIMARY KEY, refNo TEXT, letterNo TEXT, subject TEXT, recipient TEXT, body TEXT, category TEXT, status TEXT, date TEXT, createdBy TEXT, signature TEXT, notes TEXT, attachments TEXT, comments TEXT, data TEXT)`);
 });
 
@@ -60,20 +62,21 @@ describe('who may approve, sign and send a letter', () => {
   it('follows the whole path, and the server writes the names and dates', async () => {
     expect((await send('sec', letter('A'))).status).toBe(200);
     expect(now('A')).toMatchObject({ createdBy: 'sec', createdByName: 'Sara Secretary', status: 'Pending Manager Approval', letterNo: 'FAC-LTR-OUT-2026-00001' });
-    expect((await change('boss', 'A', { status: 'Approved', approvedBy: 'Gina General', approvalDate: '2020-01-01' })).status).toBe(200);
-    expect(now('A').approvedBy).toBe('Adel Boss');
+    expect((await change('gm', 'A', { status: 'Approved', approvedBy: 'Adel Boss', approvalDate: '2020-01-01' })).status).toBe(200);
+    expect(now('A').approvedBy).toBe('Gina General');
     expect(now('A').approvalDate).not.toBe('2020-01-01');
-    expect(now('A').auditTrail[0]).toMatchObject({ action: 'Approved', user: 'boss' });
+    expect(now('A').auditTrail[0]).toMatchObject({ action: 'Approved', user: 'gm' });
     expect((await change('sec', 'A', { status: 'Sent' })).status).toBe(409);
-    expect((await change('boss', 'A', { signatures: signed('gm') })).status).toBe(200);
-    expect(now('A').signatures[0]).toMatchObject({ userId: 'boss', userName: 'Adel Boss', userRole: 'Manager' });
+    expect((await change('gm', 'A', { signatures: signed('boss') })).status).toBe(200);
+    expect(now('A').signatures[0]).toMatchObject({ userId: 'gm', userName: 'Gina General', userRole: 'Manager' });
     expect((await change('sec', 'A', { status: 'Sent' })).status).toBe(200);
     expect(now('A')).toMatchObject({ status: 'Sent' });
     expect(now('A').sentDate).toBeTruthy();
   });
 
-  it('refuses the writer, other staff and a manager who was not named', async () => {
-    await send('sec', letter('A', { managerAssignedTo: 'gm' }));
+  it('refuses the writer, other staff and every other manager: the General Manager decides', async () => {
+    await send('sec', letter('A', { managerAssignedTo: 'boss' }));
+    expect(now('A').managerAssignedTo).toBe('gm');
     for (const who of ['sec', 'clerk', 'boss']) {
       expect((await change(who, 'A', { status: 'Approved' })).status, who).toBe(403);
       expect((await change(who, 'A', { status: 'Returned for Correction' })).status, who).toBe(403);
@@ -87,7 +90,8 @@ describe('who may approve, sign and send a letter', () => {
   it('nobody approves a letter they wrote, except the General Manager', async () => {
     await send('boss', letter('B', { managerAssignedTo: undefined }));
     expect((await change('boss', 'B', { status: 'Approved' })).body.error).toMatch(/you wrote/);
-    expect((await send('boss', letter('B2', { managerAssignedTo: 'boss' }))).status).toBe(400);
+    expect((await send('boss', letter('B2', { managerAssignedTo: 'boss' }))).status).toBe(200);
+    expect(now('B2').managerAssignedTo).toBe('gm');
     await send('gm', letter('G', { managerAssignedTo: 'gm' }));
     expect((await change('gm', 'G', { status: 'Approved', signatures: signed('gm') })).status).toBe(200);
   });
@@ -101,34 +105,45 @@ describe('who may approve, sign and send a letter', () => {
 
   it('an approved letter keeps its text until it is returned; a return clears the approval', async () => {
     await send('sec', letter('C'));
-    await change('boss', 'C', { status: 'Approved' });
+    await change('gm', 'C', { status: 'Approved' });
     expect((await change('sec', 'C', { body: '<p>Other</p>' })).status).toBe(409);
     expect((await change('sec', 'C', { archivedAt: '2026-12-21' })).status).toBe(409);
-    expect((await change('sec', 'C', { comments: [{ id: 'c', user: 'gm', userName: 'GM', text: 'ok', date: '' }] })).status).toBe(200);
+    expect((await change('sec', 'C', { comments: [{ id: 'c', user: 'boss', userName: 'Boss', text: 'ok', date: '' }] })).status).toBe(200);
     expect(now('C').comments[0].user).toBe('sec');
-    await change('boss', 'C', { status: 'Returned for Correction' });
+    await change('gm', 'C', { status: 'Returned for Correction' });
     expect(now('C').approvedBy).toBeUndefined();
     expect((await change('sec', 'C', { body: '<p>Other</p>', status: 'Pending Manager Approval' })).status).toBe(200);
   });
 
-  it('somebody covering for the approver may decide, and it is written down', async () => {
-    await send('sec', letter('D'), letter('D2', { managerAssignedTo: 'gm' }));
-    state.cover = { mkt: 'boss' };
+  it('somebody covering for the General Manager may decide, and it is written down', async () => {
+    await send('sec', letter('D'));
+    state.cover = { mkt: 'gm' };
     expect((await list('mkt')).rows.map(l => l.id)).toEqual(['D']);
     expect((await change('mkt', 'D', { body: 'changed', status: 'Approved' })).status).toBe(403);
     expect((await change('mkt', 'D', { status: 'Approved' })).status).toBe(200);
-    expect(now('D').auditTrail[0].details).toContain('on behalf of Adel Boss');
+    expect(now('D').auditTrail[0].details).toContain('on behalf of Gina General');
     await send('clerk', letter('E'));
-    state.cover = { clerk: 'boss' };
+    state.cover = { clerk: 'gm' };
     expect((await change('clerk', 'E', { status: 'Approved' })).status).toBe(403);
   });
 
-  it('a named manager of another department sees and decides only that letter', async () => {
-    await send('sec', letter('H', { managerAssignedTo: 'hr' }), letter('H2'));
-    expect((await list('hr')).rows.map(l => l.id)).toEqual(['H']);
-    expect((await change('hr', 'H', { status: 'Approved' })).status).toBe(200);
-    expect((await list('mkt')).status).toBe(403);
-    expect((await send('sec', letter('H3', { managerAssignedTo: 'mkt' }))).status).toBe(400);
+  it('a manager of another department has no part in it', async () => {
+    await send('sec', letter('H', { managerAssignedTo: 'hr' }));
+    expect(now('H').managerAssignedTo).toBe('gm');
+    expect((await list('hr')).status).toBe(403);
+    expect((await change('hr', 'H', { status: 'Approved' })).status).toBe(403);
+  });
+
+  it('closes the incoming letter when its answer is sent, and counts it once', async () => {
+    await send('sec', letter('IN', { direction: 'Incoming', status: 'New', managerAssignedTo: undefined, assignTo: 'Clara Clerk', priority: 'High' }));
+    expect(now('IN').dueDate).toMatch(/^\d{4}-\d\d-\d\d$/);
+    await send('sec', letter('OUT', { threadId: now('IN').letterNo }));
+    await change('gm', 'OUT', { status: 'Approved', signatures: signed('gm') });
+    expect(now('IN').status).toBe('New');
+    await change('sec', 'OUT', { status: 'Sent' });
+    expect(now('IN')).toMatchObject({ status: 'Completed' });
+    expect(now('IN').auditTrail[0]).toMatchObject({ action: 'Answered', details: now('OUT').letterNo });
+    expect(officeRecords(state.db!, 'auto').map(row => `${row.rule} ${row.n}`).sort()).toEqual(['link-reply 1', 'reply-date 1']);
   });
 });
 
@@ -148,7 +163,7 @@ describe('confidential letters, late saves and deletes', () => {
   it('a save made on an older copy does not undo a decision', async () => {
     await send('sec', letter('A'));
     const old = now('A');
-    await change('boss', 'A', { status: 'Approved' });
+    await change('gm', 'A', { status: 'Approved' });
     const late = await send('sec', { ...old, subject: 'late' });
     expect(late.status).toBe(409);
     expect(late.body.rejected![0].row).toMatchObject({ status: 'Approved' });
@@ -188,12 +203,12 @@ describe('letter numbers and reminders', () => {
     expect(now(seed.id).subject).toBe(seed.subject);
   });
 
-  it('reminds the named approver only, never about incoming letters', async () => {
+  it('reminds the General Manager only, never about incoming letters', async () => {
     upsert(state.db!, 'admin_letters', adminLetterCodec.toRow(letter('I', { direction: 'Incoming', status: 'New' })));
     await send('sec', letter('A', { managerAssignedTo: 'gm' }), letter('B', { managerAssignedTo: undefined }));
     await send('boss', letter('C', { managerAssignedTo: undefined }));
     const items = (await collectWaitingItems()).filter(item => item.key.startsWith('letter:'));
-    expect(items.map(item => `${item.key.split(':')[1]} ${item.holder}`).sort()).toEqual(['A gm', 'B boss', 'B gm', 'C gm']);
+    expect(items.map(item => `${item.key.split(':')[1]} ${item.holder}`).sort()).toEqual(['A gm', 'B gm', 'C gm']);
   });
 
   it('every refusal has Arabic words', async () => {

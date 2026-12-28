@@ -65,6 +65,12 @@ export async function register() {
     console.error('[organization] failed to start the checks:', err);
   }
   try {
+    const { startOfficeJobs } = await import('@/lib/office-jobs');
+    startOfficeJobs();
+  } catch (err) {
+    console.error('[administration] failed to start the daily reminders:', err);
+  }
+  try {
     const { startWorkspaceJobs } = await import('@/lib/workspace-jobs');
     startWorkspaceJobs();
   } catch (err) {

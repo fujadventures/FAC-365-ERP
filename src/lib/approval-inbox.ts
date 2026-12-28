@@ -27,6 +27,8 @@ import { FINANCE as TRAINING_FINANCE, HEAD as TRAINING_HEAD, LINE as TRAINING_LI
 import { orgWaiting } from '@/lib/org-records';
 import { approvalRows, isAssetsManager } from '@/lib/asset-server';
 import { mayDecideLetter } from '@/lib/letter-rules';
+import { headOfOffice, signsPapers } from '@/lib/office-rules';
+import { officeRecords } from '@/lib/office-store';
 import type { Project } from '@/types';
 import { canApproveDepartmentWorkflow, departmentApiDenial, hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
 
@@ -429,16 +431,22 @@ async function collect(actor: Actor): Promise<InboxItem[]> {
   /* Organization: requests, budget transfers between departments and catalogue services. */
   items.push(...await orgWaiting(db, actor));
 
-  /* Administration letters wait for the named manager, or the Administration managers. */
+  /* Every official letter waits for the General Manager. */
   for (const stored of queryAll(db, 'admin_letters')) {
     const letter: Record<string, unknown> = { ...parseProjectJson<Record<string, unknown>>(stored.data, {}), ...Object.fromEntries(Object.entries(stored).filter(([, value]) => value !== null && value !== '')) };
     if (letter.direction === 'Incoming' || letter.archivedAt || !['Pending Manager Approval', 'Resubmitted'].includes(String(letter.status))) continue;
     const wrote = same(letter.createdBy) || same(letter.createdByName);
     if (!mayDecideLetter({ ...letter, ...(wrote ? { createdBy: '', createdByName: '' } : {}) }, actor)) continue;
-    const item = row('Administration', 'Letter', letter, '/administration/outgoing', { title: short(letter.subject), status: 'Awaiting manager approval', by: short(letter.createdByName || letter.createdBy), at: short(letter.date) });
+    const item = row('Administration', 'Letter', letter, '/administration/outgoing', { title: short(letter.subject), status: 'Awaiting the General Manager', by: short(letter.createdByName || letter.createdBy), at: short(letter.date) });
     item.preparedByMe = wrote;
     items.push(item);
   }
+
+  /* Administration: circulars and decisions the General Manager signs, and disposals a head of Administration agrees to. */
+  for (const paper of officeRecords(db, 'paper').filter(item => item.status === 'Signature' && signsPapers(actor)))
+    items.push(row('Administration', short(paper.type), { id: paper.id }, paper.type === 'Circular' ? '/administration/circulars' : '/administration/decisions', { title: `${paper.code} ${short(paper.title)}`, status: 'Awaiting the General Manager', by: short(paper.createdByName), at: short(paper.createdAt) }));
+  for (const ask of officeRecords(db, 'disposal').filter(item => item.status === 'Waiting' && headOfOffice(actor) && !same(item.createdBy)))
+    items.push(row('Administration', 'Disposal', { id: ask.id }, '/administration/records', { title: `${ask.code} ${short(ask.title)}`, status: 'Awaiting Administration', by: short(ask.createdByName), at: short(ask.createdAt) }));
 
   /* Projects: a project waits on the seat its approval stage names. */
   const projects = queryAll(db, 'projects').filter(project => !project.isDeleted);

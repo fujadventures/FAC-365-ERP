@@ -28,7 +28,7 @@ const isPerson = (handle: unknown, who?: LetterPerson | null) => same(handle, wh
 export const wroteLetter = (letter: Partial<Letter>, who?: LetterPerson | null) => isPerson(letter.createdBy, who) || isPerson(letter.createdByName, who);
 const isManagerRole = (who?: LetterPerson | null) => ['manager', 'admin', 'super admin'].includes(normalizeAccess(who?.role));
 
-/** Somebody who can open the Administration letters and approve them: the people an approver is chosen from. */
+/** The people who run Administration: its manager, the General Manager and the system administrator. */
 export const canApproveLetters = (who?: LetterPerson | null) =>
   hasOrganizationAccess(who) || (normalizeAccess(who?.role) === 'manager' && inDepartment(who, 'Administration'));
 
@@ -36,14 +36,14 @@ export const canApproveLetters = (who?: LetterPerson | null) =>
 export const handlesLetters = (who?: LetterPerson | null) => hasOrganizationAccess(who) || inDepartment(who, 'Administration');
 
 /**
- * Approve, return, reject and sign: the named approver (a manager of any department); when nobody
- * is named, a manager of Administration. The General Manager and the system administrator may always decide.
+ * Approve, return, reject and sign: the General Manager decides every official letter (the owner's rule of
+ * 28 December 2026). The system administrator may help out, and somebody covers for the General Manager.
  * Nobody decides a letter they wrote, except the General Manager, who has nobody above.
  */
 export function mayDecideLetter(letter: Partial<Letter>, who?: LetterPerson | null): boolean {
   if (letter.direction === 'Incoming' || !isManagerRole(who)) return false;
   if (wroteLetter(letter, who) && !isGeneralManager(who)) return false;
-  return hasOrganizationAccess(who) || (letter.managerAssignedTo ? isPerson(letter.managerAssignedTo, who) : canApproveLetters(who));
+  return hasOrganizationAccess(who);
 }
 
 /** The same, counting the people `who` covers for today. Nobody may use cover for a letter they wrote. */
@@ -189,6 +189,14 @@ export function letterSave(stored: Letter | null, next: Letter, writer: LetterWr
   return { letter, action };
 }
 
+/** The incoming letter this outgoing one answers. */
+export const answeredLetter = <T extends Letter>(letter: Partial<Letter>, all: T[]): T | undefined => {
+  const refs = [letter.threadId, letter.referenceNo].filter(Boolean);
+  return letter.direction === 'Outgoing' && refs.length ? all.find(l => l.direction === 'Incoming' && refs.some(ref => ref === l.letterNo || ref === l.issuedNo)) : undefined;
+};
+/** Working days to answer a letter: 5, or 2 when it is high or urgent. */
+export const replyDays = (priority: unknown) => (priority === 'High' || priority === 'Urgent' ? 2 : 5);
+
 /** The refusals above in Arabic. The server answers in English, like every other route. */
 const REFUSALS_AR: [RegExp, string][] = [
   [/^Somebody else changed/, 'غيّر شخص آخر هذا الخطاب قبلك. تظهر الآن أحدث نسخة؛ أعد إدخال تغييرك.'],
@@ -215,7 +223,7 @@ const REFUSALS_AR: [RegExp, string][] = [
   [/^This letter is confidential/, 'هذا الخطاب سري.'],
   [/^Official letters stay/, 'تبقى الخطابات الرسمية محفوظة. أرشف الخطاب بدلًا من حذفه.'],
   [/^Choose somebody else/, 'اختر معتمِدًا آخر: لا يعتمد أحد خطابًا كتبه.'],
-  [/^The chosen person/, 'الشخص المختار ليس مديرًا. افتح الخطاب واختر معتمِدًا آخر.'],
+  [/^There is no General Manager/, 'لا يوجد حساب للمدير العام. أضفه في حسابات المستخدمين أولًا.'],
   [/^Could not reach/, 'تعذر الوصول إلى الخادم. التغيير محفوظ في هذا المتصفح ويُرسل مع تغييرك التالي.'],
 ];
 export const letterErrorText = (error: string, arabic: boolean) => (arabic ? REFUSALS_AR.find(([words]) => words.test(error))?.[1] ?? 'لم يُحفظ التغيير. حاول مرة أخرى.' : error);

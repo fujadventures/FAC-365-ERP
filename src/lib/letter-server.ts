@@ -4,13 +4,16 @@ import { adminLetterCodec, toAdvancedLetter } from '@/lib/admin-datasets';
 import { actingProfiles, findProfile, pickApprover } from '@/lib/approval-engine';
 import { isGeneralManager } from '@/lib/access-policy';
 import { writeAudit } from '@/lib/audit-store';
-import { getDb, queryById, saveDb, upsert } from '@/lib/db';
+import { getDb, queryAll, queryById, saveDb, upsert } from '@/lib/db';
 import { issueDocumentNumber } from '@/lib/document-number';
-import { decidesLetter, letterSave, letterStage, mayDecideLetter, mayReadLetter, sentToMe, wroteLetter, type LetterPerson } from '@/lib/letter-rules';
+import { answeredLetter, decidesLetter, letterSave, letterStage, mayDecideLetter, mayReadLetter, replyDays, sentToMe, wroteLetter, type LetterPerson } from '@/lib/letter-rules';
 import { dubaiToday } from '@/lib/marketing-server';
 import { operationalDocumentDate, operationalSeries } from '@/lib/operational-numbering';
 import { addNotification } from '@/lib/notification-store';
 import { departmentOf } from '@/lib/org-rules';
+import { ruleOn } from '@/lib/office-rules';
+import { countAuto, officeRecords } from '@/lib/office-store';
+import { addWorkDays, workPolicy } from '@/lib/services-server';
 import { getUsers } from '@/lib/user-store';
 import { fillPay } from '@/lib/letter-print';
 import type { AdvancedLetter } from '@/types';
@@ -89,12 +92,19 @@ export async function saveLetters(list: Row[], who: Reader) {
     const { letter, action } = verdict;
 
     const waits = letter.direction === 'Outgoing' && letterStage(letter) === 'review';
-    if (waits && letter.managerAssignedTo && (action || letter.managerAssignedTo !== stored?.managerAssignedTo)) {
-      const approver = await findProfile(letter.managerAssignedTo);
-      if (!mayDecideLetter(letter, approver)) {
-        refuse(wroteLetter(letter, approver) ? 'Choose somebody else as approver: nobody approves a letter they wrote.' : 'The chosen person is not a manager. Open the letter and choose another approver.', 400);
-        continue;
+    if (waits && (action || letter.managerAssignedTo !== stored?.managerAssignedTo)) {
+      // Every letter waits for the General Manager, whoever the writer's page named.
+      const named = letter.managerAssignedTo ? await findProfile(letter.managerAssignedTo) : null;
+      if (!named || !mayDecideLetter(letter, named)) {
+        const top = (await getUsers()).find(user => isGeneralManager(user) && String(user.status || 'Active') === 'Active');
+        if (!top) { refuse('There is no General Manager account yet. Add it in the user accounts first.', 409); continue; }
+        letter.managerAssignedTo = top.username;
       }
+    }
+    const rules = officeRecords(db, 'rule');
+    if (letter.direction === 'Incoming' && letter.assignTo && !letter.dueDate && ruleOn(rules, 'reply-date')) {
+      letter.dueDate = addWorkDays(dubaiToday(), replyDays(letter.priority), workPolicy(db));
+      countAuto(db, 'reply-date', 1, dubaiToday(), new Date().toISOString());
     }
     if (action === 'Signed') {
       const paid = fillPay(db, letter.body || '', dubaiToday());
@@ -111,6 +121,16 @@ export async function saveLetters(list: Row[], who: Reader) {
     if (!upsert(db, TABLE, fields)) { refuse('The letter could not be saved.', 409); continue; }
     savedRows.push(queryById(db, TABLE, id) as Row);
     if (letter.direction === 'Incoming') await tellReceivers(stored, letter, who);
+    if (action === 'Sent' && ruleOn(rules, 'link-reply')) {
+      const first = answeredLetter(letter, queryAll(db, TABLE).filter(item => !item.isDeleted).map(item => adminLetterCodec.fromRow(item)));
+      if (first && !['Completed', 'Archived', 'Rejected'].includes(first.status)) {
+        const entry = { id: `${first.id}-${Number(first.rev || 0) + 1}`, letterId: first.id, action: 'Answered', user: who.username, userName: who.name || who.username, date: now, details: letter.letterNo };
+        if (upsert(db, TABLE, adminLetterCodec.toRow({ ...first, status: 'Completed', sentDate: dubaiToday(), rev: Number(first.rev || 0) + 1, auditTrail: [entry, ...(first.auditTrail ?? [])] }))) {
+          savedRows.push(queryById(db, TABLE, first.id) as Row);
+          countAuto(db, 'link-reply', 1, dubaiToday(), new Date().toISOString());
+        }
+      }
+    }
     if (action) await writeAudit({ action: `Letter ${action.toLowerCase()}`, actor: who.username, module: 'administration', target: id, details: [letter.letterNo, picked?.onBehalfOf ? `on behalf of ${picked.onBehalfOf}` : ''].filter(Boolean).join(' · ') });
   }
   if (savedRows.length) saveDb();

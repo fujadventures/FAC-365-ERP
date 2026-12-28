@@ -19,6 +19,7 @@ import { hrTableDenial, resolveHrScope, scopeHrRows, hrWriteDenial, logHrWrite, 
 import { dubaiToday } from '@/lib/marketing-server';
 import { markOnBehalfOf } from '@/lib/change-log';
 import { activeDelegatorsFor, findProfile } from '@/lib/approval-engine';
+import { checkedMeetings, openMeetings } from '@/lib/meeting-guard';
 import { readableLetters, saveLetters } from '@/lib/letter-server';
 
 /** Registers a delegate may read while covering (decisions still go through their own routes). */
@@ -57,6 +58,8 @@ export async function GET(req: NextRequest) {
     return letters ? NextResponse.json(letters) : NextResponse.json({ error: denial, restricted: true }, { status: 403 });
   }
   if (denial) return NextResponse.json({ error: denial, restricted: true }, { status: 403 });
+  // A confidential meeting and its actions reach only the people in it and the managers who run Administration.
+  if (table === 'admin_meetings' || table === 'admin_action_items') return NextResponse.json(openMeetings(await getDb(), table, await getAll(table), { ...auth.user, username: auth.username }));
   let data = (await getAll(table)).map(stripSecretColumns);
   if (table === 'project_tasks') data = data.filter(row => !row.isDeleted);
   if(table==='payroll'){const adopted=adoptedPayrollIds(await getDb());data=data.filter(r=>!adopted.has(String(r.id)));}
@@ -125,7 +128,9 @@ export async function POST(req: NextRequest) {
     if (ASSET_READ_ONLY.includes(table)) return NextResponse.json({ error: 'Change this record on its Assets page.' }, { status: 409 });
     // A list lets a screen sync a whole dataset in one request instead of one
     // request per row (the per-IP rate limit makes the latter fail).
-    const list = (Array.isArray(data) ? data : [data]) as Record<string, unknown>[];
+    let list = (Array.isArray(data) ? data : [data]) as Record<string, unknown>[];
+    let roomTaken = '';
+    if (table === 'admin_meetings') ({ list, roomTaken } = checkedMeetings(await getDb(), list, { ...auth.user, username: auth.username }));
     if (table === 'it_audit_log') {
       const db = await getDb();
       if (list.some(row => !row?.id || queryById(db, table, String(row.id)))) return NextResponse.json({ error: 'The audit record cannot be changed.' }, { status: 409 });
@@ -355,6 +360,7 @@ export async function POST(req: NextRequest) {
       }
     }
     if (saved) bumpDataStamp(table);
+    if (roomTaken) return NextResponse.json({ error: roomTaken, saved }, { status: 409 });
     return NextResponse.json({ success: saved > 0, saved });
   } catch {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });

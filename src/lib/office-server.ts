@@ -1,42 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import type { Database as SqlJsDatabase } from 'sql.js';
-import { bumpDataStamp } from '@/app/api/sync/store';
 import { listDelegations, isActiveOn } from '@/lib/approval-engine';
 import { adminMeetingCodec } from '@/lib/admin-datasets';
 import { queryAll, queryById } from '@/lib/db';
-import { issueDocumentNumber } from '@/lib/document-number';
+import { officeRecords } from '@/lib/office-store';
 import { accountList } from '@/lib/exploration-server';
 import { leaveOf } from '@/lib/leave-days';
 import { markOf } from '@/lib/letter-print';
-import { dubaiToday, fileResponse, parseData } from '@/lib/marketing-server';
+import { dubaiToday, fileResponse } from '@/lib/marketing-server';
 import { closesDirective, headOfOffice, hosts, inOffice, isManager, isMe, mayReadPaper, meetingSlot, recordSlot, text, worksOnDirective, type OfficeKind, type OfficeRow, type Person, type Slot } from '@/lib/office-rules';
 import { sendAlerts, type Alert } from '@/lib/org-server';
-import { checkedFiles, projectCommand, projectRead, refuse, type CommandResult, type ProjectCommand, type Row } from '@/lib/project-records';
+import { checkedFiles, projectCommand, projectRead, refuse, type CommandResult, type ProjectCommand } from '@/lib/project-records';
 import { workPolicy } from '@/lib/services-server';
 import type { AttendancePolicy } from '@/lib/attendance';
 
 /* The Administration registers: reading, saving, files, and the one snapshot the pages load. */
-
-export const officeRecords = (db: SqlJsDatabase, kind: OfficeKind): OfficeRow[] =>
-  (db.exec('SELECT id, code, data, createdAt FROM office_records WHERE kind = ? ORDER BY createdAt DESC, rowid DESC', [kind])[0]?.values || [])
-    .map(([id, code, data, createdAt]) => ({ ...parseData(data), id: String(id), code: text(code), createdAt: text(createdAt) }));
-
-/** Saves a record; a new one in a series gets its code here, once and for ever. */
-export function saveOffice(db: SqlJsDatabase, kind: OfficeKind, id: string, patch: Row, now: string, series = ''): string {
-  const held = db.exec('SELECT code, data FROM office_records WHERE id = ? AND kind = ?', [id, kind])[0]?.values[0];
-  const code = held ? text(held[0]) : series ? issueDocumentNumber(db, series, dubaiToday(), `office:${id}`) : '';
-  db.run('INSERT INTO office_records (id, kind, code, data, createdAt) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET data = excluded.data',
-    [id, kind, code, JSON.stringify({ ...parseData(held?.[1]), ...patch }), now]);
-  return code;
-}
-/** Counts what the ERP did by itself today, for the line on the pages. */
-export function countAuto(db: SqlJsDatabase, rule: string, n: number, today: string, now: string) {
-  if (!n) return;
-  const id = `auto:${today}:${rule}`;
-  const before = officeRecords(db, 'auto').find(row => row.id === id);
-  saveOffice(db, 'auto', id, { rule, day: today, n: (Number(before?.n) || 0) + n }, now);
-}
 
 export interface OfficeCommand extends ProjectCommand {
   me: Person; today: string; accounts: Person[]; policy: AttendancePolicy; alerts: Alert[];
@@ -65,14 +44,14 @@ function visible(kind: OfficeKind, row: OfficeRow, me: Person): boolean {
   return kind === 'room' || (kind === 'booking' && isMe(me, row.createdBy)) || (kind === 'contract' && isMe(me, row.owner));
 }
 
-const KINDS: OfficeKind[] = ['directive', 'paper', 'committee', 'room', 'booking', 'visit', 'trip', 'gift', 'contract', 'contact', 'hold', 'disposal', 'rule', 'search', 'template'];
+const KINDS: OfficeKind[] = ['directive', 'paper', 'committee', 'room', 'booking', 'visit', 'trip', 'gift', 'contract', 'contact', 'disposal', 'rule', 'search', 'template'];
 
 /** The one snapshot of the Administration pages, or one file with `?file=`. */
 export async function officeRead(req: NextRequest) {
   return projectRead(req, async (db, { user, username }) => {
     const me: Person = { ...user, username, name: text(user.name) || username };
     const today = dubaiToday();
-    const seen = Object.fromEntries(KINDS.map(kind => [kind, officeRecords(db, kind).filter(row => visible(kind, row, me))])) as Record<OfficeKind, OfficeRow[]>;
+    const seen = Object.fromEntries(KINDS.map(kind => [kind, officeRecords(db, kind).filter(row => row.archived !== true && visible(kind, row, me))])) as Record<OfficeKind, OfficeRow[]>;
     const fileId = req.nextUrl.searchParams.get('file');
     if (fileId) {
       const file = queryById(db, 'office_files', fileId);
@@ -108,6 +87,13 @@ export async function officeRead(req: NextRequest) {
   });
 }
 
+/** The Administration pages are for its own people; everybody else finds the same thing on the Approvals page. */
+export const forReader = (alerts: Alert[], accounts: Person[]): Alert[] => alerts.flatMap(alert => {
+  const own = alert.users.filter(user => inOffice(accounts.find(p => p.username === user)));
+  const others = alert.users.filter(user => !own.includes(user));
+  return [...(own.length ? [{ ...alert, users: own }] : []), ...(others.length ? [{ ...alert, users: others, link: '/approvals-inbox' }] : [])];
+});
+
 /** One change: one transaction, one audit line, one line in the record's own history. */
 export async function officeCommand(req: NextRequest, run: (cmd: OfficeCommand) => CommandResult) {
   const accounts: Person[] = [];
@@ -118,9 +104,8 @@ export async function officeCommand(req: NextRequest, run: (cmd: OfficeCommand) 
     const result = run({ ...base, me, today: dubaiToday(), accounts, policy: workPolicy(base.db), alerts });
     return { ...result, stamps: [...new Set([...result.stamps, 'office_records'])] };
   }, async cmd => { by = cmd.username; accounts.push(...(await accountList()) as Person[]); });
-  if (response.ok) await sendAlerts(alerts, by);
+  if (response.ok) await sendAlerts(forReader(alerts, accounts), by);
   return response;
 }
 export const oneOf = (cmd: OfficeCommand, kind: OfficeKind, id: unknown, name = 'record'): OfficeRow =>
   officeRecords(cmd.db, kind).find(row => row.id === text(id)) || refuse(`This ${name} was not found.`, 404);
-export const stampOffice = () => bumpDataStamp('office_records');

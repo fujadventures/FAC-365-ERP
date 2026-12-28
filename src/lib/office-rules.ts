@@ -9,7 +9,7 @@ import type { AdminMeeting } from '@/types';
  * server uses them to check every change, so the two always agree.
  */
 
-export type OfficeKind = 'directive' | 'paper' | 'committee' | 'room' | 'booking' | 'visit' | 'trip' | 'gift' | 'contract' | 'contact' | 'hold' | 'disposal' | 'rule' | 'search' | 'template' | 'auto';
+export type OfficeKind = 'directive' | 'paper' | 'committee' | 'room' | 'booking' | 'visit' | 'trip' | 'gift' | 'contract' | 'contact' | 'disposal' | 'rule' | 'search' | 'template' | 'auto';
 export type OfficeRow = Record<string, unknown> & { id: string; code: string; createdAt: string };
 export type Person = LetterPerson & { username: string; name: string };
 

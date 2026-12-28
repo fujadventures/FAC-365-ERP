@@ -95,8 +95,8 @@ export async function collectWaitingItems(): Promise<WaitingItem[]> {
       const named = userOf(l.managerAssignedTo);
       const letter = l as unknown as AdvancedLetter;
       const may = (list: typeof people) => list.filter(p => !wroteLetter(letter, p) && mayDecideLetter(letter, p));
-      const chosen = may(named ? [named] : managersOf('administration'));
-      // Nobody there who may decide: the letter waits for the General Manager.
+      // The General Manager decides every letter; an older letter may still name somebody else.
+      const chosen = named && isGeneralManager(named) ? may([named]) : [];
       for (const h of chosen.length ? chosen : may(people.filter(isGeneralManager))) {
         items.push({ key: `letter:${l.id}:review:${h.username}`, escalationKey: `letter:${l.id}:review`, title, holder: h.username, since, priority: String(l.priority || ''), link: '/administration/outgoing' });
       }
