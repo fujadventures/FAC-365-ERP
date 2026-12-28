@@ -12,6 +12,8 @@ import {
 } from '@/lib/org-rules';
 import { DECISIONS, seesNumbers, transfersFor, type OrgCommand } from '@/lib/org-server';
 import { clean, dateField, refuse, type CommandResult, type Row } from '@/lib/project-records';
+import { missingAnswers, PRIORITIES, questionsOf, sameRequest, URGENT } from '@/lib/request-form';
+import { linkChoices } from '@/lib/request-server';
 import { addWorkDays, dubaiDay, workDays } from '@/lib/services-server';
 
 /* Every change the Organization pages can make. */
@@ -76,13 +78,26 @@ function sendRequest(cmd: OrgCommand, id: string, r: Row, service: Row) {
     ...r, chain, steps: stepsOf(r), waitingFor: step, waitingSince: step ? cmd.now : '', sentAt: cmd.now, date: cmd.today, submittedDate: cmd.today, dueDate: dueOf(cmd, service, text(r.needed)), assignedTo: helper?.username || '',
     status: step ? 'Submitted' : helper ? 'Assigned' : 'Approved', history: say(cmd, r, 'Sent', text(service.name)),
   });
-  if (step) alertStep(cmd, 'requests', id, 'Request to approve', REQUESTS); else startWork(cmd, id);
+  if (step) alertStep(cmd, 'requests', id, r.priority === URGENT ? 'Urgent request to approve' : 'Request to approve', REQUESTS); else startWork(cmd, id);
 }
 /** Approved: the person who always does it, or the department, starts. */
 function startWork(cmd: OrgCommand, id: string) {
   const r = requestRows(cmd.db).find(row => row.id === id)!;
   const team = cmd.accounts.filter(user => departmentName(user.dept) === departmentName(r.targetDept)).map(user => user.username);
   alertPeople(cmd, r.assignedTo ? [r.assignedTo] : team.length ? team : headsOf(cmd.accounts, r.targetDept).map(user => user.username), r.assignedTo ? 'Request for you' : 'New request for your department', `${id} ${text(r.title)}, due ${requestDue(r) || 'not set'}`, REQUESTS);
+}
+const namesIn = (value: unknown): string[] => Array.isArray(value) ? value.map(text).filter(Boolean) : [];
+/** Priority, the people to keep informed and the linked record. What a caller does not send stays as it was. */
+function requestExtras(cmd: OrgCommand, old: Row | null, draft: boolean): Row {
+  const { priority: chosen, watchers: named, link: wanted } = cmd.body;
+  const priority = chosen === undefined || chosen === '' ? text(old?.priority) || 'Medium' : PRIORITIES.includes(text(chosen)) ? text(chosen) : refuse('Choose a priority from the list.');
+  const urgentReason = priority === URGENT ? clean(cmd.body.urgentReason ?? old?.urgentReason, 300) : '';
+  if (priority === URGENT && !urgentReason && !draft) refuse('Say why it is urgent.');
+  const watchers = named === undefined ? namesIn(old?.watchers) : [...new Set(namesIn(named).slice(0, 10).map(who => account(cmd, who)?.username || refuse('Choose the people to keep informed from the list.')))].filter(who => who !== cmd.username);
+  const before = old?.link as Row | null | undefined;
+  const id = wanted === undefined ? text(before?.id) : clean(wanted, 200);
+  const link = !id ? null : before && before.id === id ? before : linkChoices(cmd.db, cmd.me).find(choice => choice.id === id) || refuse('Choose the link from the list.');
+  return { priority, urgentReason, watchers, link };
 }
 const requests: Handler = cmd => {
   if (cmd.action === 'save' || cmd.action === 'send') {
@@ -100,11 +115,14 @@ const requests: Handler = cmd => {
     if (!draft && needed < cmd.today) refuse('The date you need it is in the past.');
     const details = clean(cmd.body.details, 3000) || (draft ? '' : refuse('Enter the details.'));
     const given = cmd.body.answers && typeof cmd.body.answers === 'object' && !Array.isArray(cmd.body.answers) ? cmd.body.answers as Row : {};
-    const answers = Object.fromEntries(fieldsOf(service).filter(name => name !== 'Details').map(name => [name, clean(given[name], 500)]));
+    const answers = Object.fromEntries(questionsOf(service).map(({ name }) => [name, clean(given[name], 500)]));
+    if (!draft && missingAnswers(service, answers).length) refuse('Answer the questions marked with a star.');
+    const extras = requestExtras(cmd, old, draft);
+    if (!draft && !old?.sentAt && !cmd.body.same && sameRequest(requestRows(cmd.db).filter(row => mine(cmd, row.submittedBy)), { id: old ? text(old.id) : '', serviceId: service.id, title })) refuse('You sent a request like this and it is still open. Tick "This is a different request" in the form to send it too.', 409);
     const key = old ? text(old.id) : nextOrgNumber(cmd.db, requestRows(cmd.db).map(row => row.id), 'RQ-');
     const r: Row = {
       ...(old || { submittedBy: cmd.username, submittedName: cmd.actorName, submittedDept: cmd.me.dept || '', submittedId: cmd.username, createdAt: cmd.now, date: cmd.today, comments: [], waits: [] }),
-      serviceId: service.id, serviceName: service.name, category: service.name, requestType: service.name, targetDept: departmentIdOf(service.dept), title, description: details, needed, answers, priority: text(old?.priority) || 'Medium',
+      serviceId: service.id, serviceName: service.name, category: service.name, requestType: service.name, targetDept: departmentIdOf(service.dept), title, description: details, needed, answers, ...extras,
     };
     const files = saveOrgFiles(cmd, cmd.body.files, key);
     if (draft) {
@@ -113,6 +131,8 @@ const requests: Handler = cmd => {
       return done(key, `Draft saved: ${title}`, LOG_STAMPS);
     }
     sendRequest(cmd, key, r, service);
+    const told = old?.sentAt ? namesIn(old.watchers) : [];
+    alertPeople(cmd, namesIn(r.watchers).filter(who => !told.includes(who)), 'You are kept informed of a request', `${key} ${title}`, REQUESTS);
     return done(key, `${old?.sentAt ? 'Sent again' : 'Sent'}: ${title} (${text(service.name)})${files ? `, ${files} file${files === 1 ? '' : 's'}` : ''}`, LOG_STAMPS);
   }
   const r = requestOf(cmd);
@@ -175,6 +195,7 @@ const requests: Handler = cmd => {
     saveOrgFiles(cmd, cmd.body.files, id);
     saveOrgRequest(cmd.db, id, { status: 'Completed', doneAt: cmd.now, doneBy: cmd.username, resolution: note, history: say(cmd, r, 'Done', note) });
     alertPeople(cmd, asker, 'Your request is done. Please rate it', [name, note].filter(Boolean).join(': '), REQUESTS);
+    alertPeople(cmd, namesIn(r.watchers), 'A request you follow is done', [name, note].filter(Boolean).join(': '), REQUESTS);
     return done(id, `Done${note ? `: ${note}` : ''}`, LOG_STAMPS);
   }
   if (cmd.action === 'rate') {
@@ -237,11 +258,11 @@ const services: Handler = cmd => {
     if (list.some(s => s.id !== id && s.status !== 'Retired' && s.dept === dept && same(s.name, name))) refuse(`${dept} already has this service.`, 409);
     const values: Row = {
       name, dept, who: draft && !cmd.body.who ? WHO[0] : oneOf(cmd.body.who, WHO, 'people who can ask'), approval: draft && !cmd.body.approval ? APPROVALS[0] : oneOf(cmd.body.approval, APPROVALS, 'approval'),
-      fields: fieldsOf({ fields: cmd.body.fields }).join(', ') || (draft ? '' : refuse('Enter the form fields.')), ...(cmd.body.doneBy !== undefined ? { doneBy: account(cmd, cmd.body.doneBy)?.username || '' } : {}),
+      fields: fieldsOf({ fields: cmd.body.fields }).join(', ') || (draft ? '' : refuse('Enter the form fields.')), fieldsSet: true, ...(cmd.body.doneBy !== undefined ? { doneBy: account(cmd, cmd.body.doneBy)?.username || '' } : {}),
     };
     if (old?.live) {
       if (dept !== old.dept) refuse('A live service stays in its department. Retire it and add a new one.', 409);
-      saveOrgRecord(cmd.db, 'service', id, { ...values, ...(old.link ? { approval: old.approval, fields: old.fields } : {}), updatedAt: cmd.now, updatedBy: cmd.username }, cmd.now);
+      saveOrgRecord(cmd.db, 'service', id, { ...values, ...(old.link ? { approval: old.approval, fields: old.fields, fieldsSet: false } : {}), updatedAt: cmd.now, updatedBy: cmd.username }, cmd.now);
       const level = text(cmd.body.level) === '' ? null : levelOf(cmd.body.level);
       if (level === null || level === old.level) return done(id, `Changed: ${name}`);
       saveOrgRecord(cmd.db, 'service', id, { newLevel: level, askedBy: cmd.username }, cmd.now);
@@ -451,7 +472,7 @@ function mayNote(cmd: OrgCommand, area: string, id: string): string | false {
   if (area === 'requests') {
     const r = requestRows(cmd.db).find(row => row.id === id);
     const step = orgSteps(cmd.db, cmd.accounts).find(item => item.id === id);
-    return !!r && (cmd.org || mine(cmd, r.submittedBy) || mine(cmd, r.assignedTo) || inTeam(cmd, r.targetDept) || !!step?.holders.some(user => same(user.username, cmd.username))) && text(r.title);
+    return !!r && (cmd.org || mine(cmd, r.submittedBy) || mine(cmd, r.assignedTo) || (r.status !== 'Draft' && namesIn(r.watchers).some(who => mine(cmd, who))) || inTeam(cmd, r.targetDept) || !!step?.holders.some(user => same(user.username, cmd.username))) && text(r.title);
   }
   if (area === 'services') { const s = orgRecords(cmd.db, 'service').find(row => row.id === id); return !!s && (inTeam(cmd, s.dept) || mine(cmd, s.createdBy)) && text(s.name); }
   if (area === 'budget') return seesNumbers(cmd.me) && (cmd.org || inDepartment(cmd.me, 'Finance', 'Accounting') || departmentName(cmd.me.dept) === id) && id;

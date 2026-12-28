@@ -5,6 +5,7 @@ import PageV2 from '@/components/proto-v2/PageV2';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import type { FormField, PageConfig, Tone } from '@/components/proto-v2/types';
 import { APPROVALS, fieldsOf, levelText, num, serviceOpen, serviceStage, text, WHO, type Rec } from '@/lib/org-rules';
+import { fieldsText } from '@/lib/request-form';
 import { CardsView, goto, plural, stampText, sum, type Values } from '../projects/shared';
 import { decisionActions, facts, HOME, listOf, useOrganization } from './useOrganization';
 
@@ -30,10 +31,10 @@ export default function CatalogueV2() {
     const fields: FormField[] = [
       { name: 'name', label: 'Name', required: true }, { name: 'dept', label: 'Department', kind: 'select', options: page.org ? [...data.departments, 'Management'] : [data.dept], required: true }, { name: 'who', label: 'Who can ask', kind: 'select', options: WHO, required: true },
       { name: 'approval', label: 'Approval', kind: 'select', options: APPROVALS, required: true }, level, { name: 'doneBy', label: 'Done by', kind: 'select', optionsOf: v => people.all.filter(name => !v.dept || data.people.find(user => user.id === people.id(name))?.dept === v.dept) },
-      { name: 'fields', label: 'Form fields (put a comma between two)', required: true, wide: true },
+      { name: 'fields', label: 'Form fields (comma between two, * for a must)', required: true, wide: true },
     ];
     const pack = (v: Values): Rec => ({ ...v, doneBy: people.id(v.doneBy) });
-    const values = (s: Rec): Values => ({ name: text(s.name), dept: text(s.dept), who: text(s.who), approval: text(s.approval), level: s.level === null || s.level === undefined ? '' : text(s.level), doneBy: people.label(s.doneBy), fields: text(s.fields) });
+    const values = (s: Rec): Values => ({ name: text(s.name), dept: text(s.dept), who: text(s.who), approval: text(s.approval), level: s.level === null || s.level === undefined ? '' : text(s.level), doneBy: people.label(s.doneBy), fields: fieldsText(s) });
     return {
       title: 'Service Catalogue', purpose: 'Organization · one list of every service departments give each other, with who can ask, who approves and how fast', crumb: 'Service Catalogue', home: HOME, icon: 'grid', titleFirst: true, onRefresh: page.reload,
       idOf: s => text(s.id), detailRef: s => text(s.id), detailTitle: s => text(s.name), statusOf: serviceStage, statusTone: TONE, dateOf: () => undefined, searchText: s => [s.name, s.dept, s.id, s.who, s.approval, s.fields].map(text).join(' '), listTitle: 'Services', emptyText: 'No service yet. Start with Add service.',
@@ -79,7 +80,7 @@ export default function CatalogueV2() {
       more: s => {
         const wait = waitsFor(s.id);
         return facts([
-          ['Form fields', s.link ? 'It has its own form in the ERP' : fieldsOf(s).join(', ') || 'Title, date and details'], ['Done by', s.doneBy ? person(s.doneBy) : `${text(s.dept)} team`], ['Rating', num(s.ratings) ? `${num(s.rating).toFixed(1)} of 5 · ${plural(num(s.ratings), 'answer')}` : 'Not rated yet'], ['Finished on time', num(s.done) ? `${met(s)}% of ${num(s.done)}` : ''],
+          ['Form fields', s.link ? 'It has its own form in the ERP' : fieldsText(s) || 'Title, date and details'], ['Done by', s.doneBy ? person(s.doneBy) : `${text(s.dept)} team`], ['Rating', num(s.ratings) ? `${num(s.rating).toFixed(1)} of 5 · ${plural(num(s.ratings), 'answer')}` : 'Not rated yet'], ['Finished on time', num(s.done) ? `${met(s)}% of ${num(s.done)}` : ''],
           ['New service level asked', s.newLevel === undefined || s.newLevel === null ? '' : levelText({ level: s.newLevel })], ['Waits for', wait ? `${wait.step}: ${wait.holders}` : ''], ['Asked on', wait ? stampText(wait.since) : ''], ['Added by', s.seeded ? 'From the old request form' : s.createdBy ? person(s.createdBy) : ''], ['Note', s.note],
         ]);
       },

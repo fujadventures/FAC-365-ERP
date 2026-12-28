@@ -18,6 +18,7 @@ const missing = (words: string[]) => [...new Set(words)].filter(word => !orgWord
 const PAGES = 'src/components/modules/organization/';
 
 import { CHANGE_FIELDS, LEAVE_TYPES, LETTERS, MARITAL, RELATIONS } from '@/lib/hr-profile-rules';
+import { PRIORITIES, questionsOf, STARTERS } from '@/lib/request-form';
 import { PERIOD_WORD } from '@/lib/workspace-rules';
 
 describe('Arabic on the Organization pages', () => {
@@ -35,6 +36,11 @@ describe('Arabic on the Organization pages', () => {
     });
     expect(words.length).toBeGreaterThan(400);
     expect(missing(words)).toEqual([]);
+  });
+  it('has a word for every question of the New request form', () => {
+    at('/requests');
+    const questions = Object.keys(STARTERS).flatMap(key => questionsOf({ dept: key.split('|')[0], name: key.split('|')[1], seeded: true, fields: 'Details' }).flatMap(q => [q.name, ...(q.options || [])]));
+    expect(missing([...questions, ...PRIORITIES, 'Why is it urgent?', 'or', 'until', 'Search services', 'All departments'])).toEqual([]);
   });
   it('has a word for every sentence of My workspace', () => {
     at('/planner');

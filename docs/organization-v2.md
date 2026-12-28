@@ -33,6 +33,19 @@ Requests made before the catalogue, and finance forms, stay in the old screen: `
 - A new service and a new service level need the department head, then Strategy.
 - Department status is worked out: at risk when over budget or under half of the KPIs on target, watch above 80 % or with late requests.
 
+## New request form (28 December 2026)
+
+One wide window on `/requests` and `/requests?mine=1`, for a new request and for editing one: `RequestForm.tsx`, drawn through `render` of `PageForm` (other forms do not change). Rules: `src/lib/request-form.ts`; approvers and links: `src/lib/request-server.ts`.
+
+- **Service:** search by name (Arabic too), by department, and the ones this person uses most. A service with its own form still opens that form.
+- **Questions:** 14 services have starter questions (`STARTERS`). They count until the department head saves the service in the catalogue; from then on the department's own list is used. A star (`Destination*`) marks a question that must be answered; the server checks it too.
+- **Priority:** Low, Medium, High, Urgent. Urgent needs a reason, and the approver's alert says it is urgent. The due date does not change.
+- **Approval route:** the names of the people who will be asked, the stand-in from an accepted delegation, or "Away until" from approved leave (never which leave).
+- **Same request twice:** same person, same service, nearly the same title and still open. The person must tick "This is a different request".
+- **Copy:** "Copy an earlier request" in the form, "Ask again" on a finished request (`?copy=<id>`). The date and the files are asked again.
+- **Kept text:** what is typed stays in this browser under the person's account (three texts, two weeks, no files). "Save as draft" still stores a real draft.
+- **Keep informed:** up to 10 people who may read and comment, and hear when it is sent and done. **Link to:** own projects, assets in their name, own earlier requests.
+
 ## Also changed outside Organization
 
 - **Sidebar:** the organization pages come first on Home; departments are in a group below. Somebody who covers for the organization manager gets the icon grid (12 buttons used to overlap).

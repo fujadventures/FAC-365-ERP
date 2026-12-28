@@ -19,6 +19,7 @@ import {
   day, delegationStage, departmentName, departmentStatus, nextRun, num, ORG_DEPARTMENTS, REPORT_TYPES, requestLate, requestOwner, requestStage, serviceFigures, serviceOpen, text, type OrgSettings,
 } from '@/lib/org-rules';
 import { projectCommand, projectRead, putRow, type CommandResult, type ProjectCommand, type Row } from '@/lib/project-records';
+import { approversFor, linkChoices } from '@/lib/request-server';
 import { requestVisibility } from '@/lib/request-delegation';
 import { workPolicy } from '@/lib/services-server';
 import { KPI_STATES, measure } from '@/lib/strategy-rules';
@@ -81,7 +82,7 @@ async function requestsFor(db: SqlJsDatabase, me: Me, steps: OrgWaiting[], accou
   const old = await requestVisibility(me);
   const mine = new Set(steps.filter(step => step.area === 'requests' && step.holders.some(user => same(user.username, me.username))).map(step => step.id));
   return requestRows(db).filter(r => r.serviceId
-    ? hasOrganizationAccess(me) || isPerson(me, r.submittedBy) || isPerson(me, r.assignedTo) || mine.has(text(r.id)) || (requestStage(r) !== 'Draft' && (ownDept(me, r.targetDept) || (isManagerRole(me) && ownDept(me, accounts.find(user => isPerson(user, r.submittedBy))?.dept))))
+    ? hasOrganizationAccess(me) || isPerson(me, r.submittedBy) || isPerson(me, r.assignedTo) || mine.has(text(r.id)) || (requestStage(r) !== 'Draft' && ((Array.isArray(r.watchers) && r.watchers.some(who => isPerson(me, who))) || ownDept(me, r.targetDept) || (isManagerRole(me) && ownDept(me, accounts.find(user => isPerson(user, r.submittedBy))?.dept))))
     : old(r)).filter(r => requestStage(r) !== 'Draft' || isPerson(me, r.submittedBy)).map((r): Row => ({ ...r, attachments: undefined, files: undefined, toDept: departmentName(r.targetDept), fromDept: departmentName(r.submittedDept), owner: requestOwner(r) }));
 }
 export function serviceRows(db: SqlJsDatabase, today: string): Row[] {
@@ -183,8 +184,9 @@ export async function orgRead(req: NextRequest) {
     }
     if (page === 'requests') {
       const requests = await requestsFor(db, me, steps, accounts);
+      const services = orgRecords(db, 'service').filter(serviceOpen);
       return {
-        ...base, requests, services: orgRecords(db, 'service').filter(serviceOpen), waiting: steps.filter(step => step.area === 'requests').map(({ holders, ...step }): Row => ({ ...step, holders: holders.map(person => person.username) })), ...about(idsOf(requests)),
+        ...base, requests, services, approvers: approversFor(db, me, accounts, services, await listDelegations({ all: true }), today), links: linkChoices(db, me), waiting: steps.filter(step => step.area === 'requests').map(({ holders, ...step }): Row => ({ ...step, holders: holders.map(person => person.username) })), ...about(idsOf(requests)),
       };
     }
     const everything = org || inDepartment(me, 'Finance', 'Accounting');

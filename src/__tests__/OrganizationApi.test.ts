@@ -180,6 +180,61 @@ describe('requests', () => {
     const result = await answer(await OLD_REQUEST(request('POST', '/api/sync/requests', { ...req(id), status: 'Approved' })));
     expect(result.status).toBe(409);
   });
+  it('keeps the priority, the people to inform and the link', async () => {
+    await refused('emp', 'requests', ask({ title: 'Sign at the gate', priority: 'Now' }), 400, /priority/);
+    await refused('emp', 'requests', ask({ title: 'Sign at the gate', priority: 'Urgent' }), 400, /urgent/i);
+    await refused('emp', 'requests', ask({ title: 'Sign at the gate', watchers: ['nobody'] }), 400, /keep informed/);
+    await refused('emp', 'requests', ask({ title: 'Sign at the gate', link: 'request:RQ-9999' }), 400, /link/);
+    state.bell.length = 0;
+    const made = await ok('emp', 'requests', ask({ title: 'Sign at the gate', priority: 'Urgent', urgentReason: 'Opening tomorrow', watchers: ['dan', 'emp'], link: `request:${id}` }));
+    expect(req(made)).toMatchObject({ priority: 'Urgent', urgentReason: 'Opening tomorrow', watchers: ['dan'], link: { id: `request:${id}`, label: expect.stringContaining('Banner for the trail') } });
+    expect(state.bell.filter(item => item.user === 'dan')).toHaveLength(1);
+    expect(list((await page('dan', 'requests')).requests).some(r => r.id === made)).toBe(true);
+    await ok('dan', 'notes', { action: 'comment', area: 'requests', id: made, text: 'I can bring it' });
+    await refused('dan', 'requests', { action: 'withdraw', id: made, reason: 'x' }, 403, /asked/);
+    // The older buttons send no priority: what was chosen stays, and nobody is told twice.
+    await ok('emp', 'requests', ask({ id: made, title: 'Sign at the main gate' }));
+    expect(req(made)).toMatchObject({ priority: 'Urgent', watchers: ['dan'], link: { id: `request:${id}` } });
+    expect(state.bell.filter(item => item.user === 'dan' && /informed/.test(item.title))).toHaveLength(1);
+    await ok('emp', 'requests', ask({ id: made, title: 'Sign at the main gate', priority: 'Low', watchers: [], link: '' }));
+    expect(req(made)).toMatchObject({ priority: 'Low', urgentReason: '', watchers: [], link: null });
+    expect(list((await page('dan', 'requests')).requests).some(r => r.id === made)).toBe(false);
+    await ok('emp', 'requests', { action: 'withdraw', id: made, reason: 'Done' });
+  });
+  it('asks before the same request goes out twice', async () => {
+    const first = await ok('emp', 'requests', ask({ title: 'Flag for the office' }));
+    await refused('emp', 'requests', ask({ title: 'flag for the office!' }), 409, /different request/);
+    const draft = await ok('emp', 'requests', ask({ action: 'save', title: 'Flag for the office' }));
+    const second = await ok('emp', 'requests', ask({ id: draft, title: 'Flag for the office', same: true }));
+    await ok('dan', 'requests', ask({ title: 'Flag for the office' }));
+    await ok('emp', 'requests', ask({ id: first, title: 'Flag for the office', details: 'Changed after sending' }));
+    for (const one of [first, second]) await ok('emp', 'requests', { action: 'withdraw', id: one, reason: 'Test' });
+  });
+  it('wants an answer to every question marked as a must', async () => {
+    const vehicle = list((await page('emp', 'requests')).services).find(s => s.name === 'Vehicle Request')!.id;
+    const car = (answers: Body, more: Body = {}) => ask({ service: vehicle, title: 'Car to the wadi', answers, ...more });
+    await refused('emp', 'requests', car({}), 400, /marked/);
+    const draft = await ok('emp', 'requests', car({}, { action: 'save' }));
+    const full = { 'Trip date': inDays(3), 'Start time': '08:00', Destination: 'Wadi', Passengers: '4' };
+    await ok('emp', 'requests', car({ ...full, Extra: 'no' }, { id: draft }));
+    expect(req(draft).answers).toMatchObject(full);
+    expect(req(draft).answers).not.toHaveProperty('Extra');
+    await ok('emp', 'requests', { action: 'withdraw', id: draft, reason: 'Test' });
+    // The department writes its own questions: the starter ones stop.
+    state.username = 'omar';
+    await ok('omar', 'services', { action: 'save', id: vehicle, name: 'Vehicle Request', dept: 'Administration', who: 'All staff', approval: 'Manager → department head', fields: 'Details' });
+    const plain = await ok('emp', 'requests', car({}));
+    expect(req(plain).answers).toEqual({});
+    await ok('emp', 'requests', { action: 'withdraw', id: plain, reason: 'Test' });
+  });
+  it('names who approves, and links only what the person may see', async () => {
+    const shown = await page('emp', 'requests') as unknown as Rec & { approvers: { manager: Rec[]; heads: Record<string, Rec[]> }; links: Rec[] };
+    expect(shown.approvers.manager.map(p => p.name)).toEqual(['Ian Tech']);
+    expect(shown.approvers.heads.Marketing.map(p => p.name)).toEqual(['Mark Media']);
+    expect(shown.links.some(l => l.id === `request:${id}`)).toBe(true);
+    const other = await page('dan', 'requests') as unknown as Rec & { links: Rec[] };
+    expect(other.links.some(l => l.id === `request:${id}`)).toBe(false);
+  });
   it('deletes only the own draft', async () => {
     const draft = await ok('emp', 'requests', ask({ action: 'save', title: 'Later' }));
     expect(list((await page('omar', 'requests')).requests).some(r => r.id === draft)).toBe(false);
@@ -282,6 +337,19 @@ describe('out of office', () => {
     expect(ian.status).toBe('Waiting acceptance');
     expect(list((await page('emp', 'delegations')).delegations)).toHaveLength(0);
     await end('hal', ian.id);
+  });
+  it('shows a sender who stands in for the manager, and that the manager is away', async () => {
+    const manager = async () => (await page('emp', 'requests') as unknown as Rec & { approvers: { manager: Rec[] } }).approvers.manager[0];
+    db.run("INSERT INTO leave_requests (id, empId, empName, type, status, dept) VALUES ('LV-A1','E-IAN','Ian Tech','Sick Leave','Approved','IT')");
+    db.run("UPDATE leave_requests SET \"from\" = ?, \"to\" = ?, days = 3 WHERE id = 'LV-A1'", [today, inDays(2)]);
+    expect(await manager()).toEqual({ name: 'Ian Tech', until: inDays(2) });
+    const made = (await delegate('ian', { delegate: 'mark', covers: 'All approvals' })).body.delegation as Rec;
+    expect(await manager()).toEqual({ name: 'Ian Tech', until: inDays(2) });
+    await accept('mark', made.id);
+    expect(await manager()).toEqual({ name: 'Ian Tech', standIn: 'Mark Media', until: inDays(3) });
+    await end('ian', made.id);
+    db.run("DELETE FROM leave_requests WHERE id = 'LV-A1'");
+    expect(await manager()).toEqual({ name: 'Ian Tech' });
   });
 });
 

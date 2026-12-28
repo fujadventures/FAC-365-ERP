@@ -102,6 +102,23 @@ export interface FormSection {
   fields: FormField[];
 }
 
+/** What a form that draws its own window works with. */
+export interface FormKit {
+  values: Record<string, string>;
+  fill: (patch: Record<string, string>) => void;
+  /** Fields that were empty when the person pressed the submit button. */
+  errors: Record<string, boolean>;
+  saving: boolean;
+  /** Why it was not saved. */
+  error: string;
+  editing: boolean;
+  title: string;
+  submit: string;
+  close: () => void;
+  draft?: () => void;
+  say: (words: string) => void;
+}
+
 /** A form window: the page's own new-record form, or one opened by an extra button. */
 export interface PageForm {
   title: string;
@@ -114,6 +131,10 @@ export interface PageForm {
   hint?: (values: Record<string, string>) => ReactNode;
   /** Other fields to fill in when one changes (for example from a chosen template). */
   onValue?: (name: string, values: Record<string, string>) => Record<string, string>;
+  /** Draws everything inside the window (a wide form with a side column). `sections` still says which fields are required. */
+  render?: (kit: FormKit) => ReactNode;
+  /** With `render`: more fields that are still empty, worked out from the values. */
+  missing?: (values: Record<string, string>) => string[];
 }
 
 export interface PageConfig<T> {

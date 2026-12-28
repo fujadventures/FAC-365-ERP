@@ -12,14 +12,14 @@ import {
 import { useRouteSegment } from '@/lib/use-module-view';
 import { labelsOf } from '../marketing/useMarketing';
 import { addDays, average, BoardView, dayText, daysBetween, goto, plural, type Values } from '../projects/shared';
-import GuideBox from '@/components/ui/GuideBox';
+import { forgetDraft } from './request-drafts';
+import RequestForm, { answersOf, copyOf, stillEmpty, watchersOf } from './RequestForm';
 import { decisionActions, facts, HOME, listOf, useOrganization } from './useOrganization';
 
 /* Organization · Requests (01-Organization--requests.html). Older requests stay in the list and open in the screen that owns them. */
 
 const TONE: Record<string, Tone> = { 'Waiting approval': 'at', 'In progress': 'in', 'Waiting for requester': 'at', Late: 'cr', Done: 'ok', Rejected: 'cr', Withdrawn: 'nu', Draft: 'nu' };
 const REASON: FormField = { name: 'reason', label: 'Reason', kind: 'textarea', required: true };
-const answersOf = (value: unknown): Record<string, string> => { try { return typeof value === 'string' ? JSON.parse(value || '{}') : (value as Record<string, string>) || {}; } catch { return {}; } };
 
 /** `mine` is My workspace · My Requests (02-My-workspace--my-requests.html): the same records and buttons, only what this person sent. */
 export default function RequestsV2({ mine = false }: { mine?: boolean }) {
@@ -27,11 +27,14 @@ export default function RequestsV2({ mine = false }: { mine?: boolean }) {
   const { focusRequestId, setFocusRequestId } = useERP();
   const { params } = useRouteSegment('requests');
   const wanted = params.get('service') || '';
-  const fresh = params.has('new') || !!wanted;
+  const copied = params.get('copy') || '';
+  const fresh = params.has('new') || !!wanted || !!copied;
   const { data, today, save, person, people, isMe, waitsFor } = page;
   const rows = useMemo(() => listOf(data.requests).filter(r => !mine || isMe(r.submittedBy)), [data, mine, isMe]);
   const services = useMemo(() => listOf(data.services).filter(s => s.who !== WHO[1] || page.manager || page.org), [data, page.manager, page.org]);
   const names = useMemo(() => labelsOf(services.map(s => ({ ...s, ref: s.dept })), s => text(s.name)), [services]);
+
+  const again = copied ? rows.find(r => r.id === copied && isMe(r.submittedBy)) : undefined;
 
   const config = useMemo<PageConfig<Rec>>(() => {
     const face = (r: Rec) => requestFace(r, today);
@@ -46,21 +49,18 @@ export default function RequestsV2({ mine = false }: { mine?: boolean }) {
     const service = (label: unknown) => services.find(s => s.id === names.id(label));
     const act = (action: string, message?: string) => (r: Rec, v: Values = {}) => save('requests', { ...v, action, id: r.id }, message);
     const team = (r: Rec): string[] => people.all.filter(name => data.people.find(user => user.id === people.id(name))?.dept === r.toDept);
-    const fields: FormField[] = [
-      { name: 'service', label: 'Service', kind: 'select', options: names.all, required: true, wide: true }, { name: 'title', label: 'Title', required: true }, { name: 'needed', label: 'Needed by', kind: 'date', required: true },
-      { name: 'tried', label: 'Guides from IT', bare: true, render: ({ value, onChange, values }) => departmentOf(service(values.service)?.dept)?.module === 'it' ? <GuideBox title={values.title || ''} value={value} onChange={onChange} /> : null },
-      {
-        name: 'answers', label: 'What this service asks', wide: true, render: ({ id, value, onChange, values }) => {
-          const list = fieldsOf(service(values.service) || {}).filter(name => name !== 'Details');
-          const given = answersOf(value);
-          return list.length ? <div className="fg">{list.map((name, i) => <div className="ff" key={name}><label htmlFor={`${id}-${i}`}>{name}</label><input id={`${id}-${i}`} value={given[name] || ''} onChange={e => onChange(JSON.stringify({ ...given, [name]: e.target.value }))} /></div>)}</div>
-            : <small id={id} className="muted">{values.service ? 'Nothing more. The details below are enough.' : 'Choose a service first.'}</small>;
-        },
-      },
-      { name: 'details', label: 'Details', kind: 'textarea', required: true, wide: true }, { name: 'files', label: 'Files', kind: 'file', wide: true },
-    ];
-    const pack = ({ tried, ...v }: Values): Rec => ({ ...v, ...(tried && departmentOf(service(v.service)?.dept)?.module === 'it' ? { details: `${v.details || ''}\n\nGuides tried: ${tried}`.trim() } : {}), service: names.id(v.service), answers: answersOf(v.answers) });
-    const guard = (v: Values, action: string, more: Rec = {}, message?: string) => service(v.service)?.link ? { error: 'This service has its own form. Use the button above.' } : save('requests', { ...pack(v), ...more, action }, message);
+    // The window draws its own fields; these say what must be there.
+    const fields: FormField[] = [{ name: 'service', label: 'Service', required: true }, { name: 'title', label: 'Title', required: true }, { name: 'needed', label: 'Needed by', required: true }, { name: 'details', label: 'Details', required: true }];
+    const sent = rows.filter(r => own(r) && newer(r));
+    const pack = ({ tried, draftId, linkLabel, sent: before, ...v }: Values): Rec => ({
+      ...v, ...(tried && departmentOf(service(v.service)?.dept)?.module === 'it' ? { details: `${v.details || ''}\n\nGuides tried: ${tried}`.trim() } : {}), service: names.id(v.service), answers: answersOf(v.answers), priority: v.priority || 'Medium', watchers: watchersOf(v.watchers), link: v.link || '', same: !!v.same,
+    });
+    const guard = async (v: Values, action: string, more: Rec = {}, message?: string) => {
+      if (service(v.service)?.link) return { error: 'This service has its own form. Use the button above.' };
+      const result = await save('requests', { ...pack(v), ...more, action }, message);
+      if (!result.error) forgetDraft(page.username, v.draftId);
+      return result;
+    };
     const full: PageConfig<Rec> = {
       title: 'Requests', purpose: 'Organization · requests between departments, each from a catalogue service with its own approval and due date', crumb: 'Requests', home: HOME, icon: 'inbox', titleFirst: true, onRefresh: page.reload,
       idOf: r => text(r.id), detailRef: r => text(r.id), detailTitle: r => text(r.title), statusOf: face, statusTone: TONE, dateOf: sentOn, searchText: r => [r.id, r.title, r.serviceName, r.category, r.fromDept, r.toDept, person(r.submittedBy), r.description].map(text).join(' '),
@@ -93,26 +93,21 @@ export default function RequestsV2({ mine = false }: { mine?: boolean }) {
       views: [{ label: 'Board', render: (list, open) => <BoardView rows={list} open={open} stages={['Waiting approval', 'In progress', 'Waiting for requester', 'Late', 'Done']} stageOf={face} face={r => ({ id: text(r.id), title: text(r.title), status: face(r), tone: TONE[face(r)], lines: [['Service', text(r.serviceName) || text(r.category) || '—'], ['To', text(r.toDept) || '—'], ['Assigned', r.assignedTo ? person(r.assignedTo) : '—'], ['Due', due(r)]] })} /> }],
       flow: r => newer(r) ? ['Submitted', 'Approval', 'Assigned', 'In progress', 'Done', 'Rated'] : [], flowStage: r => r.rating ? 'Rated' : ({ Draft: 'Submitted', 'Waiting approval': 'Approval', 'Waiting for requester': 'In progress', Done: 'Done', 'In progress': r.assignedTo ? 'In progress' : 'Assigned' } as Record<string, string>)[requestStage(r)] || requestStage(r),
       extraButtons: [{ label: 'Service catalogue', icon: 'grid', run: () => goto('/services-catalogue') }], createLabel: 'New request', onCreate: () => undefined,
-      start: fresh ? { key: `new-${wanted}-${params.get('new') || ''}`, form: { service: names.label(wanted), ...(params.get('tried') ? { tried: params.get('tried')!.slice(0, 500) } : {}) }, done: () => navigateTo(mine ? '/requests?mine=1' : '/requests', true) } : focusRequestId ? { key: focusRequestId, id: rows.find(r => r.id === focusRequestId || text(r.notes) === `LINKED_LETTER:${focusRequestId}`)?.id as string | undefined, done: () => setFocusRequestId('') } : undefined,
+      start: fresh ? { key: `new-${wanted}-${copied}-${params.get('new') || ''}`, form: { ...(again ? copyOf(again, names) : { service: names.label(wanted) }), ...(params.get('tried') ? { tried: params.get('tried')!.slice(0, 500) } : {}) }, done: () => navigateTo(mine ? '/requests?mine=1' : '/requests', true) } : focusRequestId ? { key: focusRequestId, id: rows.find(r => r.id === focusRequestId || text(r.notes) === `LINKED_LETTER:${focusRequestId}`)?.id as string | undefined, done: () => setFocusRequestId('') } : undefined,
       form: {
-        title: 'New request', submit: 'Send request', flowNote: 'Submitted → Approval → Assigned → In progress → Done → Rated', sections: [{ legend: 'Request', fields }], onValue: name => name === 'service' ? { answers: '' } : ({} as Record<string, string>),
-        hint: v => {
-          const s = service(v.service);
-          if (!s) return null;
-          if (s.link) return <p className="rnote in"><span>{text(s.name)} has its own form. <button type="button" className="btn btn-secondary btn-xs" onClick={() => goto(text(s.link))}>Open its form</button></span></p>;
-          const chain = chainOf(s.approval);
-          return <p className="fnote">{`${text(s.dept)} does this. ${levelText(s) === 'Not set' ? 'The due date is the day you need it.' : `Service level: ${levelText(s).toLowerCase()}.`} ${chain.length ? `Approval: ${chain.join(' → ')}.` : 'No approval needed.'}`}</p>;
-        },
+        title: 'New request', submit: 'Send request', flowNote: 'Submitted → Approval → Assigned → In progress → Done → Rated', sections: [{ legend: 'Request', fields }], missing: v => stillEmpty(v, service(v.service), sent),
+        render: kit => <RequestForm kit={kit} page={page} services={services} names={names} mine={sent} />,
         onSubmit: v => guard(v, 'send', {}, 'Request sent'), onDraft: v => guard(v, 'save', {}, 'Saved as draft'),
       },
       edit: {
-        title: 'Edit request', submit: 'Save', values: r => ({ service: names.label(r.serviceId), title: text(r.title), needed: day(r.needed), answers: JSON.stringify(r.answers || {}), details: text(r.description), files: '' }),
+        title: 'Edit request', submit: 'Save', values: r => ({ id: text(r.id), priority: text(r.priority) || 'Medium', urgentReason: text(r.urgentReason), watchers: JSON.stringify(watchersOf(r.watchers)), link: text((r.link as Rec | null)?.id), linkLabel: text((r.link as Rec | null)?.label), same: '', sent: text(r.sentAt), service: names.label(r.serviceId), title: text(r.title), needed: day(r.needed), answers: JSON.stringify(r.answers || {}), details: text(r.description), files: '' }),
         onSave: (r, v) => guard(v, r.status === 'Draft' ? 'save' : 'send', { id: r.id }, r.status === 'Draft' ? 'Draft saved' : 'Sent again'),
       },
       canEdit: r => newer(r) && own(r) && (['Draft', 'Returned for Correction'].includes(text(r.status)) || (requestStage(r) === 'Waiting approval' && !listOf(r.steps).some(step => step.result === 'Approved' && text(step.at) >= text(r.sentAt)))),
       onDelete: r => save('requests', { action: 'delete', id: r.id }, 'Draft deleted'), canDelete: r => newer(r) && r.status === 'Draft' && own(r) ? true : own(r) && newer(r) ? 'Only a draft can be deleted. Withdraw the request instead.' : false,
       actions: [
         { label: 'Send request', tone: 'primary', show: r => newer(r) && own(r) && ['Draft', 'Returned for Correction'].includes(text(r.status)), run: r => save('requests', { action: 'send', id: r.id, service: r.serviceId, title: r.title, needed: day(r.needed), details: r.description, answers: r.answers || {} }, 'Request sent') },
+        { label: 'Ask again', show: r => newer(r) && own(r) && !requestOpen(r) && r.status !== 'Draft' && !!names.label(r.serviceId), run: r => goto(`/requests?${mine ? 'mine=1&' : ''}copy=${encodeURIComponent(text(r.id))}`) },
         { label: 'Withdraw', tone: 'danger', show: r => newer(r) && own(r) && requestOpen(r), ask: { title: 'Withdraw', submit: 'Withdraw', fields: [REASON] }, run: act('withdraw', 'Withdrawn') },
         { label: 'Assign', show: r => running(r) && heads(r), ask: { title: 'Assign', submit: 'Assign', fields: r => [{ name: 'person', label: 'Who does this?', kind: 'select', options: team(r), required: true }], initial: r => ({ person: people.label(r.assignedTo) }) }, run: (r, v = {}) => save('requests', { action: 'assign', id: r.id, person: people.id(v.person) }, `Assigned to ${v.person}`) },
         { label: 'Take it', tone: 'primary', show: r => running(r) && !r.assignedTo && !heads(r) && r.toDept === data.dept, run: r => save('requests', { action: 'assign', id: r.id, person: page.username }, 'It is yours now') },
@@ -130,7 +125,7 @@ export default function RequestsV2({ mine = false }: { mine?: boolean }) {
       more: r => {
         const wait = waitsFor(r.id);
         return facts([
-          ['Asked by', person(r.submittedBy)], ['Needed by', day(r.needed) ? dayText(r.needed) : ''], ['Details', r.description], ...Object.entries(answersOf(r.answers)).map(([key, value]): [string, unknown] => [key, value]), ['Waits for', wait ? `${wait.step}: ${wait.holders}` : ''],
+          ['Asked by', person(r.submittedBy)], ['Priority', newer(r) ? r.priority : ''], ['Why it is urgent', r.urgentReason], ['Linked to', (r.link as Rec | null)?.label], ['Keep informed', watchersOf(r.watchers).map(person).join(', ')], ['Needed by', day(r.needed) ? dayText(r.needed) : ''], ['Details', r.description], ...Object.entries(answersOf(r.answers)).map(([key, value]): [string, unknown] => [key, /^\d{4}-\d{2}-\d{2}$/.test(value) ? dayText(value) : value]), ['Waits for', wait ? `${wait.step}: ${wait.holders}` : ''],
           ...listOf(r.steps).map((step): [string, unknown] => [text(step.step), `${text(step.result)} · ${text(step.name)}${step.reason ? ` · ${text(step.reason)}` : ''}`]), ...listOf(r.waits).map((w): [string, unknown] => ['Question', `${text(w.question)}${w.answer ? ` · ${text(w.answer)}` : ' · no answer yet'}`]),
           ['Done', r.doneAt ? `${dayText(r.doneAt)}${r.resolution ? ` · ${text(r.resolution)}` : ''}` : ''], ['Rating', num(r.rating) ? `${num(r.rating)} of 5${r.ratingNote ? ` · ${text(r.ratingNote)}` : ''}` : requestStage(r) === 'Done' ? 'Not rated yet' : ''], ['Handled in', newer(r) ? '' : r.owner === 'letters' ? 'Administration' : r.owner === 'finance' ? 'Finance' : 'The older request screen'],
         ]);
@@ -165,7 +160,7 @@ export default function RequestsV2({ mine = false }: { mine?: boolean }) {
       tabs: [{ label: 'Waiting for me', match: toMe }, { label: 'With my manager', match: r => requestStage(r) === 'Waiting approval' }, { label: 'With department', match: r => requestStage(r) === 'In progress' }, { label: 'Done', match: at('Done') }],
       filters: full.filters?.filter(f => f.key !== 'from'),
     };
-  }, [mine, page, data, rows, today, save, person, people, isMe, waitsFor, services, names, fresh, wanted, params, focusRequestId, setFocusRequestId]);
+  }, [mine, page, data, rows, today, save, person, people, isMe, waitsFor, services, names, fresh, wanted, copied, again, params, focusRequestId, setFocusRequestId]);
 
   return <ProtoV2 label={mine ? 'My Requests' : 'Requests'}><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} /></ProtoV2>;
 }

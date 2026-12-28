@@ -69,6 +69,9 @@ const showError = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'nea
 async function readFiles(input: HTMLInputElement, maxMb = 10) {
   const picked = Array.from(input.files ?? []);
   input.value = '';
+  return readPicked(picked, maxMb);
+}
+export async function readPicked(picked: File[], maxMb = 10) {
   const fits = picked.filter(f => f.size <= maxMb * 1024 * 1024);
   const files = await Promise.all(fits.map(f => new Promise<{ name: string; size: number; data: string }>(res => {
     const r = new FileReader();
@@ -87,7 +90,7 @@ const fieldOptions = (field: FormField, values: Record<string, string>) => {
 };
 
 type PickedFile = { name: string; size: number; data: string };
-const pickedFiles = (value?: string): PickedFile[] => { try { const list = JSON.parse(value || '[]'); return Array.isArray(list) ? list : []; } catch { return []; } };
+export const pickedFiles = (value?: string): PickedFile[] => { try { const list = JSON.parse(value || '[]'); return Array.isArray(list) ? list : []; } catch { return []; } };
 
 /** What a file field takes, as words and for the browser's own file window. */
 const fileKinds = (video?: boolean, gpx?: boolean | 'only', mail?: boolean) => gpx === 'only' ? { words: 'GPX', accept: '.gpx' }
@@ -354,6 +357,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     return { ...next, ...(editing ? undefined : form?.onValue)?.(name, next) };
   });
   const openForm = (preset: Record<string, string> = {}, of = '') => { setFormOf(of); setEditing(null); setValues(preset); setFormErrors({}); setSaveError(''); setFormOpen(true); };
+  /* A form that draws its own window; editing uses the same one unless it has fields of its own. */
+  const drawn = [editing ? config.edit?.sections ? undefined : config.form : form].find(one => one?.render);
   const formSections = (editing && config.edit?.sections) || form?.sections || [];
   const commitDelete = (list: T[]) => {
     for (const r of list) {
@@ -511,6 +516,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         if (field.required && !String(values[field.name] ?? '').trim()) bad[field.name] = true;
       }
     }
+    for (const name of drawn?.missing?.(values) ?? []) bad[name] = true;
     setFormErrors(bad);
     if (Object.keys(bad).length) return;
     setSaveError('');
@@ -997,7 +1003,18 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         </div>
       ) : null}
 
-      {formOpen && (form || editing) ? (
+      {formOpen && drawn?.render ? (
+        <div className="ov">
+          <form className="mdl rq" role="dialog" aria-modal="true" aria-labelledby="mdlh" noValidate onSubmit={e => { e.preventDefault(); submitForm(); }}>
+            {drawn.render({
+              values, errors: formErrors, saving, error: saveError, editing: !!editing, say, close: () => setFormOpen(false),
+              title: (editing ? config.edit?.title : drawn.title) || '', submit: (editing ? config.edit?.submit : drawn.submit) || '',
+              fill: patch => setValues(v => ({ ...v, ...patch })),
+              draft: !editing && drawn.onDraft ? () => { setSaveError(''); void finishForm(drawn.onDraft?.(values), 'Saved as draft'); } : undefined,
+            })}
+          </form>
+        </div>
+      ) : formOpen && (form || editing) ? (
         <div className="ov" onClick={e => { if (e.target === e.currentTarget) setFormOpen(false); }}>
           <form
             className="mdl"
