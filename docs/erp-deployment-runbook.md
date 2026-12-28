@@ -77,6 +77,8 @@ Then restore the real database instead of building one from seeds (section 9), c
 
 ## 6. Deploying code changes
 
+Normally the ERP Updater does this after one click: [erp-updater.md](erp-updater.md). By hand:
+
 The whole deploy is one command, because the launcher rebuilds, stops the old process, starts the new one, and waits for HTTP health rather than a TCP port:
 
 ```powershell
