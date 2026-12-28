@@ -108,6 +108,8 @@ export interface PageForm {
   hint?: (values: Record<string, string>) => ReactNode;
   /** Other fields to fill in when one changes (for example from a chosen template). */
   onValue?: (name: string, values: Record<string, string>) => Record<string, string>;
+  /** A live panel beside the fields (summary, route, checklist). The new-record window opens wider, in two columns. */
+  side?: (values: Record<string, string>) => ReactNode;
 }
 
 export interface PageConfig<T> {

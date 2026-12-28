@@ -18,6 +18,10 @@ import { decisionActions, facts, HOME, listOf, useOrganization } from './useOrga
 
 const TONE: Record<string, Tone> = { 'Waiting approval': 'at', 'In progress': 'in', 'Waiting for requester': 'at', Late: 'cr', Done: 'ok', Rejected: 'cr', Withdrawn: 'nu', Draft: 'nu' };
 const REASON: FormField = { name: 'reason', label: 'Reason', kind: 'textarea', required: true };
+const fileCount = (value: unknown) => { try { const list = JSON.parse(text(value) || '[]'); return Array.isArray(list) ? list.length : 0; } catch { return 0; } };
+const PRIORITY = ['Low', 'Medium', 'High', 'Urgent'];
+/** The day `n` working days (Monday to Friday) after `from`. */
+const workDaysFrom = (from: string, n: number) => { const d = new Date(`${from}T00:00:00`); let left = Math.max(0, n); while (left > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) left--; } return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const answersOf = (value: unknown): Record<string, string> => { try { return typeof value === 'string' ? JSON.parse(value || '{}') : (value as Record<string, string>) || {}; } catch { return {}; } };
 
 export default function RequestsV2() {
@@ -43,8 +47,39 @@ export default function RequestsV2() {
     const service = (label: unknown) => services.find(s => s.id === names.id(label));
     const act = (action: string, message?: string) => (r: Rec, v: Values = {}) => save('requests', { ...v, action, id: r.id }, message);
     const team = (r: Rec): string[] => people.all.filter(name => data.people.find(user => user.id === people.id(name))?.dept === r.toDept);
-    const fields: FormField[] = [
-      { name: 'service', label: 'Service', kind: 'select', options: names.all, required: true, wide: true }, { name: 'title', label: 'Title', required: true }, { name: 'needed', label: 'Needed by', kind: 'date', required: true },
+    const byDept = services.reduce<Record<string, Rec[]>>((groups, s) => { (groups[text(s.dept) || 'Other'] ||= []).push(s); return groups; }, {});
+    const request: FormField[] = [
+      {
+        name: 'service', label: 'Service', kind: 'select', options: names.all, required: true, wide: true, render: ({ id, value, onChange }) => {
+          const chosen = service(value);
+          return <>
+            <select id={id} value={value} onChange={e => onChange(e.target.value)}>
+              <option value="">Choose what you need…</option>
+              {Object.entries(byDept).sort(([a], [b]) => a.localeCompare(b)).map(([dept, list]) => <optgroup key={dept} label={dept}>{list.map(s => <option key={text(s.id)} value={names.label(s.id)}>{text(s.name)}</option>)}</optgroup>)}
+            </select>
+            {chosen ? <small className="sf-hint"><i />Goes to {text(chosen.dept)}</small> : null}
+          </>;
+        },
+      },
+      { name: 'title', label: 'Title', required: true },
+      {
+        name: 'needed', label: 'Needed by', kind: 'date', required: true, render: ({ id, value, onChange, values }) => {
+          const s = service(values.service);
+          const level = s && levelText(s) !== 'Not set' ? workDaysFrom(today, num(s.level)) : '';
+          return <>
+            <input id={id} type="date" min={today} value={value} onChange={e => onChange(e.target.value)} />
+            <span className="sf-chips">{([['Tomorrow', 1], ['In 3 days', 3], ['Next week', 5]] as [string, number][]).map(([label, n]) => <button key={n} type="button" className="sf-chip" onClick={() => onChange(workDaysFrom(today, n))}>{label}</button>)}</span>
+            {level && value && value < level ? <small className="sf-warn">{`${text(s?.name)} usually takes ${levelText(s!).toLowerCase()}, so the team works to about ${dayText(level)}. Explain your date in the details.`}</small> : null}
+          </>;
+        },
+      },
+      {
+        name: 'priority', label: 'Priority', render: ({ value, onChange }) => (
+          <span className="sf-seg" role="group" aria-label="Priority">{PRIORITY.map(p => <button key={p} type="button" className={p.toLowerCase()} aria-pressed={(value || 'Medium') === p} onClick={() => onChange(p)}>{p}</button>)}</span>
+        ),
+      },
+    ];
+    const details: FormField[] = [
       {
         name: 'answers', label: 'What this service asks', wide: true, render: ({ id, value, onChange, values }) => {
           const list = fieldsOf(service(values.service) || {}).filter(name => name !== 'Details');
@@ -53,8 +88,46 @@ export default function RequestsV2() {
             : <small id={id} className="muted">{values.service ? 'Nothing more. The details below are enough.' : 'Choose a service first.'}</small>;
         },
       },
-      { name: 'details', label: 'Details', kind: 'textarea', required: true, wide: true }, { name: 'files', label: 'Files', kind: 'file', wide: true },
+      {
+        name: 'details', label: 'Details', kind: 'textarea', required: true, wide: true, render: ({ id, value, onChange }) => <>
+          <textarea id={id} rows={5} maxLength={3000} placeholder="Explain what you need, why, and any deadline the team should know." value={value} onChange={e => onChange(e.target.value)} />
+          <span className="sf-foot"><span>Say what you need, why, and by when.</span><span>{value.length} / 3000</span></span>
+        </>,
+      },
+      { name: 'files', label: 'Files', kind: 'file', wide: true },
     ];
+    const side = (v: Values) => {
+      const s = service(v.service);
+      const chain = s ? chainOf(s.approval) : [];
+      const pr = v.priority || 'Medium';
+      const due = !s ? '' : levelText(s) === 'Not set' ? (v.needed ? dayText(v.needed) : '') : `${levelText(s)} (about ${dayText(workDaysFrom(today, num(s.level)))})`;
+      const route: [string, string, boolean?][] = [['You', 'Send the request', true], ...chain.map(step => [step, 'Approves it'] as [string, string]), [s ? (text(s.doneBy) ? person(s.doneBy) : `${text(s.dept)} team`) : 'The team', 'Does the work'], ['You', 'Rate the result']];
+      const checks: [string, boolean][] = [['Service', !!s], ['Title', !!text(v.title).trim()], ['Needed by', !!v.needed], ['Details', !!text(v.details).trim()]];
+      const ready = checks.filter(([, ok]) => ok).length;
+      return <>
+        <div className="sf-card">
+          <p className="sf-t">Summary</p>
+          <div className={`sf-title${text(v.title).trim() ? '' : ' empty'}`}>{text(v.title).trim() || 'Untitled request'}</div>
+          <div className="sf-pills">{s ? <span className="sf-pill">{text(s.dept)}</span> : null}<span className={`sf-pill ${pr.toLowerCase()}`}>{pr}</span></div>
+          <dl className="sf-facts">
+            <div><dt>Service</dt><dd>{s ? text(s.name) : 'Not chosen'}</dd></div>
+            <div><dt>Needed by</dt><dd>{v.needed ? dayText(v.needed) : 'Not set'}</dd></div>
+            <div><dt>Due</dt><dd>{due || '—'}</dd></div>
+            <div><dt>Files</dt><dd>{fileCount(v.files)}</dd></div>
+          </dl>
+        </div>
+        <div className="sf-card">
+          <p className="sf-t">Approval route</p>
+          <ol className="sf-route">{route.map(([who, what, done], i) => <li key={i}><span className="sf-rail"><span className={`sf-n${done ? ' done' : ''}`}>{i + 1}</span>{i < route.length - 1 ? <span className="sf-line" /> : null}</span><span className="sf-step"><b>{who}</b><span>{what}</span></span></li>)}</ol>
+          {s && !chain.length ? <small className="muted">No approval needed.</small> : null}
+        </div>
+        <div className="sf-card">
+          <div className="sf-ready"><p className="sf-t">Ready to send</p><span>{ready} / 4</span></div>
+          <div className="sf-bar" role="progressbar" aria-label="Ready to send" aria-valuemin={0} aria-valuemax={4} aria-valuenow={ready}><span style={{ width: `${ready * 25}%` }} /></div>
+          <ul className="sf-checks">{checks.map(([label, ok]) => <li key={label} className={ok ? 'ok' : ''}><span className="sf-ck"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span>{label}</li>)}</ul>
+        </div>
+      </>;
+    };
     const pack = (v: Values): Rec => ({ ...v, service: names.id(v.service), answers: answersOf(v.answers) });
     const guard = (v: Values, action: string, more: Rec = {}, message?: string) => service(v.service)?.link ? { error: 'This service has its own form. Use the button above.' } : save('requests', { ...pack(v), ...more, action }, message);
     return {
@@ -91,7 +164,7 @@ export default function RequestsV2() {
       extraButtons: [{ label: 'Service catalogue', icon: 'grid', run: () => goto('/services-catalogue') }], createLabel: 'New request', onCreate: () => undefined,
       start: fresh ? { key: `new-${wanted}-${params.get('new') || ''}`, form: { service: names.label(wanted) }, done: () => navigateTo('/requests', true) } : focusRequestId ? { key: focusRequestId, id: rows.find(r => r.id === focusRequestId || text(r.notes) === `LINKED_LETTER:${focusRequestId}`)?.id as string | undefined, done: () => setFocusRequestId('') } : undefined,
       form: {
-        title: 'New request', submit: 'Send request', flowNote: 'Submitted → Approval → Assigned → In progress → Done → Rated', sections: [{ legend: 'Request', fields }], onValue: name => name === 'service' ? { answers: '' } : ({} as Record<string, string>),
+        title: 'New request', submit: 'Send request', flowNote: 'Submitted → Approval → Assigned → In progress → Done → Rated', sections: [{ legend: 'Request', fields: request }, { legend: 'Details', fields: details }], side, onValue: name => name === 'service' ? { answers: '' } : ({} as Record<string, string>),
         hint: v => {
           const s = service(v.service);
           if (!s) return null;
@@ -102,7 +175,7 @@ export default function RequestsV2() {
         onSubmit: v => guard(v, 'send', {}, 'Request sent'), onDraft: v => guard(v, 'save', {}, 'Saved as draft'),
       },
       edit: {
-        title: 'Edit request', submit: 'Save', values: r => ({ service: names.label(r.serviceId), title: text(r.title), needed: day(r.needed), answers: JSON.stringify(r.answers || {}), details: text(r.description), files: '' }),
+        title: 'Edit request', submit: 'Save', values: r => ({ service: names.label(r.serviceId), title: text(r.title), needed: day(r.needed), answers: JSON.stringify(r.answers || {}), details: text(r.description), priority: text(r.priority) || 'Medium', files: '' }),
         onSave: (r, v) => guard(v, r.status === 'Draft' ? 'save' : 'send', { id: r.id }, r.status === 'Draft' ? 'Draft saved' : 'Sent again'),
       },
       canEdit: r => newer(r) && own(r) && (['Draft', 'Returned for Correction'].includes(text(r.status)) || (requestStage(r) === 'Waiting approval' && !listOf(r.steps).some(step => step.result === 'Approved' && text(step.at) >= text(r.sentAt)))),

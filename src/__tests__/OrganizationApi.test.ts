@@ -376,3 +376,12 @@ describe('departments and reports', () => {
     expect((await send('omar', 'constructor', { action: 'x' })).status).toBe(404);
   });
 });
+
+describe('request priority', () => {
+  it('keeps the priority chosen on the New request form, and Medium for anything else', async () => {
+    const chosen = await ok('emp', 'requests', ask({ action: 'save', title: 'Priority check', priority: 'Urgent' }));
+    expect(req(chosen).priority).toBe('Urgent');
+    const other = await ok('emp', 'requests', ask({ action: 'save', title: 'Priority default', priority: 'Sometime' }));
+    expect(req(other).priority).toBe('Medium');
+  });
+});

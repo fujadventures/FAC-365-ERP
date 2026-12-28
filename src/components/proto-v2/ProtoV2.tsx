@@ -8,6 +8,7 @@ import { interactionCss } from '../proto/interaction';
 import { refButtonsCss } from '../proto/refButtons';
 import { compactCss } from '../proto/compact';
 import { tableCss, viewCss } from './tableCss';
+import { splitFormCss } from './splitFormCss';
 
 /*
  * Renders the rebuilt ERP pages inside a shadow root that carries the approved
@@ -82,6 +83,7 @@ export default function ProtoV2({ children, label }: { children: ReactNode; labe
       compactCss +
       tableCss +
       viewCss +
+      splitFormCss +
       '\n.hf .upd{flex-basis:100%;font-size:12px;color:#7a776c;text-align:end;margin-top:-2px}';
 
     // The app already draws the sidebar, so the page body is the <main> only.

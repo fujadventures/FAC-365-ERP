@@ -176,6 +176,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const [values, setValues] = useState<Record<string, string>>({});
   const [formErrors, setFormErrors] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<T | null>(null);
+  /* A form with a side panel opens as a wide two-column window (new records only). */
+  const split = !editing && !!form?.side;
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [toast, setToast] = useState('');
@@ -962,7 +964,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
       {formOpen && (form || editing) ? (
         <div className="ov" onClick={e => { if (e.target === e.currentTarget) setFormOpen(false); }}>
           <form
-            className="mdl"
+            className={`mdl${split ? ' split' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="mdlh"
@@ -973,7 +975,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               <h2 id="mdlh">{editing ? config.edit?.title : form?.title}</h2>
               <button type="button" className="xb" aria-label="Close" onClick={() => setFormOpen(false)}><Icon name="x" size={18} /></button>
             </header>
-            <div className="mb">
+            <div className={`mb${split ? ' sb' : ''}`}>
+              <div className={split ? 'sm-main' : undefined} style={split ? undefined : { display: 'contents' }}>
               {formSections.map(section => (
                 <fieldset key={section.legend}>
                   <legend>{section.legend}</legend>
@@ -1014,6 +1017,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               {form?.hint ? form.hint(values) : null}
               {!editing && form?.flowNote ? <p className="fnote"><Icon name="history" size={15} />After you submit: {form.flowNote}</p> : null}
               {saveError ? <p className="rnote cr" role="alert"><Icon name="alert" /><span>{saveError}</span></p> : null}
+              </div>
+              {split ? <aside className="sm-side" aria-label="Summary">{form?.side?.(values)}</aside> : null}
             </div>
             <footer>
               <button type="button" className="btn btn-secondary" onClick={() => setFormOpen(false)}>Cancel</button>

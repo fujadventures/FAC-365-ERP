@@ -84,6 +84,7 @@ function startWork(cmd: OrgCommand, id: string) {
   const team = cmd.accounts.filter(user => departmentName(user.dept) === departmentName(r.targetDept)).map(user => user.username);
   alertPeople(cmd, r.assignedTo ? [r.assignedTo] : team.length ? team : headsOf(cmd.accounts, r.targetDept).map(user => user.username), r.assignedTo ? 'Request for you' : 'New request for your department', `${id} ${text(r.title)}, due ${requestDue(r) || 'not set'}`, REQUESTS);
 }
+const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
 const requests: Handler = cmd => {
   if (cmd.action === 'save' || cmd.action === 'send') {
     const id = clean(cmd.body.id, 140);
@@ -104,7 +105,7 @@ const requests: Handler = cmd => {
     const key = old ? text(old.id) : nextOrgNumber(cmd.db, requestRows(cmd.db).map(row => row.id), 'RQ-');
     const r: Row = {
       ...(old || { submittedBy: cmd.username, submittedName: cmd.actorName, submittedDept: cmd.me.dept || '', submittedId: cmd.username, createdAt: cmd.now, date: cmd.today, comments: [], waits: [] }),
-      serviceId: service.id, serviceName: service.name, category: service.name, requestType: service.name, targetDept: departmentIdOf(service.dept), title, description: details, needed, answers, priority: text(old?.priority) || 'Medium',
+      serviceId: service.id, serviceName: service.name, category: service.name, requestType: service.name, targetDept: departmentIdOf(service.dept), title, description: details, needed, answers, priority: PRIORITIES.includes(text(cmd.body.priority)) ? text(cmd.body.priority) : text(old?.priority) || 'Medium',
     };
     const files = saveOrgFiles(cmd, cmd.body.files, key);
     if (draft) {
