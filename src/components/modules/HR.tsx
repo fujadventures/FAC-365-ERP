@@ -36,6 +36,7 @@ import HrRelationsV2 from '@/components/modules/hr/HrRelationsV2';
 import HrSettingsV2 from '@/components/modules/hr/HrSettingsV2';
 import HrBudgetV2 from '@/components/modules/hr/HrBudgetV2';
 import HrWorkforceV2 from '@/components/modules/hr/HrWorkforceV2';
+import HrUsersV2 from '@/components/modules/hr/HrUsersV2';
 import HrDocumentsV2 from '@/components/modules/hr/HrDocumentsV2';
 import HrOnboardingV2 from '@/components/modules/hr/HrOnboardingV2';
 import MyHrV2 from '@/components/modules/workspace/MyHrV2';
@@ -367,7 +368,7 @@ export default function HR() {
   /* The employee master is the bridged `employees` table, held in ERPContext and
      synced with the server there. HR used to keep a second copy in this screen,
      which meant a browser's cached list could overwrite the shared one. */
-  const { currentUser, employees: hrEmployees, setEmployees, syncEmpDocuments, activeModule, deptBudgets, setActiveModule } = useERP();
+  const { currentUser, employees: hrEmployees, setEmployees, syncEmpDocuments, activeModule, deptBudgets, setActiveModule, departments } = useERP();
   const DEPARTMENTS = useAdminDeptNames(STATIC_DEPARTMENTS);
 
   const [selectedDept,setSelectedDept]=useState<string|null>(null);
@@ -378,13 +379,14 @@ export default function HR() {
   const th: React.CSSProperties = { padding: '8px 10px', fontWeight: 600, fontSize: 12, textAlign: 'left', color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' };
 
   const [hireCandidate,setHireCandidate]=useState<Candidate|null>(null);
+  const [editCandidate, setEditCandidate] = useState<Candidate | null>(null);
   const [attendanceReloadKey, setAttendanceReloadKey] = useState(0);
   const { rows: attendance, setRows: setAttendance, syncError: attendanceSync } = useHRDataset<AttendanceRecord>('attendance', LS.ATTENDANCE, INITIAL_ATTENDANCE, attendanceReloadKey);
   const { rows: leaveRequests, setRows: setLeaveRequests, syncError: leaveSync, refresh: refreshLeaves } = useHRDataset<LeaveRequest>('leave_requests', LS.LEAVES, INITIAL_LEAVE_REQUESTS);
   const { rows: balanceRows, setRows: setBalanceRows, syncError: balanceSync, refresh: refreshBalances } = useHRDataset<LeaveBalanceRow>('leave_balances', LS.LEAVE_BALANCE, INITIAL_LEAVE_BALANCE_ROWS);
   const { rows: serviceRequests, setRows: setServiceRequests, syncError: serviceSync, refresh: refreshService } = useHRDataset<HRServiceRequest>('hr_service_requests', LS.SERVICE_REQ, INITIAL_SERVICE_REQUESTS);
   const { rows: jobs, setRows: setJobs, syncError: jobsSync,refresh:refreshJobs } = useHRDataset<JobPosting>('job_postings', LS.JOBS, INITIAL_JOBS);
-  const { rows: candidates, setRows: setCandidates, syncError: candidatesSync } = useHRDataset<Candidate>('candidates', LS.CANDIDATES, INITIAL_CANDIDATES);
+  const { rows: candidates, setRows: setCandidates, syncError: candidatesSync, refresh: refreshCandidates } = useHRDataset<Candidate>('candidates', LS.CANDIDATES, INITIAL_CANDIDATES);
   const { rows: payrolls, setRows: setPayrolls, syncError: payrollSync } = useHRDataset<MonthlyPayroll>('payroll', LS.PAYROLL, INITIAL_PAYROLL);
   const { rows: performances, setRows: setPerformances, syncError: performanceSync,refresh:refreshPerformances } = useHRDataset<PerformanceReview>('performance_reviews', LS.PERFORMANCE, INITIAL_PERFORMANCES);
   const { rows: activities, setRows: setActivities, syncError: activitiesSync } = useHRDataset<HRActivity>('hr_activities', LS.ACTIVITIES, INITIAL_HR_ACTIVITIES);
@@ -722,7 +724,7 @@ export default function HR() {
           <ProtoV2 label="Add employee"><EmployeeFormV2 onClose={() => setShowForm(null)} onSaved={saved => { employeeSaved(saved); setShowForm(null); openProfile(saved.id); }} /></ProtoV2>
         </div>
       )}
-      {view !== 'dashboard' && view !== 'employees' && view !== 'attendance' && view !== 'leave' && view !== 'job-descriptions' && view !== 'my-job' && <ModuleHeader moduleId="hr" title={HR_VIEWS.find(v => v.id === view)?.label} />}
+      {view !== 'dashboard' && view !== 'employees' && view !== 'attendance' && view !== 'leave' && view !== 'users' && view !== 'workforce' && view !== 'recruitment' && view !== 'job-descriptions' && view !== 'my-job' && <ModuleHeader moduleId="hr" title={HR_VIEWS.find(v => v.id === view)?.label} />}
       {view==='hr-dashboard'&&<nav aria-label="Human Resources dashboard tabs" style={{display:'flex',gap:8,margin:'14px 0 20px'}}><Button variant={(view as string)==='dashboard'?'primary':'outline-premium'} size="sm" aria-current={(view as string)==='dashboard'?'page':undefined} onClick={()=>setView('dashboard')}>Human Resources</Button><Button variant={view==='hr-dashboard'?'primary':'outline-premium'} size="sm" aria-current={view==='hr-dashboard'?'page':undefined} onClick={()=>setView('hr-dashboard')}>HR Analytics</Button></nav>}
       {hireCandidate&&<HireCandidateForm candidateId={hireCandidate.id} name={hireCandidate.name} department={jobs.find(j=>j.id===hireCandidate.jobId)?.department||''} title={jobs.find(j=>j.id===hireCandidate.jobId)?.title||''} onClose={()=>setHireCandidate(null)} onSaved={()=>{window.location.reload()}}/>}
 
@@ -845,7 +847,14 @@ export default function HR() {
           {/* ─── RECRUITMENT ─── */}
           {view === 'recruitment' && (() => {
             if (!(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1')) {
-              return <HrRecruitmentV2 rows={jobs} onNew={() => { setEditId(null); setShowForm('job'); }} onEdit={(job) => { setEditId((job as any).id); setShowForm('job'); }} />;
+              return <HrRecruitmentV2 rows={jobs.map(j => ({ ...j, requiredSkills: skillNames(j.requiredSkills) }))} candidates={candidates}
+                {...(isHRAdmin ? {
+                  onNew: () => { setEditId(null); setShowForm('job'); },
+                  onEdit: (job: JobPosting) => { setEditId(job.id); setShowForm('job'); },
+                  onAddCandidate: (jobId: string) => { setEditCandidate(null); setEditId(jobId); setShowForm('candidate'); },
+                  onEditCandidate: (c: Candidate) => { setEditCandidate(c); setEditId(c.jobId); setShowForm('candidate'); },
+                  onHire: setHireCandidate,
+                } : {})} />;
             }
             return (
             <>
@@ -874,7 +883,7 @@ export default function HR() {
 <DataTable<JobPosting> title="Job Openings" ariaLabel="Job openings register" exportName="HR Job Openings" exportSection="HR" ownDownloads defaultDense rows={jobFilter==='all'?jobs:jobs.filter(j=>j.status===jobFilter)} columns={[
                 {key:'title',label:'Job Title'},{key:'department',label:'Department'},{key:'type',label:'Employment Type'},{key:'openings',label:'Openings',numeric:true},{key:'status',label:'Status',render:(_,j)=>statusBadge(j.status)},{key:'postedDate',label:'Posted Date'},
                 {key:'experience',label:'Experience',hidden:true},{key:'salaryRange',label:'Salary Range',hidden:true},{key:'description',label:'Description',hidden:true},{key:'skills',label:'Required Skills',hidden:true,value:j=>skillNames(j.requiredSkills).join(', ')},{key:'candidates',label:'Candidates',numeric:true,value:j=>candidates.filter(c=>c.jobId===j.id).length},
-                {key:'actions',label:'Actions',sortable:false,render:(_,job)=>isHRAdmin?<div style={{display:'flex',gap:6,flexWrap:'wrap'}}><Button size="sm" variant="outline-premium" onClick={()=>{setEditId(job.id);setShowForm('job');}}>Edit Job</Button><Button size="sm" variant="outline-premium" onClick={()=>{setEditId(job.id);setShowForm('candidate');}}>Add Candidate</Button></div>:null},
+                {key:'actions',label:'Actions',sortable:false,render:(_,job)=>isHRAdmin?<div style={{display:'flex',gap:6,flexWrap:'wrap'}}><Button size="sm" variant="outline-premium" onClick={()=>{setEditId(job.id);setShowForm('job');}}>Edit Job</Button><Button size="sm" variant="outline-premium" onClick={()=>{setEditCandidate(null);setEditId(job.id);setShowForm('candidate');}}>Add Candidate</Button></div>:null},
               ]}/>
               <div style={{marginTop:18}}><DataTable<Candidate> title="Candidates" ariaLabel="Candidates register" exportName="HR Candidates" exportSection="HR" ownDownloads defaultDense rows={candidates.filter(c=>jobFilter==='all'||jobs.some(j=>j.id===c.jobId&&j.status===jobFilter))} columns={[
                 {key:'name',label:'Candidate'},{key:'job',label:'Job Title',value:c=>jobs.find(j=>j.id===c.jobId)?.title||c.jobId},{key:'email',label:'Email'},{key:'phone',label:'Phone',hidden:true},{key:'appliedDate',label:'Applied Date'},{key:'interviewDate',label:'Interview Date'},{key:'interviewStatus',label:'Stage',render:(_,c)=>statusBadge(c.interviewStatus)},{key:'rating',label:'Rating / 5',numeric:true},
@@ -993,9 +1002,12 @@ export default function HR() {
             />
           )}
 
+          {view === 'workforce' && <HrWorkforceV2 employees={hrEmployees} />}
+
           {view === 'users' && (() => {
             if (!(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1')) {
-              return <HrWorkforceV2 employees={hrEmployees} />;
+              return <HrUsersV2 accounts={accounts} error={accountsError} canManage={canManageAccounts} employees={hrEmployees} departments={departments}
+                onRetry={() => setAccountsReloadKey(k => k + 1)} onManage={() => setActiveModule('admin-panel')} onOpenEmployee={openProfile} />;
             }
             return (
             <div className="panel">
@@ -1429,12 +1441,16 @@ export default function HR() {
         <CandidateForm
           jobs={jobs}
           jobId={editId || ''}
-          onSave={(cand) => {
-            setCandidates(prev => [{ ...cand, id: nextId('CAN-', prev.map(c => c.id)), appliedDate: today() }, ...prev]);
-            setShowForm(null);
-            addActivity('Recruitment', `Candidate added: ${cand.name}`, currentUser?.name || '', cand.jobId);
+          editCandidate={editCandidate}
+          onSave={async (cand) => {
+            const row = editCandidate ? { ...editCandidate, ...cand } : { ...cand, id: nextId('CAN-', candidates.map(c => c.id)), appliedDate: today() };
+            const result = await apiJson<{ savedRows?: unknown[]; error?: string; rejected?: { reason?: string }[] }>('/api/data', { method: 'POST', body: JSON.stringify({ table: 'candidates', data: row }) });
+            if (result.error || result.rejected?.length || !result.savedRows?.length) throw new Error(result.error || result.rejected?.[0]?.reason || 'The server did not confirm this save.');
+            await refreshCandidates();
+            setEditCandidate(null); closeForm();
+            addActivity('Recruitment', editCandidate ? `Candidate updated: ${cand.name} (${cand.interviewStatus})` : `Candidate added: ${cand.name}`, currentUser?.name || '', cand.jobId);
           }}
-          onClose={() => setShowForm(null)}
+          onClose={() => { setEditCandidate(null); closeForm(); }}
         />
       )}
 
@@ -1731,28 +1747,36 @@ function JobForm({ editJob, onSave, onClose }: {
   );
 }
 
-function CandidateForm({ jobs, jobId, onSave, onClose }: {
-  jobs: JobPosting[]; jobId: string; onSave: (c: Omit<Candidate, 'id' | 'appliedDate'>) => void; onClose: () => void;
+function CandidateForm({ jobs, jobId, editCandidate, onSave, onClose }: {
+  jobs: JobPosting[]; jobId: string; editCandidate: Candidate | null; onSave: (c: Omit<Candidate, 'id' | 'appliedDate'>) => Promise<void>; onClose: () => void;
 }) {
-  const [selectedJob, setSelectedJob] = useState(jobId || jobs[0]?.id || '');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [cvName, setCvName] = useState('');
-  const [interviewDate, setInterviewDate] = useState('');
-  const [feedback, setFeedback] = useState('');
-  const [description, setDescription] = useState('');
-  const [files, setFiles] = useState<Attachment[]>([]);
-  const handleSubmit = (e: React.FormEvent) => {
+  const [original] = useState(editCandidate);
+  const [selectedJob, setSelectedJob] = useState(original?.jobId || jobId || (jobs.find(j => j.status === 'Open') ?? jobs[0])?.id || '');
+  const [name, setName] = useState(original?.name || '');
+  const [email, setEmail] = useState(original?.email || '');
+  const [phone, setPhone] = useState(original?.phone || '');
+  const [cvName, setCvName] = useState(original?.cvName || '');
+  const [interviewDate, setInterviewDate] = useState(original?.interviewDate || '');
+  const [feedback, setFeedback] = useState(original?.feedback || '');
+  const [description, setDescription] = useState(original?.description || '');
+  const [files, setFiles] = useState<Attachment[]>(attachmentParts(original?.files).editable);
+  const [stage, setStage] = useState<Candidate['interviewStatus']>(original?.interviewStatus || 'New');
+  const [rating, setRating] = useState(Number(original?.rating) || 0);
+  const [saving, setSaving] = useState(false), [saveError, setSaveError] = useState('');
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !email || !selectedJob) return;
-    onSave({ jobId: selectedJob, name, email, phone, cvName, cvData: '', interviewDate, interviewStatus: 'New', feedback, rating: 0, description, files });
+    setSaving(true); setSaveError('');
+    try {
+      await onSave({ jobId: selectedJob, name, email, phone, cvName, cvData: original?.cvData || '', interviewDate, interviewStatus: stage, feedback, rating, description, files: editedAttachments(original?.files, files) as Attachment[] });
+    } catch (cause) { setSaveError(cause instanceof Error ? cause.message : 'Save failed.'); }
+    finally { setSaving(false); }
   };
   return (
     <div className="modal-overlay hr-clean-dialog" onClick={onClose}>
-      <div className="form-window" style={{ width: 460 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title"> Add Candidate</div><button className="form-close" type="button" aria-label="Close form" onClick={onClose}>✕</button></div>
-        <form className="form-body" onSubmit={handleSubmit}>
+      <div className="form-window" style={{ width: 460 }} role="dialog" aria-modal="true" aria-label={original ? 'Edit Candidate' : 'Add Candidate'} onClick={e => e.stopPropagation()}>
+        <div className="form-head"><div className="form-title">{original ? 'Edit Candidate' : 'Add Candidate'}</div><button className="form-close" type="button" aria-label="Close form" onClick={onClose}>✕</button></div>
+        <form className="form-body" onSubmit={handleSubmit}>{saveError && <p role="alert">{saveError}</p>}
           <div className="form-group"><label className="form-label">Job *</label>
             <select className="form-select" value={selectedJob} onChange={e => setSelectedJob(e.target.value)} required>
               {jobs.map(j => <option key={j.id} value={j.id}>{j.department ? `${j.title} (${j.department})` : j.title}</option>)}
@@ -1766,11 +1790,23 @@ function CandidateForm({ jobs, jobId, onSave, onClose }: {
             <div className="form-group"><label className="form-label">Phone</label><input className="form-input" value={phone} onChange={e => setPhone(e.target.value)} /></div>
             <div className="form-group"><label className="form-label">CV File Name</label><input className="form-input" value={cvName} onChange={e => setCvName(e.target.value)} /></div>
           </div>
+          <div className="form-row">
+            <div className="form-group"><label className="form-label" htmlFor="cand-stage">Stage</label>
+              <select id="cand-stage" className="form-select" value={stage} onChange={e => setStage(e.target.value as Candidate['interviewStatus'])}>
+                {(['New', 'Shortlisted', 'Interviewed', 'Offer Made', 'Rejected'] as const).map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div className="form-group"><label className="form-label" htmlFor="cand-rating">Rating</label>
+              <select id="cand-rating" className="form-select" value={rating} onChange={e => setRating(Number(e.target.value))}>
+                <option value={0}>Not rated</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} / 5</option>)}
+              </select>
+            </div>
+          </div>
           <div className="form-group"><label className="form-label">Interview Date</label><input className="form-input" type="date" value={interviewDate} onChange={e => setInterviewDate(e.target.value)} /></div>
-          <div className="form-group"><label className="form-label">Feedback</label><textarea className="form-input" rows={2} value={feedback} onChange={e => setFeedback(e.target.value)} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="cand-feedback">Feedback</label><textarea id="cand-feedback" className="form-input" rows={2} value={feedback} onChange={e => setFeedback(e.target.value)} /></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe in detail" /></div>
           <FileUpload files={files} setFiles={setFiles} maxFiles={30} color="#005172" />
-          <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary">Add Candidate</Button></div>
+          <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={saving}>{saving ? 'Saving…' : original ? 'Save Candidate' : 'Add Candidate'}</Button></div>
         </form>
       </div>
     </div>

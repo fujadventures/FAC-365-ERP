@@ -166,8 +166,8 @@ describe('HR Module with server-shaped rows', () => {
     }]));
     window.history.pushState({}, '', '/hr/recruitment');
     render(<HR />);
-    expect(screen.getByText('Senior Marketing Executive')).toBeInTheDocument();
-    expect(screen.getByRole('table')).toHaveTextContent('2026-06-01');
+    expect(screen.getByRole('cell', { name: 'Senior Marketing Executive' })).toBeInTheDocument();
+    expect(screen.getByRole('table')).toHaveTextContent('1 Jun 2026');
   });
 
   it('lists a payroll row whose month arrives as text and whose department is unstored', () => {
@@ -547,6 +547,27 @@ describe('HR stores that used to live in one browser', () => {
     await open('/hr/users?legacy=1');
     expect(await screen.findByText('Zara Pilot live account')).toBeInTheDocument();
     expect(screen.getByText('1 accounts in the directory')).toBeInTheDocument();
+  });
+
+  it('shows the accounts, not the positions, on the Users page', async () => {
+    await open('/hr/users');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Users & Departments' })).toBeInTheDocument();
+    expect(await screen.findByText('Zara Pilot live account')).toBeInTheDocument();
+    expect(screen.queryByText('Workforce & Pay Planning', { selector: 'h1' })).not.toBeInTheDocument();
+  });
+
+  it('keeps an edited candidate with interview date, feedback and rating on the server', async () => {
+    server.job_postings = [{ id: 'J1', title: 'Dive Guide', department: 'Marine Ops', type: 'Full-time', openings: 2, status: 'Open', postedDate: '2026-12-01', requiredSkills: ['PADI'] }];
+    server.candidates = [{ id: 'CAN-001', jobId: 'J1', name: 'Omar Test', email: 'omar@example.test', interviewStatus: 'New', appliedDate: '2026-12-05', _version: 2 }];
+    await open('/hr/recruitment');
+    fireEvent.click(await screen.findByRole('tab', { name: /Candidates/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit candidate: Omar Test' }));
+    fireEvent.change(screen.getByLabelText('Stage'), { target: { value: 'Interviewed' } });
+    fireEvent.change(screen.getByLabelText('Rating'), { target: { value: '4' } });
+    fireEvent.change(screen.getByLabelText('Feedback'), { target: { value: 'Strong swimmer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Candidate' }));
+    await waitFor(() => expect(postsFor('candidates')).toHaveLength(1));
+    expect(postsFor('candidates')[0].rows[0]).toMatchObject({ id: 'CAN-001', jobId: 'J1', interviewStatus: 'Interviewed', rating: 4, feedback: 'Strong swimmer', appliedDate: '2026-12-05', _version: 2 });
   });
 
   it('names the person, the day and the hours in the attendance list', async () => {

@@ -1,6 +1,6 @@
 export type HrView = 'dashboard' | 'hr-dashboard' | 'employees' | 'documents' | 'attendance' | 'leave' | 'requests' | 'hr-requests'
   | 'approvals' | 'recruitment' | 'onboarding' | 'performance' | 'self-service' | 'payroll' | 'wps' | 'calendar'
-  | 'exec-dashboard' | 'my-budget' | 'users' | 'settings' | 'grievances' | 'announcements' | 'job-descriptions' | 'my-job';
+  | 'exec-dashboard' | 'my-budget' | 'users' | 'settings' | 'grievances' | 'announcements' | 'job-descriptions' | 'my-job' | 'workforce';
 
 export const HR_VIEWS: { id: HrView; label: string; icon: string }[] = [
   { id: 'dashboard',   label: 'HR Dashboard',        icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>' },
@@ -11,6 +11,7 @@ export const HR_VIEWS: { id: HrView; label: string; icon: string }[] = [
   { id: 'users',       label: 'Users & Departments',  icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="8" r="3"/><path d="M5 17c0-3 2-5 5-5s5 2 5 5"/><rect x="2" y="3" width="16" height="14" rx="2"/></svg>' },
   { id: 'documents',   label: 'Documents',            icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4"/><path d="M8 10h6M8 13h6"/></svg>' },
   { id: 'job-descriptions', label: 'Job Descriptions', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="14" height="16" rx="2"/><path d="M7 2v3h6V2"/><path d="M7 9h6M7 12h6M7 15h4"/></svg>' },
+  { id: 'workforce', label: 'Workforce & Pay Planning', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="7" y="2" width="6" height="4" rx="1"/><rect x="2" y="13" width="6" height="4" rx="1"/><rect x="12" y="13" width="6" height="4" rx="1"/><path d="M10 6v4M5 13v-3h10v3"/></svg>' },
   { id: 'my-job', label: 'My Job', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="16" height="11" rx="2"/><path d="M7 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M2 11h16"/></svg>' },
   { id: 'attendance',  label: 'Attendance',           icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="15" rx="2"/><path d="M2 7h16"/><path d="M6 1v4"/><path d="M14 1v4"/><path d="m7 13 2 2 4-4"/></svg>' },
   { id: 'leave',       label: 'Leave Management',     icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="15" rx="2"/><path d="M2 7h16"/><path d="M6 1v4"/><path d="M14 1v4"/><path d="m8 11 4 4"/><path d="m12 11-4 4"/></svg>' },
@@ -41,7 +42,7 @@ export interface HrViewGroup {
     stays on the "Human Resources" module row itself (as in Finance), so no
     screen appears twice. */
 export const HR_VIEW_GROUPS: HrViewGroup[] = [
-  { id: 'people-organization', label: 'People & Organization', icon: 'people', views: ['employees', 'users', 'documents', 'job-descriptions'] },
+  { id: 'people-organization', label: 'People & Organization', icon: 'people', views: ['employees', 'users', 'documents', 'job-descriptions', 'workforce'] },
   { id: 'time-attendance', label: 'Time & Attendance', icon: 'time', views: ['attendance', 'leave', 'calendar'] },
   { id: 'talent', label: 'Talent', icon: 'talent', views: ['recruitment', 'onboarding', 'performance'] },
   { id: 'requests-self-service', label: 'Requests & Self-Service', icon: 'service', views: ['requests', 'hr-requests', 'grievances', 'approvals', 'self-service', 'my-job'] },
@@ -74,6 +75,7 @@ const HR_VIEW_SLUGS: Record<HrView, string> = {
   announcements: 'announcements',
   'job-descriptions': 'job-descriptions',
   'my-job': 'my-job',
+  workforce: 'workforce',
 };
 
 export const hrViewHref = (view: HrView) => '/hr' + (HR_VIEW_SLUGS[view] ? '/' + HR_VIEW_SLUGS[view] : '');

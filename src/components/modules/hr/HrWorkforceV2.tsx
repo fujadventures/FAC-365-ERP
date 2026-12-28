@@ -12,7 +12,7 @@ export default function HrWorkforceV2({ employees }: { employees: Employee[] }) 
   const rows = useMemo<Row[]>(() => (employees || []).map((e, i) => ({
     id: String(e.id || i),
     position: e.role || (e as any).designation || '—',
-    code: `POS-${String(i + 1).padStart(3, '0')}`,
+    code: '—',
     department: e.dept || '—',
     grade: (e as any).grade || '—',
     holder: e.name || '—',
@@ -26,6 +26,7 @@ export default function HrWorkforceV2({ employees }: { employees: Employee[] }) 
     crumb: 'Workforce & Pay Planning',
     home: { label: 'HR', href: '/hr' },
     icon: 'user',
+    detailTitle: r => r.position,
     listTitle: 'Positions',
     listSub: 'Click a row to open it',
     columns: [
@@ -41,8 +42,8 @@ export default function HrWorkforceV2({ employees }: { employees: Employee[] }) 
     kpis: rs => [
       { label: 'Approved positions', value: String(rs.length), note: 'Total positions', tone: 'ok' as const, icon: 'check' as const },
       { label: 'Vacant', value: String(rs.filter(r => r.status === 'Vacant').length), note: 'No holder', tone: 'at' as const, icon: 'alert' as const },
-      { label: 'Salary review pool', value: 'Not set', note: 'Configure in settings', tone: 'nu' as const, icon: 'wallet' as const },
-      { label: 'Key roles with a ready successor', value: '0', note: 'Not tracked', tone: 'at' as const, icon: 'user' as const },
+      { label: 'Salary review pool', value: '—', note: 'Not recorded yet', tone: 'nu' as const, icon: 'wallet' as const },
+      { label: 'Key roles with a ready successor', value: '—', note: 'Not recorded yet', tone: 'at' as const, icon: 'user' as const },
     ],
     tabs: [
       { label: 'Positions', match: () => true },

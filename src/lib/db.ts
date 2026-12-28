@@ -1828,6 +1828,10 @@ export function ensureHRSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'candidates', 'cvData', 'TEXT');
   addColumnIfMissing(db, 'candidates', 'interviewStatus', 'TEXT');
   addColumnIfMissing(db, 'candidates', 'description', 'TEXT');
+  // The candidate form always sent these three; without a column they were dropped silently.
+  addColumnIfMissing(db, 'candidates', 'feedback', 'TEXT');
+  addColumnIfMissing(db, 'candidates', 'rating', 'REAL');
+  addColumnIfMissing(db, 'candidates', 'files', 'TEXT'); // JSON: Attachment[]
 }
 
 /* ═════════════════════════════════════════════════════════════════════════════════

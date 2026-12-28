@@ -77,7 +77,7 @@ export default function HrLeaveV2({ requests, balances, employees = [], events =
             value: (e: Employee) => balances?.[e.id]?.[k][part] ?? '—',
           }))),
         ]}
-        action={onSetBalance ? { label: 'Set entitlement', show: e => !ownEmpIds.map(String).includes(String(e.id)), run: e => onSetBalance(e.id) } : undefined} />
+        actions={onSetBalance ? [{ label: 'Set entitlement', show: e => !ownEmpIds.map(String).includes(String(e.id)), run: e => onSetBalance(e.id) }] : undefined} />
     </>
   );
 

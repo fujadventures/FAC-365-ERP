@@ -62,7 +62,7 @@ function DayTable({ book, date, tools, onEdit, canEdit }: { book: Book; date: st
         { label: 'Overtime', value: d => span(hours(d.overtimeMinutes)) },
         { label: 'Status', value: d => d.displayStatus, tone: d => TONE[d.status] ?? 'nu' },
       ]}
-      action={onEdit ? { label: 'Correct', show: d => canEdit(d.empId), run: d => onEdit(draftOf(d)) } : undefined} />
+      actions={onEdit ? [{ label: 'Correct', show: d => canEdit(d.empId), run: d => onEdit(draftOf(d)) }] : undefined} />
   );
 }
 const draftOf = (d: DayDetail): AttendanceDraft => ({ empId: d.empId, date: d.date, checkIn: d.checkIn, checkOut: d.pendingCheckout ? '' : d.checkOut, recorded: !!d.recordId });
