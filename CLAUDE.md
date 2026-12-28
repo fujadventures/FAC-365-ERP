@@ -65,7 +65,9 @@ The ERP itself is Next.js 16 (React + TypeScript). The approved HTML is brought 
 
 - Never delete data or reset the database without the owner's explicit permission.
 - Test writes go to a copy of the database, never the live `data/erp.db`.
-- Deploying to live (`.\run-erp-3404.ps1 -Rebuild`) needs the owner's OK each time. Back up
+- Deploying to live (`.\run-erp-3404.ps1 -Rebuild`) needs the owner's OK each time. The one
+  exception is the ERP Updater, which puts a checked version live by itself between 22:00 and 06:00 (owner's
+  decision, 2026-12-28), so push to `pc-backup-llgaxc` only with the owner's OK. Back up
   `data/erp.db` to `data/backups/pre-deploy-<date><letter>/` first.
 - Do not modify `design-mockups/prototype/`. Commit only when asked; never commit `.env`, databases,
   logs or temp files.

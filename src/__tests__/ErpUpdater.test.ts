@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backupName, checkEnv, failedTests, openWork, pickCandidate, privateFiles, readState, round, rowProblems, saveState } from '../../scripts/erp-updater.mjs';
+import { backupName, checkEnv, failedTests, openWork, pickCandidate, privateFiles, quietHour, readState, round, rowProblems, saveState } from '../../scripts/erp-updater.mjs';
 
 // Real git round tests take well over the repo's 20s default on Windows.
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
@@ -60,7 +60,9 @@ describe('ERP updater round', () => {
     check: vi.fn(async () => ({ tests: '0', known: ['old'] })), ask: vi.fn(async () => true), notice: vi.fn(async (_text: string) => {}),
     backup: vi.fn(async () => 'backup-folder'), launch: vi.fn(async (_rebuild: boolean) => {}), healthy: vi.fn(async () => ''), restoreBuild: vi.fn(async () => {}), ...over,
   });
-  const day = { clock: () => new Date(2027, 0, 5, 10) };
+  // The owner pressed ERP Update during the day.
+  const day = { now: true, clock: () => new Date(2027, 0, 5, 10) };
+  const at = (hour: number) => ({ clock: () => new Date(2027, 0, 5, hour) });
   const head = () => git(live, 'rev-parse', 'HEAD');
 
   beforeEach(() => {
@@ -80,7 +82,7 @@ describe('ERP updater round', () => {
 
   it('does nothing when nothing is new', async () => {
     const d = deps();
-    expect(await round(cfg, d, day)).toBe('none');
+    expect(await round(cfg, d, at(10))).toBe('none');
     expect(d.notice).not.toHaveBeenCalled();
   });
   it('checks, asks, backs up, goes live and sends the PC branch to GitHub', async () => {
@@ -94,23 +96,52 @@ describe('ERP updater round', () => {
     expect(git(path.join(dir, 'hub'), 'rev-parse', 'pc')).toBe(sha);
     expect(await round(cfg, d, day)).toBe('none');
   });
+  it('checks by day without a window and goes live by itself at night', async () => {
+    const sha = commit(cloud, 'src/a.ts', '2', 'New'); push();
+    const d = deps();
+    expect(await round(cfg, d, at(10))).toBe('tonight');
+    expect(head()).toBe(first);
+    expect(d.notice).not.toHaveBeenCalled();
+    expect(await round(cfg, d, at(22))).toBe('live');
+    expect(d.ask).not.toHaveBeenCalled();
+    expect(d.check).toHaveBeenCalledTimes(1);
+    expect(d.backup).toHaveBeenCalledTimes(1);
+    expect(head()).toBe(sha);
+    expect([5, 6, 21, 22, 0].map(quietHour)).toEqual([true, false, false, true, true]);
+  });
+  it('keeps the old version when a night update fails its check or does not open', async () => {
+    commit(cloud, 'src/a.ts', '2', 'Broken'); push();
+    const bad = deps({ check: vi.fn(async () => ({ problem: 'Build' })) });
+    expect(await round(cfg, bad, at(22))).toBe('failed');
+    expect(bad.launch).not.toHaveBeenCalled();
+    commit(cloud, 'src/a.ts', '3', 'Does not open'); push();
+    let opened = 0;
+    expect(await round(cfg, deps({ healthy: vi.fn(async () => (opened++ ? '' : 'no answer')) }), at(23))).toBe('put back');
+    expect(readState(cfg).live).toBe(first);
+  });
+  it('asks at any hour when the owner turned the automatic update off', async () => {
+    commit(cloud, 'src/a.ts', '2', 'New'); push();
+    const d = deps({ ask: vi.fn(async () => false) });
+    expect(await round({ ...cfg, auto: false }, d, at(22))).toBe('later');
+    expect(d.ask).toHaveBeenCalledTimes(1);
+  });
   it('changes nothing on No, waits four hours, and does not check again', async () => {
     commit(cloud, 'src/a.ts', '2', 'New'); push();
     const d = deps({ ask: vi.fn(async () => false) });
     expect(await round(cfg, d, day)).toBe('later');
     expect(head()).toBe(first);
     expect(d.backup).not.toHaveBeenCalled();
-    expect(await round(cfg, d, day)).toBe('waiting');
-    expect(await round(cfg, d, { clock: () => new Date(2027, 0, 5, 15) })).toBe('later');
+    expect(await round(cfg, d, at(10))).toBe('waiting');
+    expect(await round(cfg, d, { now: true, ...at(15) })).toBe('later');
     expect(d.check).toHaveBeenCalledTimes(1);
   });
   it('never asks about a version that failed its check, and says so once', async () => {
     commit(cloud, 'src/a.ts', '2', 'Broken'); push();
     const d = deps({ check: vi.fn(async () => ({ problem: 'Build' })) });
     expect(await round(cfg, d, day)).toBe('failed');
-    expect(await round(cfg, d, day)).toBe('waiting');
+    expect(await round(cfg, d, at(10))).toBe('waiting');
     expect(d.ask).not.toHaveBeenCalled();
-    expect(d.notice).toHaveBeenCalledTimes(1);
+    expect(d.notice.mock.calls.filter(([text]) => text.includes('Build'))).toHaveLength(1);
     expect(head()).toBe(first);
   });
   it('stops at uncommitted work, new packages, missing rights and at night', async () => {
@@ -149,7 +180,7 @@ describe('ERP updater round', () => {
     expect(git(live, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('pc');
     expect(head()).toBe(sha);
     expect(readState(cfg).live).toBe(first);
-    expect(await round(cfg, d, day)).toBe('waiting');
+    expect(await round(cfg, d, at(10))).toBe('waiting');
   });
   it('copies the old build back when a rebuild fails too', async () => {
     commit(cloud, 'src/a.ts', '2', 'New'); push();
@@ -162,11 +193,11 @@ describe('ERP updater round', () => {
     fs.writeFileSync(path.join(live, '.env.local'), 'TOKEN_SECRET=very-long-secret\n');
     const ok = commit(live, 'src/b.ts', 'b', 'PC work');
     const d = deps({ ask: vi.fn(async () => false) });
-    await round(cfg, d, day);
+    await round(cfg, d, at(10));
     expect(git(path.join(dir, 'hub'), 'rev-parse', 'pc')).toBe(ok);
     commit(live, 'src/c.ts', 'const s = "very-long-secret"', 'Oops');
     commit(live, 'src/c.ts', 'const s = 1', 'Removed, still in the history');
-    await round(cfg, d, day);
+    await round(cfg, d, at(10));
     expect(git(path.join(dir, 'hub'), 'rev-parse', 'pc')).toBe(ok);
     expect(d.notice.mock.calls.at(-1)![0]).toContain('TOKEN_SECRET');
     expect(d.notice.mock.calls.at(-1)![0]).not.toContain('very-long-secret');

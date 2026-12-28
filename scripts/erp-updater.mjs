@@ -1,6 +1,6 @@
 /**
  * ERP Updater: brings a new version from GitHub to this PC, checks it away from the live ERP,
- * asks the owner once, and only then makes it live. How it works: docs/erp-updater.md
+ * and makes it live by itself at night, or at once when the owner says Yes. How it works: docs/erp-updater.md
  *
  *   node erp-updater.mjs           one round (the scheduled task runs this every 15 minutes)
  *   node erp-updater.mjs --now     one round at once, and always say how it ended (desktop shortcut)
@@ -31,6 +31,9 @@ export function pickCandidate({ head, remote, live, headInRemote, remoteInHead }
   if (!sha) return { stop: 'diverged' };
   return sha === live ? { none: true } : { sha };
 }
+
+/** Hours when nobody works in the ERP: a checked version goes live without a question. */
+export const quietHour = hour => hour >= 22 || hour < 6;
 
 /** Changes on this PC that a build would pick up although nobody committed them. `raw` is `git status --porcelain -z`. */
 export function openWork(raw) {
@@ -98,7 +101,7 @@ const SAY = {
   rights: () => 'Live ERP server Windows-ന്റെ system account-ലാണ് ഓടുന്നത്. Updater-ന് അത് നിർത്താൻ അനുമതിയില്ല.\n\nClaude-നോട് പറയുക: "install-erp-updater.ps1 -Elevated ഓടിക്കൂ".',
   disk: gb => `D: drive-ൽ സ്ഥലം കുറവാണ് (${gb} GB). കുറഞ്ഞത് 8 GB വേണം.`,
   failed: (sha, why) => `പുതിയ update (${short(sha)}) പരിശോധനയിൽ പരാജയപ്പെട്ടു. Live ERP മാറിയിട്ടില്ല.\n\n${why}\n\nഇതിന്റെ ചിത്രം Claude-ന് അയയ്ക്കുക.`,
-  ask: (titles, tests) => `പുതിയ ERP update തയ്യാർ. പരിശോധന എല്ലാം ശരിയായി.\n\n${titles.slice(0, 8).map(t => `•  ${t}`).join('\n')}${titles.length > 8 ? `\n•  … (${titles.length})` : ''}\n\nTests: പുതിയ പരാജയം ഇല്ല (${tests})\nDatabase copy: രേഖകൾ കുറഞ്ഞിട്ടില്ല\n\nYes: backup എടുത്ത് ഇപ്പോൾ live ആക്കും. ERP കുറച്ചു മിനിറ്റ് കിട്ടാതിരിക്കാം.\nNo: 4 മണിക്കൂർ കഴിഞ്ഞ് വീണ്ടും ചോദിക്കും.\n\nഇപ്പോൾ live ആക്കട്ടെ?`,
+  ask: (titles, tests) => `പുതിയ ERP update തയ്യാർ. പരിശോധന എല്ലാം ശരിയായി.\n\n${titles.slice(0, 8).map(t => `•  ${t}`).join('\n')}${titles.length > 8 ? `\n•  … (${titles.length})` : ''}\n\nTests: പുതിയ പരാജയം ഇല്ല (${tests})\nDatabase copy: രേഖകൾ കുറഞ്ഞിട്ടില്ല\n\nYes: backup എടുത്ത് ഇപ്പോൾ live ആക്കും. ERP കുറച്ചു മിനിറ്റ് കിട്ടാതിരിക്കാം.\nNo: ഇപ്പോൾ വേണ്ട. രാത്രി 10-ന് ശേഷം താനേ live ആകും.\n\nഇപ്പോൾ live ആക്കട്ടെ?`,
   moved: () => 'പരിശോധനയ്ക്ക് ശേഷം PC-യിലെ code മാറി. അതുകൊണ്ട് live ആക്കിയില്ല. Updater വീണ്ടും പരിശോധിക്കും.',
   backup: why => `Backup എടുക്കാൻ കഴിഞ്ഞില്ല, അതുകൊണ്ട് live ആക്കിയില്ല. Live ERP മാറിയിട്ടില്ല.\n\n${why}`,
   done: (sha, dir) => `പുതിയ ERP live ആയി (${short(sha)}).\n\nBackup: ${dir}\n\nപഴയ പേജ് കണ്ടാൽ Ctrl + F5 അമർത്തുക.`,
@@ -108,8 +111,8 @@ const SAY = {
   push: () => 'PC-യിലെ commit GitHub-ലേക്ക് അയയ്ക്കാൻ കഴിഞ്ഞില്ല. Claude-നോട് പറയുക.',
   night: () => 'രാത്രി 12 മുതൽ 5 വരെ updater പരിശോധിക്കില്ല. രാവിലെ 5-ന് ശേഷം നോക്കുക.',
   offline: () => 'GitHub-ലേക്ക് എത്താൻ കഴിഞ്ഞില്ല. Internet നോക്കുക.',
-  started: () => 'പുതിയ update കിട്ടി. പരിശോധന തുടങ്ങി, കുറച്ചു സമയം എടുക്കും. തീർന്നാൽ live ആക്കട്ടെ എന്ന് ചോദിക്കും.',
-  busy: () => 'Updater ഇപ്പോൾ പരിശോധന നടത്തുകയാണ്. തീർന്നാൽ താനേ ചോദിക്കും.',
+  started: () => 'പുതിയ update കിട്ടി. പരിശോധന തുടങ്ങി, കുറച്ചു സമയം എടുക്കും. തീർന്നാൽ live ആക്കട്ടെ എന്ന് ചോദിക്കും. രാത്രി 10-ന് ശേഷമാണെങ്കിൽ ചോദിക്കാതെ live ആകും.',
+  busy: () => 'Updater ഇപ്പോൾ പണിയിലാണ്. രാത്രി 10-ന് ശേഷം update താനേ live ആകും. ഇപ്പോൾ തന്നെ വേണമെങ്കിൽ കുറച്ചു കഴിഞ്ഞ് ERP Update വീണ്ടും അമർത്തുക.',
   none: () => 'പുതിയ update ഇല്ല. Live ERP ഏറ്റവും പുതിയതാണ്.',
 };
 
@@ -191,8 +194,12 @@ export async function round(cfg, deps, { now = false, clock = () => new Date() }
     save({ ready: { sha, tests: result.tests, known: result.known }, failed: undefined });
   }
 
+  // `"auto": false` in config.json brings the question back for every update.
+  const auto = cfg.auto !== false, quiet = auto && quietHour(clock().getHours());
+  if (auto && !quiet && !now) return end('tonight');
   const titles = git('log', '--no-merges', '--format=%s', `${state.live}..${sha}`).split('\n').filter(Boolean);
-  if (!await deps.ask(SAY.ask(titles, state.ready.tests))) { save({ later: { sha, until: clock().getTime() + 240 * MIN } }); return end('later'); }
+  if (quiet) deps.log(`going live by itself: ${short(sha)}`);
+  else if (!await deps.ask(SAY.ask(titles, state.ready.tests))) { save({ later: { sha, until: clock().getTime() + 240 * MIN } }); return end('later'); }
 
   // Hours may have passed since the check: go live only with exactly what was checked.
   if (git('rev-parse', 'HEAD').trim() !== head || git('rev-parse', '--abbrev-ref', 'HEAD').trim() !== branch || open().length) return end('moved', SAY.moved());
