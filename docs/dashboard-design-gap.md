@@ -190,3 +190,22 @@ The owner approved 3 images. This replaces the order decided earlier the same da
 - `src/lib/dept-dash/today.ts`: `awayToday` (approved leave, never its kind, managers only) and `decidedBy` (approval ledger, this week from Monday, by department).
 - "Overdue" in the card follows the ERP's own rule for each item, as the red dots do.
 - Phone: the bar at the top starts after the menu button, New Request shows its plus sign only, two boxes of the olive card stand side by side.
+
+## The General Manager's Home (28 December 2026)
+
+The owner approved 2 pictures (computer and phone). Only the organisation accounts see it; department managers and unit heads keep their Home.
+
+| Part | Where it comes from |
+|---|---|
+| Headline and note | The figures below it; written by rule, no AI |
+| 8 figures: visitors, sites open, rangers on duty, missions, incidents, events in 7 days, budget, cash | Destinations, Exploration, Events, `approvedMoney` and the finance ledger |
+| Needs you now | Serious incidents, late teams, events of the week without a permit, then the reader's own approvals |
+| Out in the field, Next 7 days | Teams, rangers on duty, running events; the dates of every department without the daily work of one desk |
+| Every department | The same builders as the department dashboards (`deptData`), so the figures cannot differ |
+| Requests, budget and orders | The Home of before, closed under **Show**; nothing was removed |
+
+- Code: `src/lib/dept-dash/centre.ts` (pure rules), `centre-source.ts` (reads), `/api/dashboard/centre`, `src/components/ui/CentreToday.tsx`. If the route fails, the older Home is shown.
+- States: **Act now** (serious incident, late team, missing permit, system down), **Watch** (an alert, a late date, overspent budget), **No data yet** (no figures at all) or **No new data** (nobody of the department saved anything for more than 3 days), **On track**.
+- A figure nobody entered is "—" with the reason, never 0. The picture had a visitor target and a budget plan for the day; the ERP keeps neither, so the page shows the same weekday last week and the share of the year that has passed.
+- The kind of a leave is not shown in the department lines.
+- Fixed on the way: an event plan "Not Submitted" was counted as waiting for approval on the Events dashboard.

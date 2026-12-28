@@ -7,6 +7,8 @@ import { navigateTo } from '@/lib/erp-routes';
 import { CALENDARS, canOpen } from '@/lib/can-open';
 import { DEPT_HOME } from './DeptHome';
 import { ICONS } from './DeptParts';
+import CentreToday from './CentreToday';
+import type { CentreData } from '@/lib/dept-dash/centre';
 import DecisionDialog, { RESULT_AR, type Deciding } from './DecisionDialog';
 import { keepNames } from '@/i18n/sentence-case';
 import type { FeedItem } from '@/lib/workspace-server';
@@ -62,7 +64,7 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
   const t = (en: string, a: string) => (ar ? a : en);
   const me = currentUser?.username || '';
   const myName = currentUser?.name || '';
-  useMemo(() => keepNames([myName]), [myName]); // a person's name keeps its capitals in headings
+  useMemo(() => keepNames([myName, 'Fujairah Adventures']), [myName]); // a person's name keeps its capitals in headings
   const myDept = currentUser?.dept || '';
 
   const work = useWorkspace('planner', NO_WORK);
@@ -76,6 +78,10 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
   const [deciding, setDeciding] = useState<Deciding | null>(null);
   const [said, setSaid] = useState('');
   const [reload, setReload] = useState(0);
+  // The whole centre today. While it cannot be read, the page keeps its older top.
+  const [centre, setCentre] = useState<CentreData | null>(null);
+  const [centreError, setCentreError] = useState(false);
+  const [details, setDetails] = useState(false);
 
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(id); }, []);
   useEffect(() => {
@@ -88,6 +94,17 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload]);
+  useEffect(() => {
+    if (!canSeeCentre) return;
+    let live = true;
+    fetch('/api/dashboard/centre', { credentials: 'same-origin', cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then(d => { if (!Array.isArray(d?.depts)) throw new Error('No centre data'); if (live) { setCentre(d); setCentreError(false); } })
+      .catch(() => { if (live) setCentreError(true); });
+    return () => { live = false; };
+  }, [reload, canSeeCentre]);
+  // The page may stand open on a desk all day.
+  useEffect(() => { if (!canSeeCentre) return; const id = setInterval(() => { if (!document.hidden) setReload(x => x + 1); }, 5 * 60000); return () => clearInterval(id); }, [canSeeCentre]);
   const refresh = useCallback(() => { setNow(new Date()); setReload(x => x + 1); void work.reload(); }, [work.reload]);
 
   const v = useMemo(() => {
@@ -221,9 +238,44 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
   const C = 2 * Math.PI * 60; let acc = 0;
   const poMax = Math.max(1, ...(home?.pos.monthly || [0]));
 
+  const answered = (<>
+    {said && <p className="h-past" role="status">{said}</p>}
+    {deciding && <DecisionDialog key={deciding.go} item={deciding} ar={ar} onClose={() => setDeciding(null)} onOpen={go}
+      onDone={result => { setSaid(`${t(result, RESULT_AR[result])}: ${deciding.title}`); setDeciding(null); refresh(); }} />}
+    {others.length > 0 && <button type="button" className="h-link" onClick={() => go('/planner')}>{ar ? `و${others.length} في مهامي (طلب وقت إضافي أو طلب قديم)` : `${others.length} more in My tasks (more time, or an older request)`}</button>}
+  </>);
+  const lines = decisions.map(item => {
+    const title = clean(item.title), meta = [item.more, item.from, item.asked].filter(Boolean).join(' · ');
+    return { key: item.id, title, meta, ...(item.decide ? { action: t('Decide', 'قرّر'), run: () => { setSaid(''); setDeciding({ title, meta, go: item.url, decide: item.decide! }); } } : { action: t('Review', 'مراجعة'), run: () => go(item.url) }) };
+  });
+  const whole = canSeeCentre && scope === 'centre';
+  const top = whole && !!centre;
+  const clock = centre ? new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dubai' }).format(new Date(centre.at)) : '';
+  const head = top || (whole && !centreError);
+
   return (
     <div className="h360" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'}>
+      {head && (
+        <header className="h-head g-head">
+          <div>
+            <h1>{t('Fujairah Adventures today', 'الفجيرة للمغامرات اليوم')}</h1>
+            <p className="h-sub">{dateLine}{centre && <> · {t(`Updated ${clock}`, `آخر تحديث ${clock}`)} · <button type="button" className="h-link" onClick={refresh}>{t('Refresh', 'تحديث')}</button></>}</p>
+          </div>
+        </header>
+      )}
+      {head && !centre && <p className="h-mute" role="status">{t('Loading the departments…', 'جارٍ تحميل الوحدات…')}</p>}
+      {top && centreError && <p className="h-err" role="alert">{t(`The figures could not be updated. These are from ${clock}.`, `تعذّر تحديث الأرقام. هذه من ${clock}.`)} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
+      {top && work.error && <p className="h-err" role="alert">{work.error} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
+      {top && <CentreToday data={centre} ar={ar} go={go} waiting={known ? lines : null} said={answered} onAll={canOpen(currentUser, 'approvals-inbox') ? () => go('approvals-inbox') : undefined} />}
+      {top && (
+        <article className="h-card h-bare"><header className="h-nh"><h2>{t('Requests, budget and orders', 'الطلبات والميزانية والأوامر')}</h2>
+          {v.late.length > 0 && <span className="h-pill h-redp g-late">{t(`${v.late.length} overdue`, `${v.late.length} متأخر`)}</span>}
+          <span className="h-mute">{t('My work and quick actions, requests by week, time to approve, orders by month, budget by department', 'عملي والإجراءات السريعة، الطلبات حسب الأسبوع، زمن الاعتماد، الأوامر حسب الشهر، الميزانية حسب الوحدة')}</span>
+          <button type="button" className="h-link" aria-expanded={details} onClick={() => setDetails(x => !x)}>{details ? t('Hide', 'إخفاء') : t('Show', 'عرض')}</button></header></article>
+      )}
+      {(!head || (top && details)) && (<>
       {/* Greeting */}
+      {!top && (
       <header className="h-head">
         <div>
           <h1>{t('Welcome back', 'مرحبًا بعودتك')}{myName ? (ar ? '، ' : ', ') + myName : ''}</h1>
@@ -231,6 +283,7 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
         </div>
         <p className="h-asof">{t(`Data as of today ${asOf}, from records in the system`, `البيانات حتى اليوم ${asOf}، من سجلات النظام`)}</p>
       </header>
+      )}
       <div className="h-ctl" role="toolbar" aria-label={t('Dashboard filters and actions', 'عوامل التصفية والإجراءات')}>
         <label className="h-fld"><span>{t('Reporting period', 'فترة التقرير')}</span>
           <select className="h-btn" value={period} onChange={e => setPeriod(e.target.value as any)}>
@@ -303,16 +356,11 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
         <article className="h-card">
           <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2>{known && <span className="h-pill h-amb">{ar ? `${nMe} بانتظارك` : `${nMe} waiting`}</span>}{canOpen(currentUser, 'approvals-inbox') && <button type="button" className="h-link" onClick={() => go('approvals-inbox')}>{t('All approvals', 'كل الاعتمادات')}</button>}</header>
           {decisions.length === 0 ? <p className="h-mute">{known ? t('Nothing is waiting for a decision.', 'لا يوجد ما ينتظر قرارًا.') : work.error ? '—' : t('Loading…', 'جارٍ التحميل…')}</p> : (
-            <ul className="h-dl">{decisions.slice(0, 5).map(item => (
-              <li key={item.id}><span className="h-dot h-d-amb" aria-hidden="true" /><div><b>{clean(item.title)}</b><em>{[item.more, item.from, item.asked].filter(Boolean).join(' · ')}</em></div>{item.decide
-                ? <button type="button" className="h-wb" aria-label={`${t('Decide', 'قرّر')}: ${clean(item.title)}`} onClick={() => { setSaid(''); setDeciding({ title: clean(item.title), meta: [item.more, item.from, item.asked].filter(Boolean).join(' · '), go: item.url, decide: item.decide! }); }}>{t('Decide', 'قرّر')}</button>
-                : <button type="button" className="h-wb" aria-label={`${t('Review', 'مراجعة')}: ${clean(item.title)}`} onClick={() => go(item.url)}>{t('Review', 'مراجعة')}</button>}</li>
+            <ul className="h-dl">{lines.slice(0, 5).map(item => (
+              <li key={item.key}><span className="h-dot h-d-amb" aria-hidden="true" /><div><b>{item.title}</b><em>{item.meta}</em></div><button type="button" className="h-wb" aria-label={`${item.action}: ${item.title}`} onClick={item.run}>{item.action}</button></li>
             ))}</ul>
           )}
-          {said && <p className="h-past" role="status">{said}</p>}
-          {deciding && <DecisionDialog key={deciding.go} item={deciding} ar={ar} onClose={() => setDeciding(null)} onOpen={go}
-            onDone={result => { setSaid(`${t(result, RESULT_AR[result])}: ${deciding.title}`); setDeciding(null); refresh(); }} />}
-          {others.length > 0 && <button type="button" className="h-link" onClick={() => go('/planner')}>{ar ? `و${others.length} في مهامي (طلب وقت إضافي أو طلب قديم)` : `${others.length} more in My tasks (more time, or an older request)`}</button>}
+          {!top && answered}
         </article>
 
         <article className="h-card">
@@ -472,6 +520,7 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
             <p className="h-def">{t('Indicator cards are not approved yet. They appear here with real figures once the Strategic Planning & Performance Office approves them. No figure is shown before then.', 'لم تُعتمد بطاقات المؤشرات بعد. تظهر هنا بأرقامها الفعلية فور اعتمادها من مكتب التخطيط الاستراتيجي والأداء، ولا يُعرض أي رقم قبل ذلك.')}</p></div>
         </article>
       </section>
+      </>)}
     </div>
   );
 }

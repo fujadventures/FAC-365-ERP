@@ -20,7 +20,8 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
   const byId = new Map(events.map(e => [str(e.id), e]));
   const upcomingEv = events.filter(e => !DONE.test(str(e.status)) && day(e.startDate) >= today).sort((a, b) => day(a.startDate).localeCompare(day(b.startDate)));
   const thisMonth = events.filter(e => day(e.startDate).startsWith(ym) || day(e.endDate).startsWith(ym));
-  const waiting = events.filter(e => is(e.approvalStatus, /pending|submitted|review/i));
+  // "Not Submitted" is a plan nobody has sent yet.
+  const waiting = events.filter(e => is(e.approvalStatus, /pending|submitted|review/i) && !is(e.approvalStatus, /^not /i));
 
   const miles = read('event_milestones', ['id', 'eventId', 'title', 'dueDate', 'status', 'owner'])
     .filter(m => byId.has(str(m.eventId)) && !is(m.status, /^(completed?|done|closed|cancel+ed)$/i));

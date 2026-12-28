@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const erp: any = {
   currentUser: { username: 'admin', name: 'Super Admin', role: 'Super Admin', dept: 'Management' },
@@ -32,7 +32,7 @@ describe('HomeDashboard', () => {
   });
 
   it('greets with the full name, not just the first word', () => {
-    render(<HomeDashboard canSeeCentre />);
+    render(<HomeDashboard canSeeCentre={false} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome back, Super Admin');
   });
 
@@ -60,5 +60,40 @@ describe('HomeDashboard', () => {
     render(<HomeDashboard canSeeCentre={false} />);
     await waitFor(() => expect(screen.getByText('Post-event report')).toBeTruthy());
     expect(screen.queryByText('Departments at a glance')).toBeNull();
+  });
+
+  describe('for the General Manager', () => {
+    const L = (en: string) => ({ en, ar: en });
+    const unit = (id: string, state: string, pill: string) => ({ id, name: L(id), state, pill: L(pill), line: L(`${id} line`), go: `/${id}`, figures: [{ value: '3', label: L('Open') }], now: [], late: [{ key: 'l', tone: 'red', title: L('Late thing'), meta: L('26 Dec') }], lateCount: 7, next: [], waits: [], waitCount: 0, last: '2026-12-18' });
+    const centre = {
+      at: '2026-12-19T09:00:00Z', today: '2026-12-19', headline: L('5 of 6 sites are open.'), note: L('Note.'), main: null, field: [], week: Array.from({ length: 6 }, (_, i) => ({ key: `w${i}`, tone: 'gry', title: L(`Date ${i}`), meta: L('x') })),
+      urgent: [{ key: 'u', tone: 'red', title: L('Medical'), meta: L('since 10:00'), go: '/destination/incidents' }], figures: [{ key: 'visitors', label: L('Visitors today'), value: null, meta: L('Not entered today'), color: '#005172', go: '/destination/sites' }],
+      depts: [unit('it', 'act', 'Act now'), unit('hr', 'ok', 'On track')],
+    };
+    beforeEach(() => { globalThis.fetch = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/centre') ? centre : url.includes('/api/workspace/pages') ? work : home), { status: 200 })) as any; });
+
+    it('opens with the centre and every department, and keeps the older page under Show', async () => {
+      render(<HomeDashboard canSeeCentre />);
+      await waitFor(() => expect(screen.getByText('5 of 6 sites are open.')).toBeTruthy());
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Fujairah Adventures today');
+      expect(screen.getByText('Not entered today').closest('button')!.textContent).toContain('—');
+      await waitFor(() => expect(screen.getByText('3 open')).toBeTruthy());
+      expect(screen.queryByText('Open work runway')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+      expect(screen.getByText('Open work runway')).toBeTruthy();
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    });
+    it('filters the departments and opens one in place', async () => {
+      render(<HomeDashboard canSeeCentre />);
+      const table = await screen.findByRole('table', { name: 'Departments today' });
+      fireEvent.click(within(table).getByRole('button', { name: 'More: it' }));
+      expect(within(table).getByText('Late (7)')).toBeTruthy();
+      expect(within(table).getByText('Last entry by the department: 18 Dec')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'On track 1' }));
+      expect(within(table).queryByText('it line')).toBeNull();
+      expect(within(table).getByText('hr line')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Show all 6' }));
+      expect(screen.getByText('Date 5')).toBeTruthy();
+    });
   });
 });
