@@ -1787,6 +1787,7 @@ export function ensureHRSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'leave_requests', 'description', 'TEXT');
   addColumnIfMissing(db, 'leave_requests', 'managerApproval', 'TEXT'); // JSON { by, date }
   addColumnIfMissing(db, 'leave_requests', 'hrReview', 'TEXT');        // JSON { by, date }
+  addColumnIfMissing(db, 'leave_requests', 'gmApproval', 'TEXT');      // JSON { by, date }, peak season only
   addColumnIfMissing(db, 'leave_requests', 'submittedBy', 'TEXT');
   addColumnIfMissing(db, 'leave_requests', 'submittedDate', 'TEXT');
   addColumnIfMissing(db, 'leave_requests', 'files', 'TEXT');

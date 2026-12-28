@@ -1,4 +1,5 @@
-import {hasOrganizationAccess,inDepartment} from '@/lib/access-policy';
+import {hasOrganizationAccess,inDepartment,isGeneralManager,isSystemAdministrator} from '@/lib/access-policy';
+import {isPeakLeave,PEAK_SEASON,waitsForGm} from '@/lib/leave-policy';
 /**
  * Server-side HR access policy for the generic `/api/data` bridge.
  *
@@ -37,6 +38,8 @@ export interface HrScope {
   teamEmpIds: string[];
   /** Own + team, the ids a non-admin may read or act on. */
   visibleEmpIds: string[];
+  /** The employee record of every active General Manager ('' when the account has none). */
+  gmOwners?: string[];
 }
 
 /**
@@ -71,7 +74,8 @@ const emailOf = (row: Record<string, unknown>) => String(row.email || '').trim()
 
 export async function resolveHrScope(actor: HrActor): Promise<HrScope> {
   const db = await getDb();
-  const accounts = mergeAccounts(queryAll(db, 'erp_users'));
+  const directory = queryAll(db, 'erp_users');
+  const accounts = mergeAccounts(directory);
   const employees = mergeEmployees(queryAll(db, 'employees'));
 
   const username = String(actor.username || '').toLowerCase();
@@ -98,6 +102,12 @@ export async function resolveHrScope(actor: HrActor): Promise<HrScope> {
     .filter(e => teamEmails.has(emailOf(e)) && !ownEmpIds.includes(String(e.id)))
     .map(e => String(e.id));
 
+  // The built-in list only fills gaps: an account that is no longer in the directory approves nothing.
+  const listed = new Set(directory.map(u => String(u.username || '').toLowerCase()));
+  const gmOwners = accounts
+    .filter(u => isGeneralManager(u) && String(u.status || 'Active') === 'Active' && (!listed.size || listed.has(String(u.username || '').toLowerCase())))
+    .map(u => String(employees.find(e => (emailOf(u) && emailOf(e) === emailOf(u)) || String(e.employeeId || '').toLowerCase() === String(u.username || '').toLowerCase())?.id ?? ''));
+
   const admin = isHrAdmin(actor);
   const money = isPayrollStaff(actor);
 
@@ -109,7 +119,26 @@ export async function resolveHrScope(actor: HrActor): Promise<HrScope> {
     ownEmpIds,
     teamEmpIds,
     visibleEmpIds: [...ownEmpIds, ...teamEmpIds],
+    gmOwners,
   };
+}
+
+/**
+ * Who gives the General Manager's answer on this employee's leave: the General
+ * Manager, never on their own request. An administrator stands in only when no
+ * other General Manager is left to decide it.
+ */
+export function decidesAsGm(scope: HrScope, empId: unknown): boolean {
+  const owner = String(empId ?? '');
+  if (owner && scope.ownEmpIds.map(String).includes(owner)) return false;
+  if (isGeneralManager(scope.actor)) return true;
+  return isSystemAdministrator(scope.actor) && (scope.gmOwners ?? []).every(id => !!id && id === owner);
+}
+
+/** The General Manager's signature is the server's to write: a screen can neither send one nor change it. */
+export function stampGmApproval(row: Record<string, unknown>, existing: Record<string, unknown> | null, by: string, date: string, note = '') {
+  delete row.gmApproval;
+  if (existing && waitsForGm(existing) && row.status === 'Approved') row.gmApproval = JSON.stringify({ by, date, ...(note ? { note } : {}) });
 }
 
 /* ───────────────────────────── table policy ───────────────────────────── */
@@ -236,6 +265,8 @@ const HR_ONLY_STATUS: Record<string, string[]> = {
   hr_doc_requests: ['HR Review', 'In Progress', 'Approved', 'Completed', 'Rejected', 'Closed'],
 };
 
+const GM_NEEDED = `Leave in the peak season (${PEAK_SEASON}) needs the General Manager's approval.`;
+
 export interface WriteCheck {
   table: string;
   incoming: Record<string, unknown>;
@@ -295,6 +326,7 @@ export function hrWriteDenial({ table, incoming, existing, scope }: WriteCheck):
   if (!flow) return null;
   const from = String(existing?.status ?? incoming.status ?? '');
   const to = String(incoming.status ?? from);
+  if (!existing && table === 'leave_requests' && to === 'Approved' && isPeakLeave(incoming) && !decidesAsGm(scope, raiseEmpId)) return GM_NEEDED;
   if (!existing) return ['Pending', 'Submitted', 'Draft'].includes(to) || hasOrganizationAccess(scope.actor)
     ? null
     : 'A new request must start as a submission; approvals happen through the workflow.';
@@ -312,6 +344,11 @@ export function hrWriteDenial({ table, incoming, existing, scope }: WriteCheck):
     return 'An approval stage is set by the requester’s manager or HR, not by its owner.';
   }
   if (!(flow[from] || []).includes(to)) return `A ${ROW_LABEL[table] || 'request'} cannot move from ${from} to ${to}.`;
+  /* The approved rule: leave in the peak season is finished by the General Manager, after HR. */
+  if (table === 'leave_requests' && to === 'Approved' && isPeakLeave(existing)) {
+    if (from !== 'HR Reviewed') return `${GM_NEEDED} HR reviews it first.`;
+    return decidesAsGm(scope, existing[owner]) ? null : GM_NEEDED;
+  }
   if ((HR_ONLY_STATUS[table] || []).includes(to) && !scope.isHrAdmin) return 'Only HR administration can take a request to the next HR stage.';
   /* Owning the row blocks every approval stage above. For other people's
      requests, management authority or HR administration may still act —
@@ -403,7 +440,7 @@ function hrComment(value: unknown): string {
 
 /** HR requests whose approval step follows out of office. */
 export const DELEGABLE_HR_TABLES = ['leave_requests', 'hr_service_requests', 'hr_doc_requests'];
-const OPEN_STAGES = ['Pending', 'Submitted', 'Manager Approved', 'HR Review', 'Manager Approval'];
+const OPEN_STAGES = ['Pending', 'Submitted', 'Manager Approved', 'HR Reviewed', 'HR Review', 'Manager Approval'];
 
 /** The HR scopes of the people `username` covers for today. */
 export async function coverHrScopes(username: string, table = 'leave_requests'): Promise<{ name: string; scope: HrScope }[]> {

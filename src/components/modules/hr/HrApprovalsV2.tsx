@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import ProtoView from '@/components/proto/ProtoView';
 import * as proto from '@/components/proto/generated/hr-approvals';
+import { waitsForGm } from '@/lib/leave-policy';
 import type { LeaveRequest, HRServiceRequest, HRDocRequest } from '@/types';
 
 type AnyRow = Record<string, any>;
@@ -15,6 +16,8 @@ interface Props {
   canManagerSign?: (id: string) => boolean;
   onLeaveApprove?: (r: LeaveRequest) => void;
   onLeaveHr?: (r: LeaveRequest) => void;
+  canGmSign?: (id: string) => boolean;
+  onLeaveGm?: (r: LeaveRequest) => void;
   onLeaveReject?: (r: LeaveRequest) => void;
   onSvcManager?: (r: HRServiceRequest) => void;
   onSvcHr?: (r: HRServiceRequest) => void;
@@ -37,7 +40,7 @@ const pill = (status: unknown) => `<span class="pill ${tone(status)}">${esc(stat
 
 export default function HrApprovalsV2({
   leave = [], service = [], docs = [], isHRAdmin = false, canManagerSign,
-  onLeaveApprove, onLeaveHr, onLeaveReject,
+  onLeaveApprove, onLeaveHr, canGmSign, onLeaveGm, onLeaveReject,
   onSvcManager, onSvcHr, onSvcComplete, onSvcReject,
   onDocReview, onDocReject,
 }: Props) {
@@ -75,7 +78,7 @@ export default function HrApprovalsV2({
 
       walk(root);
 
-      const leaveQueue: AnyRow[] = leave.filter(r => ['Pending', 'Manager Approved'].includes(String(r.status)));
+      const leaveQueue: AnyRow[] = leave.filter(r => ['Pending', 'Manager Approved', 'HR Reviewed'].includes(String(r.status)));
       const serviceQueue: AnyRow[] = service.filter(r => ['Pending', 'Manager Approved', 'HR Processing'].includes(String(r.status)));
       const docQueue: AnyRow[] = docs.filter(r => ['Submitted', 'HR Review', 'Manager Approval'].includes(String(r.status)));
 
@@ -83,14 +86,15 @@ export default function HrApprovalsV2({
 
       const btn = (key: string, role: string, label: string, cls: string) =>
         `<button type="button" class="btn btn-xs ${cls}" data-k="${key}" data-r="${role}">${label}</button>`;
-      const actsFor = (key: string, kind: 'leave' | 'service' | 'doc', status: string, empId: string) => {
+      const actsFor = (key: string, kind: 'leave' | 'service' | 'doc', status: string, empId: string, gm = false) => {
         const b: string[] = [];
         if (kind === 'leave') {
           if (status === 'Pending' && canManagerSign?.(empId)) {
             b.push(btn(key, 'lea', 'Approve', 'btn-success'));
             b.push(btn(key, 'ler', 'Reject', 'btn-danger'));
           }
-          if (status === 'Manager Approved' && isHRAdmin) b.push(btn(key, 'leh', 'HR Approve', 'btn-success'));
+          if (['Manager Approved', 'HR Reviewed'].includes(status) && !gm && isHRAdmin) b.push(btn(key, 'leh', 'HR Approve', 'btn-success'));
+          if (gm && canGmSign?.(empId)) b.push(btn(key, 'leg', 'GM Approve', 'btn-success'));
         } else if (kind === 'service') {
           if (status === 'Pending' && canManagerSign?.(empId)) b.push(btn(key, 'svm', 'Approve', 'btn-success'));
           if ((status === 'Pending' || status === 'Manager Approved') && isHRAdmin) b.push(btn(key, 'svh', 'HR Process', 'btn-secondary'));
@@ -111,7 +115,7 @@ export default function HrApprovalsV2({
         return `<tr tabindex="0"><td class="b"><span class="avs">${initials(r.empName)}</span>${esc(r.empName)}</td>` +
           `<td>${esc(r.dept)}</td><td>${esc(r.type)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td>` +
           `<td class="r">${esc(r.days)}</td><td data-sc>${pill(r.status)}</td><td data-h>${esc(r.reason)}</td>` +
-          actsFor(key, 'leave', String(r.status), String(r.empId)) + '</tr>';
+          actsFor(key, 'leave', String(r.status), String(r.empId), waitsForGm(r)) + '</tr>';
       }).join('');
 
       const serviceRows = serviceQueue.map(r => {
@@ -168,7 +172,7 @@ export default function HrApprovalsV2({
 
       // action buttons call the real handlers
       const roleHandler: Record<string, ((r: AnyRow) => void) | undefined> = {
-        lea: onLeaveApprove as any, leh: onLeaveHr as any, ler: onLeaveReject as any,
+        lea: onLeaveApprove as any, leh: onLeaveHr as any, leg: onLeaveGm as any, ler: onLeaveReject as any,
         svm: onSvcManager as any, svh: onSvcHr as any, svc: onSvcComplete as any, svr: onSvcReject as any,
         dca: onDocReview as any, dcr: onDocReject as any,
       };
@@ -205,7 +209,7 @@ export default function HrApprovalsV2({
     }, 50);
     attempt();
     return () => clearInterval(timer);
-  }, [leave, service, docs, isHRAdmin, canManagerSign, onLeaveApprove, onLeaveHr, onLeaveReject, onSvcManager, onSvcHr, onSvcComplete, onSvcReject, onDocReview, onDocReject]);
+  }, [leave, service, docs, isHRAdmin, canManagerSign, onLeaveApprove, onLeaveHr, canGmSign, onLeaveGm, onLeaveReject, onSvcManager, onSvcHr, onSvcComplete, onSvcReject, onDocReview, onDocReject]);
 
   return (
     <div ref={wrap}>

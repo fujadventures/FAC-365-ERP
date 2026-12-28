@@ -114,6 +114,13 @@ describe('Human Resources', () => {
     put('employees', { id: 'E3', name: 'Later One', dept: 'Finance', status: 'Active', probationEnd: '2031-09-10' });
     expect(heard(daily('hr'))).toEqual({ 'probation:E1:2031-07-10:30': ['fin.head', 'hr.head'] });
   });
+  it('tells the General Manager that peak season leave waits, and nobody about other reviewed leave', () => {
+    put('leave_requests', { id: 'P1', empName: 'Finn One', type: 'Annual', from: '2031-12-20', to: '2031-12-22', status: 'HR Reviewed' });
+    put('leave_requests', { id: 'P2', empName: 'Finn One', type: 'Annual', from: '2031-08-01', to: '2031-08-05', status: 'HR Reviewed' });
+    const found = heard(watch('hr'));
+    expect(Object.keys(found)).toEqual(['leave-gm:P1']);
+    expect(found['leave-gm:P1'].length).toBeGreaterThan(0);
+  });
   it('tells HR at once that a leave request came in', () => {
     put('leave_requests', { id: 'L1', empName: 'Finn One', type: 'Annual', from: '2031-07-01', to: '2031-07-05', status: 'Pending' });
     put('leave_requests', { id: 'L2', empName: 'Finn One', type: 'Annual', from: '2031-08-01', to: '2031-08-05', status: 'Approved' });

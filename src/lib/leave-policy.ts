@@ -53,3 +53,22 @@ export function leavePolicyToSettings(policy: LeavePolicy): Record<string, strin
   for (const k of LEAVE_BUCKET_KEYS) out[LEAVE_POLICY_KEYS[k]] = String(policy[k]);
   return out;
 }
+/* ── Peak season ─────────────────────────────────────────────────────────── */
+
+/** The approved leave rule: a request that touches these days needs the General Manager after HR. */
+export const PEAK_SEASON = '15 Dec – 15 Jan';
+
+/** True when any day from `from` to `to` (YYYY-MM-DD) falls between 15 December and 15 January. */
+export function inPeakSeason(from: unknown, to: unknown): boolean {
+  const start = String(from || '').slice(0, 10), end = String(to || '').slice(0, 10) || start;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return false;
+  for (let year = Number(start.slice(0, 4)) - 1; year <= Number(end.slice(0, 4)); year++) {
+    if (start <= `${year + 1}-01-15` && end >= `${year}-12-15`) return true;
+  }
+  return false;
+}
+type LeaveDates = { status?: unknown; from?: unknown; to?: unknown; startDate?: unknown; endDate?: unknown };
+/** Older rows hold their days in startDate and endDate. */
+export const isPeakLeave = (row: LeaveDates) => inPeakSeason(row.from || row.startDate, row.to || row.endDate);
+/** HR has finished with it and only the General Manager's answer is missing. */
+export const waitsForGm = (row: LeaveDates) => row.status === 'HR Reviewed' && isPeakLeave(row);

@@ -70,17 +70,18 @@ export function hrPage(snapshot: Rec, withdrawn: string): HrPage {
   const items: HrItem[] = [];
 
   for (const row of rows('leaves')) {
-    const [manager, hr] = [parse(row.managerApproval), parse(row.hrReview)];
+    const [manager, hr, gm] = [parse(row.managerApproval), parse(row.hrReview), parse(row.gmApproval)];
     const back = text(manager.note) === withdrawn;
     const status = back ? 'Withdrawn' : text(row.status) || 'Pending';
-    const last = hr.by ? hr : manager;
+    const last = gm.by ? gm : hr.by ? hr : manager;
     items.push({
       id: 'leave:' + row.id, kind: 'Leave', title: text(row.type), ref: text(row.id), from: text(row.from), to: text(row.to), days: Number(row.days) || 0,
       updated: text(last.date) || text(row.submittedDate), status, tone: LEAVE_TONE[status] ?? 'nu', pending: ['Pending', 'Manager Approved', 'HR Reviewed'].includes(status), ...(status === 'Pending' ? { leaveId: text(row.id) } : {}),
       lines: ([['Reason', text(row.reason)], ['Answer', back ? '' : text(last.note)], ['Back at work', dayAfter(text(row.to))]] as [string, string][]).filter(([, value]) => value),
       steps: [{ title: 'Asked', by: text(row.submittedBy), at: text(row.submittedDate) },
         ...(manager.by ? [{ title: back ? 'Withdrawn' : status === 'Rejected' && !hr.by ? 'Rejected' : 'Manager approved', by: text(manager.by), at: text(manager.date) }] : []),
-        ...(hr.by ? [{ title: status === 'Rejected' ? 'Rejected' : 'HR approved', by: text(hr.by), at: text(hr.date) }] : [])],
+        ...(hr.by ? [{ title: status === 'Rejected' ? 'Rejected' : 'HR approved', by: text(hr.by), at: text(hr.date) }] : []),
+        ...(gm.by ? [{ title: 'General Manager approved', by: text(gm.by), at: text(gm.date) }] : [])],
     });
   }
 

@@ -3,8 +3,9 @@ import { bumpDataStamp } from '@/app/api/sync/store';
 import { authenticateCsrf } from '@/lib/auth';
 import { markOnBehalfOf } from '@/lib/change-log';
 import { getDb, queryById, saveDb } from '@/lib/db';
-import { coverHrScopes, hrWriteDenial, isOwnHrRow, logHrWrite, resolveHrScope, type HrScope } from '@/lib/hr-access';
+import { coverHrScopes, hrWriteDenial, isOwnHrRow, logHrWrite, resolveHrScope, stampGmApproval, type HrScope } from '@/lib/hr-access';
 import { hrVersion, saveHrRecord } from '@/lib/hr-record-store';
+import { isPeakLeave, waitsForGm } from '@/lib/leave-policy';
 import { dubaiToday } from '@/lib/marketing-server';
 import { forgetWaiting } from '@/lib/org-ledger';
 import { text } from '@/lib/org-rules';
@@ -29,8 +30,11 @@ export async function POST(req: NextRequest) {
   if (!existing) return deny('Leave request not found.', 404);
   if (isOwnHrRow(scope, TABLE, existing)) return deny('You cannot decide your own leave.', 403);
   const stamp = JSON.stringify({ by: auth.user.name || auth.username, date: dubaiToday(), ...(reason ? { note: reason } : {}) });
-  const status = action === 'reject' ? 'Rejected' : text(existing.status) === 'Pending' ? 'Manager Approved' : 'Approved';
-  const row = { id: existing.id, status, ...(status === 'Manager Approved' || (status === 'Rejected' && existing.status === 'Pending') ? { managerApproval: stamp } : { hrReview: stamp }), _version: hrVersion(db, TABLE, text(existing.id)) };
+  const atGm = waitsForGm(existing);
+  // The manager, then HR, and in the peak season the General Manager last.
+  const status = action === 'reject' ? 'Rejected' : text(existing.status) === 'Pending' ? 'Manager Approved' : isPeakLeave(existing) && !atGm ? 'HR Reviewed' : 'Approved';
+  const row: Record<string, unknown> = { id: existing.id, status, ...(status === 'Manager Approved' || (status === 'Rejected' && existing.status === 'Pending') ? { managerApproval: stamp } : atGm ? {} : { hrReview: stamp }), _version: hrVersion(db, TABLE, text(existing.id)) };
+  stampGmApproval(row, existing, auth.user.name || auth.username, dubaiToday(), reason);
   let used: HrScope = scope;
   markOnBehalfOf(null);
   let blocked = hrWriteDenial({ table: TABLE, incoming: row, existing, scope });

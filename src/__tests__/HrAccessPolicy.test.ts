@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { scopeHrRows, hrWriteDenial, hrTableDenial, resolveHrScope, type HrScope } from '@/lib/hr-access';
+import { scopeHrRows, hrWriteDenial, hrTableDenial, resolveHrScope, stampGmApproval, type HrScope } from '@/lib/hr-access';
 import { isHrAdmin, isPayrollStaff } from '@/lib/hr-roles';
 
 /* Isolated fixtures: the database behind hr-access is replaced, so no live
@@ -122,6 +122,43 @@ describe('HR write transition enforcement', () => {
     expect(hrWriteDenial({ table: 'leave_requests', incoming: { ...pending, status: 'Manager Approved' }, existing: pending, scope: manager })).toBeNull();
     // HR administration approves a colleague's request through the HR stage.
     expect(hrWriteDenial({ table: 'leave_requests', incoming: { id: 'LV-4', empId: 'E002', status: 'Approved' }, existing: { id: 'LV-4', empId: 'E002', status: 'HR Reviewed' }, scope: hrAdmin })).toBeNull();
+  });
+
+  describe('leave in the peak season', () => {
+    const at = (status: string, from = '2026-12-10', to = '2026-12-15') => ({ id: 'LV-7', empId: 'E013', status, from, to });
+    const move = (existing: ReturnType<typeof at>, status: string, scope: HrScope) => hrWriteDenial({ table: 'leave_requests', incoming: { ...existing, status }, existing, scope });
+    const hr = buildScope({ actor: { username: 'hala', role: 'Manager', dept: 'HR' }, isHrAdmin: true, ownEmpIds: ['E005'], gmOwners: ['E001'] });
+    const gm = buildScope({ actor: { username: 'omar.zain', role: 'Manager', dept: 'Management' }, isHrAdmin: true, ownEmpIds: ['E001'], gmOwners: ['E001'] });
+    const admin = buildScope({ actor: { username: 'admin', role: 'Super Admin', dept: 'Management' }, isHrAdmin: true, ownEmpIds: [], gmOwners: ['E001'] });
+
+    it('is finished by the General Manager, after HR', () => {
+      expect(move(at('Manager Approved'), 'HR Reviewed', hr)).toBeNull();
+      expect(move(at('Manager Approved'), 'Approved', hr)).toContain('General Manager');
+      expect(move(at('HR Reviewed'), 'Approved', hr)).toContain('General Manager');
+      expect(move(at('Manager Approved'), 'Approved', gm)).toContain('HR reviews it first');
+      expect(move(at('HR Reviewed'), 'Approved', gm)).toBeNull();
+      expect(move(at('HR Reviewed'), 'Rejected', gm)).toBeNull();
+    });
+    it('leaves other days to HR', () => {
+      expect(move(at('Manager Approved', '2026-12-01', '2026-12-14'), 'Approved', hr)).toBeNull();
+      expect(move(at('Manager Approved', '2027-01-16', '2027-01-20'), 'Approved', hr)).toBeNull();
+      expect(move(at('Manager Approved', '2027-01-15', '2027-01-20'), 'Approved', hr)).not.toBeNull();
+    });
+    it('lets an administrator stand in only for the General Manager’s own request', () => {
+      expect(move(at('HR Reviewed'), 'Approved', admin)).not.toBeNull();
+      const own = { ...at('HR Reviewed'), empId: 'E001' };
+      expect(move(own, 'Approved', gm)).not.toBeNull();
+      expect(move(own, 'Approved', admin)).toBeNull();
+      expect(move(at('HR Reviewed'), 'Approved', { ...admin, gmOwners: [] })).toBeNull();
+    });
+    it('takes the signature from the server, never from the screen', () => {
+      const sent: Record<string, unknown> = { ...at('HR Reviewed'), gmApproval: { by: 'Somebody', date: '2026-01-01' } };
+      stampGmApproval(sent, at('Manager Approved'), 'Hala', '2026-12-28');
+      expect(sent.gmApproval).toBeUndefined();
+      const last: Record<string, unknown> = { ...at('Approved'), gmApproval: { by: 'Somebody', date: '2026-01-01' } };
+      stampGmApproval(last, at('HR Reviewed'), 'Omar', '2026-12-28');
+      expect(JSON.parse(String(last.gmApproval))).toEqual({ by: 'Omar', date: '2026-12-28' });
+    });
   });
 
   it('refuses an HR officer approving their own leave request', () => {

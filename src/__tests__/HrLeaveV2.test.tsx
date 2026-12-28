@@ -89,6 +89,20 @@ describe('HrLeaveV2', () => {
     expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
   });
 
+  it('leaves the last answer on peak season leave to the General Manager', () => {
+    const rows = [{ ...requests[0], status: 'HR Reviewed' as const, hrReview: { by: 'Halima', date: '2026-12-03' } }];
+    const { unmount } = page(rows, { onGmApprove: vi.fn() });
+    fireEvent.click(screen.getByText('Khalid Faris'));
+    expect(screen.queryByRole('button', { name: 'HR Review' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'GM Approve' })).toBeNull();
+    unmount();
+    const onGmApprove = vi.fn();
+    page(rows, { onGmApprove, canGmSign: () => true });
+    fireEvent.click(screen.getByText('Khalid Faris'));
+    fireEvent.click(screen.getByRole('button', { name: 'GM Approve' }));
+    expect(onGmApprove.mock.calls[0][0]).toMatchObject({ id: 'LV-1' });
+  });
+
   it('fills the calendar and the rules tabs', () => {
     const day = new Date(); const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-10`;
     page([{ ...requests[0], from: iso, to: iso, days: 1 }], { policy: { annual: 30, sick: 15, emergency: 6, unpaid: 30 } });

@@ -6,6 +6,7 @@ import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import type { FormField, FormSection, PageConfig } from '@/components/proto-v2/types';
 import { apiFetch } from '@/lib/api-client';
 import { CHANGE_FIELDS, LEAVE_TYPES, LETTERS, MARITAL, RELATIONS } from '@/lib/hr-profile-rules';
+import { inPeakSeason } from '@/lib/leave-policy';
 import { navigateTo } from '@/lib/erp-routes';
 import { useRouteSegment } from '@/lib/use-module-view';
 import type { HrItem, HrPage } from '@/lib/workspace-hr';
@@ -59,7 +60,7 @@ export default function MyHrV2() {
       const days = daysBetween(v.from, v.to) + 1;
       const left = bucketOf(v.type)?.left;
       if (left === undefined) return <p className="rnote at"><span>{`HR has not set your leave for ${year} yet. Ask HR first.`}</span></p>;
-      return <p className={`rnote${days > left ? ' cr' : ''}`}><span>{days > left ? `${plural(days, 'day')} asked, only ${left} left.` : `${plural(days, 'day')} asked, ${left - days} left after this.`}</span></p>;
+      return <><p className={`rnote${days > left ? ' cr' : ''}`}><span>{days > left ? `${plural(days, 'day')} asked, only ${left} left.` : `${plural(days, 'day')} asked, ${left - days} left after this.`}</span></p>{inPeakSeason(v.from, v.to) && <p className="rnote at"><span>{'15 Dec – 15 Jan is peak season. After HR, the General Manager must approve too.'}</span></p>}</>;
     };
     const kind = (name: string) => (row: HrItem) => row.kind === name;
     return {
@@ -88,7 +89,7 @@ export default function MyHrV2() {
       </Panel>, panelColumns: 1,
       tabs: [...['Leave', 'Payslip', 'Document', 'My details'].map(label => ({ label, match: kind(label) })), { label: 'Pending', match: (row: HrItem) => row.pending }],
       filters: [{ key: 'kind', label: 'Kind', value: row => row.kind }],
-      flow: row => row.kind === 'Leave' ? ['Pending', 'Manager Approved', 'Approved'] : [], flowStage: row => row.status === 'HR Reviewed' ? 'Manager Approved' : row.status,
+      flow: row => row.kind === 'Leave' ? inPeakSeason(row.from, row.to) ? ['Pending', 'Manager Approved', 'HR Reviewed', 'Approved'] : ['Pending', 'Manager Approved', 'Approved'] : [], flowStage: row => row.status === 'HR Reviewed' && !inPeakSeason(row.from, row.to) ? 'Manager Approved' : row.status,
       extraButtons: [
         { label: 'Ask for a letter', icon: 'file', disabledReason: off, form: { title: 'Ask for a letter', submit: 'Send request', sections: [{ legend: 'Letter', fields: [
           { name: 'type', label: 'What do you need?', kind: 'select', options: LETTERS.filter(letter => letter !== 'Data Update'), required: true }, { name: 'details', label: 'Details', kind: 'textarea', required: true, wide: true },

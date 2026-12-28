@@ -5,7 +5,7 @@ import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import type { EmpLeaveBalance, Employee, HRCalendarEvent, LeaveRequest } from '@/types';
 import { addDaysISO, todayISO } from '@/lib/attendance';
-import { LEAVE_BUCKET_KEYS, LEAVE_BUCKET_LABELS, type LeaveBucketKey, type LeavePolicy } from '@/lib/leave-policy';
+import { LEAVE_BUCKET_KEYS, LEAVE_BUCKET_LABELS, isPeakLeave, PEAK_SEASON, waitsForGm, type LeaveBucketKey, type LeavePolicy } from '@/lib/leave-policy';
 import { Bars, dayText, MonthView, Panel } from '../projects/shared';
 import TabTable from './TabTable';
 
@@ -43,11 +43,13 @@ const LAW: [string, string][] = [
   ['Hajj · bereavement · study', 'Hajj 30 days once, unpaid. Bereavement 3–5 days. Study 10 days.'],
 ];
 
-export default function HrLeaveV2({ requests, balances, employees = [], events = [], policy = null, isHRAdmin, ownEmpIds = [], canManagerSign, onApprove, onHrReview, onReject, onNew, onSetBalance, onReconcile }: {
+export default function HrLeaveV2({ requests, balances, employees = [], events = [], policy = null, isHRAdmin, ownEmpIds = [], canManagerSign, canGmSign = () => false, onApprove, onHrReview, onGmApprove, onReject, onNew, onSetBalance, onReconcile }: {
   requests: LeaveRequest[]; balances: Record<string, EmpLeaveBalance>;
   /** The people this user may see balances for. */
   employees?: Employee[]; events?: HRCalendarEvent[]; policy?: LeavePolicy | null;
   isHRAdmin: boolean; ownEmpIds?: string[]; canManagerSign: (id: string) => boolean;
+  /** Whether this user gives the General Manager's answer on this employee's leave. */
+  canGmSign?: (id: string) => boolean; onGmApprove?: (r: LeaveRequest) => void;
   onApprove: (r: LeaveRequest) => void; onHrReview: (r: LeaveRequest) => void; onReject: (r: LeaveRequest) => void; onNew: () => void;
   onSetBalance?: (empId: string) => void; onReconcile?: () => void;
 }) {
@@ -99,7 +101,8 @@ export default function HrLeaveV2({ requests, balances, employees = [], events =
           {LEAVE_BUCKET_KEYS.map(k => <li key={k}><span className="pill in">{LEAVE_BUCKET_LABELS[k]}</span><span>{policy ? `${policy[k]} days a year for a new entitlement` : 'The leave policy could not be read'}</span></li>)}
           <li><span className="pill nu">Balance</span><span>A request reserves its days at once. It is refused when the entitlement is missing or too small.</span></li>
           <li><span className="pill nu">Approval</span><span>The manager approves first, then HR. Nobody approves their own request.</span></li>
-          <li><span className="pill nu">Clash</span><span>More than {TEAM_LIMIT} people of one team away on a day shows a warning. It does not stop the request, and peak season is not checked by the system.</span></li>
+          <li><span className="pill nu">Peak season</span><span>Leave of any type with a day in {PEAK_SEASON} also needs the General Manager, after HR.</span></li>
+          <li><span className="pill nu">Clash</span><span>More than {TEAM_LIMIT} people of one team away on a day shows a warning. It does not stop the request.</span></li>
         </ul>
       </Panel>
       <Panel title="UAE Leave Rules" sub="Check these with your PRO before going live. For reference: not calculated by the system" icon="book">
@@ -132,6 +135,7 @@ export default function HrLeaveV2({ requests, balances, employees = [], events =
       { key: 'reason', label: 'Reason', value: r => String(r.reason || '—') },
       { key: 'manager', label: 'Manager Approval', value: r => (r.managerApproval ? `${r.managerApproval.by} · ${r.managerApproval.date}` : r.status === 'Pending' ? 'Pending' : '—') },
       { key: 'hr', label: 'HR Review', value: r => (r.hrReview ? `${r.hrReview.by} · ${r.hrReview.date}` : live(r) && r.status !== 'Approved' ? 'Pending' : '—') },
+      { key: 'gm', label: 'GM Approval', value: r => (r.gmApproval ? `${r.gmApproval.by} · ${r.gmApproval.date}` : live(r) && r.status !== 'Approved' && isPeakLeave(r) ? 'Pending' : '—') },
     ],
     filters: [
       { key: 'type', label: 'Leave Type', value: r => r.type || '' },
@@ -143,7 +147,7 @@ export default function HrLeaveV2({ requests, balances, employees = [], events =
     kpis: rs => [
       { label: 'Requests', value: String(rs.length), note: 'Total requests', tone: 'ok', icon: 'cal' },
       { label: 'Pending', value: String(rs.filter(r => r.status === 'Pending').length), note: 'Waiting for the manager', tone: 'at', icon: 'clock' },
-      { label: 'Manager Approved', value: String(rs.filter(r => r.status === 'Manager Approved' || r.status === 'HR Reviewed').length), note: 'Waiting for HR', tone: 'in', icon: 'check' },
+      { label: 'Manager Approved', value: String(rs.filter(r => r.status === 'Manager Approved' || r.status === 'HR Reviewed').length), note: rs.some(waitsForGm) ? `${rs.filter(waitsForGm).length} waiting for the GM` : 'Waiting for HR', tone: 'in', icon: 'check' },
       { label: 'Approved', value: String(rs.filter(r => r.status === 'Approved').length), note: 'Approved', tone: 'ok', icon: 'check' },
       { label: 'Rejected', value: String(rs.filter(r => r.status === 'Rejected').length), note: 'Rejected', tone: 'cr', icon: 'alert' },
       { label: 'Clash Alerts', value: String(rs.filter(isClash).length), note: `More than ${TEAM_LIMIT} of a team away`, tone: 'cr', icon: 'alert' },
@@ -170,16 +174,18 @@ export default function HrLeaveV2({ requests, balances, employees = [], events =
         {policy ? <Bars items={LEAVE_BUCKET_KEYS.map(k => ({ label: LEAVE_BUCKET_LABELS[k], share: policy[k] / Math.max(1, ...LEAVE_BUCKET_KEYS.map(x => policy[x])), text: String(policy[k]), tone: 'in' as Tone }))} /> : null}
       </Panel>,
     ],
-    flow: r => (r.status === 'HR Reviewed' ? ['Pending', 'Manager Approved', 'HR Reviewed', 'Approved'] : ['Pending', 'Manager Approved', 'Approved']),
+    flow: r => (r.status === 'HR Reviewed' || isPeakLeave(r) ? ['Pending', 'Manager Approved', 'HR Reviewed', 'Approved'] : ['Pending', 'Manager Approved', 'Approved']),
     actions: [
       { label: 'Approve', tone: 'primary', show: r => r.status === 'Pending' && !own(r) && canManagerSign(r.empId), run: r => onApprove(r) },
-      { label: 'HR Review', tone: 'primary', show: r => (r.status === 'Manager Approved' || r.status === 'HR Reviewed') && !own(r) && isHRAdmin, run: r => onHrReview(r) },
+      { label: 'HR Review', tone: 'primary', show: r => (r.status === 'Manager Approved' || r.status === 'HR Reviewed') && !waitsForGm(r) && !own(r) && isHRAdmin, run: r => onHrReview(r) },
+      { label: 'GM Approve', tone: 'primary', show: r => !!onGmApprove && waitsForGm(r) && !own(r) && canGmSign(r.empId), run: r => onGmApprove?.(r) },
       { label: 'Reject', tone: 'danger', show: r => !own(r) && (r.status === 'Pending' ? canManagerSign(r.empId) : (r.status === 'Manager Approved' || r.status === 'HR Reviewed') && isHRAdmin), run: r => onReject(r) },
     ],
     history: r => {
       const h = [{ title: 'Request submitted', meta: `${r.submittedBy || ''} · ${r.submittedDate || ''}`.trim() }];
       if (r.managerApproval) h.push({ title: 'Manager approved', meta: `${r.managerApproval.by} · ${r.managerApproval.date}` });
       if (r.hrReview) h.push({ title: 'HR reviewed', meta: `${r.hrReview.by} · ${r.hrReview.date}` });
+      if (r.gmApproval) h.push({ title: 'General Manager approved', meta: `${r.gmApproval.by} · ${r.gmApproval.date}` });
       if (r.status === 'Rejected') h.push({ title: 'Rejected', meta: '' });
       return h;
     },

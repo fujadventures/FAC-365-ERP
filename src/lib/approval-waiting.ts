@@ -3,6 +3,8 @@ import { getUsers } from '@/lib/user-store';
 import { USERS } from '@/data/users';
 import { DEPT_TO_MODULE } from '@/data/constants';
 import { normalizeAccess } from '@/lib/access-policy';
+import { gmFor } from '@/lib/leave-gm';
+import { waitsForGm } from '@/lib/leave-policy';
 import { departmentName } from '@/lib/org-rules';
 import { approvalRows, managersOf as assetManagers, type Account } from '@/lib/asset-server';
 import { reportRef } from '@/lib/it-plan-server';
@@ -53,6 +55,11 @@ export async function collectWaitingItems(): Promise<WaitingItem[]> {
     for (const lm of heads) items.push({ key: `purchase:${p.id}${requester?.managerUsername ? '' : `:${lm}`}`, escalationKey: `purchase:${p.id}`, title: `Purchase request: ${String(p.item || p.desc || p.id)}`, holder: lm, since: String(p.createdDate || p.date || ''), link: '/finance/purchases' });
   }
   for (const l of queryAll(db, 'leave_requests')) {
+    if (waitsForGm(l)) {
+      const review = (() => { try { return (typeof l.hrReview === 'string' ? JSON.parse(l.hrReview) : l.hrReview) as { date?: string } | null; } catch { return null; } })();
+      for (const m of gmFor(people, l.empName)) items.push({ key: `leave:${l.id}:gm:${m.username}`, escalationKey: `leave:${l.id}:gm`, title: `Leave in peak season: ${String(l.empName || '')} · ${String(l.type || '')}`, holder: m.username, since: String(review?.date || l.submittedDate || ''), link: '/hr/leave' });
+      continue;
+    }
     if (String(l.status || '') !== 'Pending') continue;
     for (const m of managersOf('hr')) {
       items.push({ key: `leave:${l.id}:${m.username}`, escalationKey: `leave:${l.id}`, title: `Leave request: ${String(l.empName || '')} · ${String(l.type || '')}`, holder: m.username, since: String(l.appliedDate || ''), link: '/hr/leave' });

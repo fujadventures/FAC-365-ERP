@@ -4,7 +4,8 @@ import { isFinanceManager, isFinanceOperator, isMainManager, money } from '@/lib
 import { isHrAdmin } from '@/lib/hr-roles';
 import { activeGrants, findProfile, itemGrantsFor, itemKey } from '@/lib/approval-engine';
 import { covered } from '@/lib/org-rules';
-import { resolveHrScope } from '@/lib/hr-access';
+import { decidesAsGm, resolveHrScope } from '@/lib/hr-access';
+import { waitsForGm } from '@/lib/leave-policy';
 import { readWorkflow } from '@/lib/finance-workflow-storage';
 import { currentStageId, normalizeConfig, projectReviewerActions, projectRolesForUser, stageById } from '@/lib/project-workflow';
 import { parseProjectJson } from '@/lib/project-workspace';
@@ -377,7 +378,7 @@ async function collect(actor: Actor): Promise<InboxItem[]> {
     items.push(item);
   }
 
-  /* People: the person's own manager first, then HR. Nobody decides their own. */
+  /* People: the person's own manager first, then HR, and the General Manager for leave in the peak season. Nobody decides their own. */
   const hrSeat = admin || isHrAdmin(actor) || inDepartment(actor, 'HR', 'Human Resources');
   if (hrSeat || normalizeAccess(actor.role) === 'manager') {
     const scope = await resolveHrScope(actor);
@@ -387,7 +388,10 @@ async function collect(actor: Actor): Promise<InboxItem[]> {
       for (const record of queryAll(db, table)) {
         const first = ['Pending', 'Submitted'].includes(String(record.status || ''));
         if (!(first ? hrSeat || team.has(String(record.empId)) : hrSeat && ['Manager Approved', 'HR Reviewed', 'HR Review'].includes(String(record.status || '')))) continue;
-        const item = row('Human Resources', kind, record, href, { title: title(record), status: first && !hrSeat ? 'Awaiting manager approval' : 'Awaiting HR review', by: short(record.empName || record.submittedBy), at: short(record.appliedDate || record.submittedDate || record.date) });
+        // Leave in the peak season: after HR it waits for the General Manager alone.
+        const gm = table === 'leave_requests' && waitsForGm(record);
+        if (gm && !own.has(String(record.empId)) && !decidesAsGm(scope, record.empId)) continue;
+        const item = row('Human Resources', kind, record, href, { title: title(record), status: gm ? 'Awaiting General Manager approval' : first && !hrSeat ? 'Awaiting manager approval' : 'Awaiting HR review', by: short(record.empName || record.submittedBy), at: short(record.appliedDate || record.submittedDate || record.date) });
         item.preparedByMe = own.has(String(record.empId));
         items.push(item);
       }

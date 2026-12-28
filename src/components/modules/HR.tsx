@@ -22,6 +22,7 @@ import EmployeeProfileV2, { type ProfileForm } from './hr/EmployeeProfileV2';
 import { isHrAdmin, isPayrollStaff } from '@/lib/hr-roles';
 import {
   LEAVE_BUCKET_KEYS, LEAVE_BUCKET_LABELS, LEAVE_POLICY_MAX_DAYS, type LeavePolicy,
+  isPeakLeave, PEAK_SEASON,
 } from '@/lib/leave-policy';
 
 import HrAnalyticsDashboard from '@/components/modules/hr/HrAnalyticsDashboard';
@@ -467,11 +468,11 @@ export default function HR() {
   /* Who this account actually manages, as the server reads the directory.
      "Manager" in a job title is not a team, and the bridge refuses approvals
      from anyone outside the requester's reporting line. */
-  const [managedScope, setManagedScope] = useState<{ isManager: boolean; ownEmpIds?: string[]; teamEmpIds: string[]; coverHrAdmin?: boolean } | null>(null);
+  const [managedScope, setManagedScope] = useState<{ isManager: boolean; ownEmpIds?: string[]; teamEmpIds: string[]; coverHrAdmin?: boolean; gmDecides?: boolean; gmDecidesFor?: string[] } | null>(null);
   useEffect(() => {
     let live = true;
     setManagedScope(null);
-    apiJson<{ isManager: boolean; ownEmpIds?: string[]; teamEmpIds: string[]; coverHrAdmin?: boolean }>('/api/hr/scope')
+    apiJson<{ isManager: boolean; ownEmpIds?: string[]; teamEmpIds: string[]; coverHrAdmin?: boolean; gmDecides?: boolean; gmDecidesFor?: string[] }>('/api/hr/scope')
       .then(s => { if (live) setManagedScope(s); })
       .catch(() => { /* fail closed: only HR administration keeps approval buttons */ });
     return () => { live = false; };
@@ -529,6 +530,17 @@ export default function HR() {
 
   /** HR review of leave while covering for an HR administrator (out of office). */
   const canHrReviewLeave = isHRAdmin || !!managedScope?.coverHrAdmin;
+  /* Leave in the peak season stops at HR Reviewed until the General Manager answers. */
+  const canGmSign = (empId: string) => !!managedScope?.gmDecides || !!managedScope?.gmDecidesFor?.includes(String(empId));
+  const reviewLeaveAsHr = (r: LeaveRequest) => {
+    const status: LeaveRequest['status'] = isPeakLeave(r) ? 'HR Reviewed' : 'Approved';
+    setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status, hrReview: { by: currentUser?.name || '', date: today() } } : x));
+    addActivity('Leave', `${status === 'Approved' ? 'Leave approved' : 'HR reviewed, waiting for the General Manager'}: ${r.empName} (${r.type})`, currentUser?.name || '', `${r.id} HR reviewed`);
+  };
+  const approveLeaveAsGm = (r: LeaveRequest) => {
+    setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Approved', gmApproval: { by: currentUser?.name || '', date: today() } } : x));
+    addActivity('Leave', `Leave approved by the General Manager: ${r.empName} (${r.type})`, currentUser?.name || '', r.id);
+  };
   const canManagerSign = (empId: string) => isHRAdmin || (!!managedScope && managedScope.isManager && managedScope.teamEmpIds.includes(empId));
   /** HR administration sees everyone; other people themselves and their team, as the server answers. */
   const visiblePeople = useMemo(() => {
@@ -782,7 +794,7 @@ export default function HR() {
                 isHRAdmin={canHrReviewLeave} ownEmpIds={managedScope?.ownEmpIds} canManagerSign={canManagerSign}
                 onSetBalance={isHRAdmin ? id => { setEditId(id); setShowForm('entitlement'); } : undefined} onReconcile={isHRAdmin ? () => setShowReconciliation(true) : undefined}
                 onApprove={(r)=>{ setLeaveRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:'Manager Approved',managerApproval:{by:currentUser?.name||'',date:today()}}:x)); addActivity('Leave',`Manager approved: ${r.empName} (${r.type})`,currentUser?.name||'',`${r.id}`); }}
-                onHrReview={(r)=>{ setLeaveRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:'Approved',hrReview:{by:currentUser?.name||'',date:today()}}:x)); addActivity('Leave',`Leave approved: ${r.empName} (${r.type})`,currentUser?.name||'',`${r.id} HR reviewed`); }}
+                onHrReview={reviewLeaveAsHr} canGmSign={canGmSign} onGmApprove={approveLeaveAsGm}
                 onReject={(r)=>{ setLeaveRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:'Rejected'}:x)); }}
                 onNew={()=>{ setEditId(null); setShowForm('leave'); }} />)}
 
@@ -1304,7 +1316,7 @@ export default function HR() {
             isHRAdmin={isHRAdmin}
             canManagerSign={canManagerSign}
             onLeaveApprove={(r) => { setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x)); addActivity('Leave', `Manager approved: ${r.empName} (${r.type})`, currentUser?.name || '', `${r.id}`); }}
-            onLeaveHr={(r) => { setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Approved', hrReview: { by: currentUser?.name || '', date: today() } } : x)); addActivity('Leave', `Leave approved: ${r.empName} (${r.type})`, currentUser?.name || '', `${r.id} HR reviewed`); }}
+            onLeaveHr={reviewLeaveAsHr} canGmSign={canGmSign} onLeaveGm={approveLeaveAsGm}
             onLeaveReject={(r) => { setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' } : x)); }}
             onSvcManager={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x)); addActivity('Request', `Manager approved: ${r.empName} (${r.type})`, currentUser?.name || '', r.id); }}
             onSvcHr={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: r.requiresManager ? 'Manager Approved' : 'HR Processing', hrApproval: r.requiresManager ? null : { by: currentUser?.name || '', date: today() }, managerApproval: r.requiresManager ? { by: '', date: '' } : null } : x)); }}
@@ -1557,6 +1569,7 @@ function LeaveForm({ employees, leaveBalances, onSave, onClose }: {
               ? `Remaining ${type} balance: ${remaining} days`
               : `No ${type} entitlement recorded for this employee — HR confirms the balance when it approves the request.`}
           </div>
+          {isPeakLeave({ from, to }) && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}>{PEAK_SEASON} is peak season. After HR, the General Manager must approve too.</div>}
           <div className="form-group"><label className="form-label">Reason</label><textarea className="form-input" rows={3} value={reason} onChange={e => setReason(e.target.value)} /></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe in detail" /></div>
           <FileUpload files={files} setFiles={setFiles} maxFiles={30} color="#005172" />

@@ -15,7 +15,8 @@ import {
 } from '@/lib/table-access';
 import { payrollProjection, adoptedPayrollIds } from '@/lib/hr-payroll-store';
 import { saveHrRecord, withHrVersions } from '@/lib/hr-record-store';
-import { hrTableDenial, resolveHrScope, scopeHrRows, hrWriteDenial, logHrWrite, isOwnHrRow, coverHrScopes, coveredHrRows, DELEGABLE_HR_TABLES } from '@/lib/hr-access';
+import { hrTableDenial, resolveHrScope, scopeHrRows, hrWriteDenial, logHrWrite, isOwnHrRow, coverHrScopes, coveredHrRows, DELEGABLE_HR_TABLES, stampGmApproval } from '@/lib/hr-access';
+import { dubaiToday } from '@/lib/marketing-server';
 import { markOnBehalfOf } from '@/lib/change-log';
 import { activeDelegatorsFor, findProfile } from '@/lib/approval-engine';
 
@@ -272,6 +273,7 @@ export async function POST(req: NextRequest) {
           }
         }
         if (blocked) { rejected.push({ id: row.id, reason: blocked }); continue; }
+        if (table === 'leave_requests') stampGmApproval(row, existing, auth.user.name || auth.username, dubaiToday());
         try {
           db.run('BEGIN');
           savedRows.push(saveHrRecord(db, table, row, existing, rowScope.isHrAdmin));

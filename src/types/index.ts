@@ -1227,6 +1227,8 @@ export interface LeaveRequest {
   status: 'Pending' | 'Manager Approved' | 'HR Reviewed' | 'Approved' | 'Rejected';
   managerApproval: { by: string; date: string; } | null;
   hrReview: { by: string; date: string; } | null;
+  /** Only leave in the peak season needs it. The server writes it. */
+  gmApproval?: { by: string; date: string; } | null;
   submittedBy: string;
   submittedDate: string;
   files?: { name: string; size: number; type: string }[];

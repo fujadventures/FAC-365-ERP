@@ -404,6 +404,25 @@ describe('approvals', () => {
     expect([first.status, first.body.status, first.body.error]).toEqual([200, 'Manager Approved', undefined]);
     expect((await decide('hal', { action: 'approve' })).body.status).toBe('Approved');
   });
+  it('sends leave in the peak season to the General Manager last', async () => {
+    const next = String(Number(year) + 1);
+    db.run("INSERT INTO leave_requests (id, empId, empName, type, status, dept, submittedDate) VALUES ('LV-P1','E-EMP','Emma Staff','Annual Leave','Pending','IT',?)", [today]);
+    db.run("UPDATE leave_requests SET \"from\" = ?, \"to\" = ?, days = 3 WHERE id = 'LV-P1'", [`${next}-12-14`, `${next}-12-16`]);
+    const store = queryById(db, 'leave_balances', 'LB-T1') as Rec;
+    const annual = typeof store.annual === 'string' ? JSON.parse(store.annual) : store.annual;
+    db.run("UPDATE leave_balances SET annual = ? WHERE id = 'LB-T1'", [JSON.stringify({ ...annual, pending: annual.pending + 3 })]);
+    const decide = async (who: string) => { state.username = who; return answer(await LEAVE(request('POST', '/api/org/leave', { id: 'LV-P1', action: 'approve' }))); };
+    const waits = async (who: string) => (await inbox(who)).find(item => item.id === 'LV-P1');
+    expect((await decide('hal')).body.status).toBe('Manager Approved');
+    expect((await decide('hal')).body.status).toBe('HR Reviewed');
+    const again = await decide('hal');
+    expect([again.status, String(again.body.error)]).toEqual([403, expect.stringMatching(/General Manager/)]);
+    expect(await waits('hal')).toBeUndefined();
+    expect(await waits('omar')).toMatchObject({ status: 'Awaiting General Manager approval' });
+    const done = await decide('omar');
+    expect([done.body.error, done.body.status]).toEqual([undefined, 'Approved']);
+    expect(JSON.stringify(queryById(db, 'leave_requests', 'LV-P1')!.gmApproval)).toContain(today);
+  });
 });
 
 describe('departments and reports', () => {

@@ -18,6 +18,8 @@ import { LEAVER_DAYS, leavingSince } from '@/lib/hr-lifecycle';
 import { PAUSED_STATUSES, stampMs } from '@/lib/it-service-desk';
 import { isItProject } from '@/lib/it-workflow';
 import { approvedLeave } from '@/lib/leave-days';
+import { gmFor } from '@/lib/leave-gm';
+import { waitsForGm } from '@/lib/leave-policy';
 import { campaignStage, leadStage } from '@/lib/marketing-rules';
 import { headsOf, isPerson } from '@/lib/org-records';
 import { budgetOfProject } from '@/lib/project-metrics';
@@ -219,7 +221,10 @@ function tickets({ now, rows, who, put }: Look) {
     if (stage) put('it', `sla:${t.id}:${raw}:${stage}`, who.both('it', stage === 'late', t.assignee), stage === 'late', said(stage === 'late' ? 'Ticket past its time' : 'Ticket has little time left', stage === 'late' ? 'تذكرة تجاوزت وقتها' : 'تذكرة أوشك وقتها على الانتهاء', `${str(t.id)} ${short(t.title, 45)}`), openAt('/it/tickets', t.id));
   }
 }
-function leave({ rows, who, put }: Look) {
+function leave({ accounts, rows, who, put }: Look) {
+  for (const l of rows('leave_requests')) if (live(l) && waitsForGm(l)) {
+    put('hr', `leave-gm:${l.id}`, gmFor(accounts, l.empName).map(user => user.username), false, said('Leave in peak season waits for you', 'إجازة في موسم الذروة بانتظارك', l.empName, day(l.from)), '/hr/leave');
+  }
   for (const l of rows('leave_requests')) if (live(l) && l.status === 'Pending') {
     const asker = who.people(l.empName);
     put('hr', `leave:${l.id}`, who.heads('hr').filter(user => !asker.includes(user)), false, said('Leave request waits for you', 'طلب إجازة بانتظارك', l.empName, day(l.from)), '/hr/leave');
