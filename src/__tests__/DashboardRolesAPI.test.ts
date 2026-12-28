@@ -53,6 +53,26 @@ describe('the department dashboard by role', () => {
     expect(data).toMatchObject({ manages: true, member: true, work: { unit: { late: 2 } } });
     expect(data.work!.unit!.people.map(p => p.name).sort()).toEqual(['Hala Test', 'Noor Test', 'Omar Test']);
   });
+  it('tells the manager who is on approved leave today, never the kind, and only of the unit', async () => {
+    const person = 'INSERT INTO employees (id, name, dept, status) VALUES (?,?,?,?)';
+    db.run(person, ['E-omar', 'Omar Test', 'IT', 'Active']); db.run(person, ['E-fay', 'Fay Test', 'Finance', 'Active']); db.run(person, ['E-noor', 'Noor Test', 'IT', 'Active']);
+    const leave = 'INSERT INTO leave_requests (id, empId, empName, type, startDate, endDate, status) VALUES (?,?,?,?,?,?,?)';
+    db.run(leave, ['LV-omar', 'E-omar', 'Omar Test', 'Sick Leave', back(1), back(-2), 'Approved']); db.run(leave, ['LV-fay', 'E-fay', 'Fay Test', 'Annual Leave', back(1), back(-2), 'Approved']);
+    db.run(leave, ['LV-noor', 'E-noor', 'Noor Test', 'Annual Leave', back(1), back(-2), 'Pending']);
+    const data = await unit('hala', 'it');
+    expect(data.work!.unit!.away).toEqual([{ id: 'LV-omar', name: 'Omar Test', to: back(-2) }]);
+    expect((await unit('noor', 'it')).work!.unit).toBeUndefined();
+  });
+  it('counts the decisions this manager took for the unit, this week and last', async () => {
+    const line = (id: string, more: object) => db.run('INSERT INTO org_records (id, kind, data, createdAt) VALUES (?,?,?,?)', [`WAIT:${id}`, 'waiting', JSON.stringify({ id: `WAIT:${id}`, key: id, module: 'Requests', dept: 'IT', refId: id, holders: ['hala'], firstSeen: `${back(20)}T05:00:00Z`, ...more }), today]);
+    const now = `${today}T05:00:00Z`, before = `${back(7)}T05:00:00Z`;
+    line('a', { endedAt: now, result: 'Approved', decidedBy: 'hala' }); line('b', { endedAt: now, result: 'Returned', decidedBy: 'hala' }); line('c', { endedAt: before, result: 'Rejected', decidedBy: 'hala' });
+    line('d', { endedAt: now, result: 'Approved', decidedBy: 'gina' }); line('e', { endedAt: now, result: 'Approved', decidedBy: 'hala', dept: 'Finance' }); line('f', { endedAt: now, result: 'Withdrawn', decidedBy: 'hala' });
+    line('g', {}); // the job has not closed this one yet, the audit trail has
+    db.run('INSERT INTO admin_audit_logs (id, action, actor, target, details, date) VALUES (?,?,?,?,?,?)', ['AUD-g', 'Approved', 'hala', 'g', '', now]);
+    expect((await unit('hala', 'it')).decided).toEqual({ week: 3, back: 1, last: 1 });
+    expect((await unit('noor', 'it')).decided).toBeUndefined();
+  });
   it('gives an officer their own jobs, and no job of somebody else by name', async () => {
     const data = await unit('noor', 'it');
     expect(data.manages).toBe(false);

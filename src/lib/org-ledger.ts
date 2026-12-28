@@ -101,7 +101,7 @@ export function reconcile(saved: Row[], live: WaitingFace[], audit: Row[], accou
   }
   return changed;
 }
-const auditRows = (db: SqlJsDatabase): Row[] => {
+export const auditRows = (db: SqlJsDatabase): Row[] => {
   try { return (db.exec('SELECT action, actor, target, details, date FROM admin_audit_logs ORDER BY date DESC LIMIT 4000')[0]?.values || []).map(([action, actor, target, details, date]) => ({ action, actor, target, details, date })); } catch { return []; }
 };
 export interface Ledger { live: WaitingFace[]; rows: Row[]; changed: Row[] }

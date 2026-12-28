@@ -32,15 +32,36 @@ beforeEach(() => { vi.clearAllMocks(); erp.lang = 'en'; erp.role = 'Manager'; vi
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('the manager', () => {
-  it('keeps the first look of the dashboard and finds the team lower down', async () => {
+  it('starts with the decisions, then the team, then the figures', async () => {
     await show(MANAGER);
     expect(document.querySelectorAll('[data-kpi]')).toHaveLength(7);
     const order = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
     expect(order.slice(0, 2)).toEqual(['Needs your decision', 'Quick actions']);
-    expect(order.indexOf('Late in the unit')).toBeGreaterThan(order.findIndex(name => name!.startsWith('IT overview')));
+    expect(order.indexOf('Late in the unit')).toBeLessThan(order.findIndex(name => name!.startsWith('IT figures')));
+    expect(order.indexOf('Away today')).toBe(order.indexOf('Late in the unit') - 1);
     expect(order.filter(name => name === 'Needs your decision')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Team' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(card('Late in the unit')).getAllByRole('button').map(b => b.textContent)).toEqual(['Open', 'Assign']);
+  });
+  it('shows one number for what waits, and starts with the first of the list', async () => {
+    await show(MANAGER);
+    const box = screen.getByText('Waiting for your decision').closest('div')!;
+    expect(within(box).getByText('1')).toBeInTheDocument();
+    expect(within(card('Needs your decision')).getByText('1 open')).toBeInTheDocument();
+    expect(within(box).getByRole('button', { name: 'Start reviewing' })).toBeEnabled();
+  });
+  it('names who is away until when, never why', async () => {
+    const body = structuredClone(MANAGER); body.work!.unit!.away = [{ id: 'LV1', name: 'Omar Test', to: '2027-01-02' }]; body.decided = { week: 6, back: 1, last: 5 };
+    await show(body);
+    expect(card('Away today')).toHaveTextContent('1 personOmar TestOn leave until 2 Jan');
+    expect(screen.getByText('Decided this week').textContent).toBe('6 Decided this week');
+  });
+  it('keeps the panels without records in one line until asked', async () => {
+    await show({ ...MANAGER, panels: [{ kind: 'list', key: 'p', title: L('New joiners'), sub: L(''), empty: L('Nobody joined yet.'), items: [] }] } as DeptData);
+    expect(screen.getByRole('heading', { name: '1 panel has no records yet' })).toBeInTheDocument();
+    expect(screen.queryByText('Nobody joined yet.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.getByText('Nobody joined yet.')).toBeInTheDocument();
   });
   it('shows the jobs of a person after a click on the name, and goes back', async () => {
     await show(MANAGER);
@@ -63,14 +84,20 @@ describe('the manager', () => {
 });
 
 describe('the officer', () => {
-  it('sees the same dashboard, with the own work lower down and nobody else\'s', async () => {
+  it('opens on the own jobs, before the figures, and sees nobody else\'s', async () => {
     erp.role = 'Employee';
     await show(OFFICER);
     expect(screen.getByText('Figure 0')).toBeInTheDocument();
-    expect(screen.getByText('Waiting for your action')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent).slice(0, 6)).toEqual(['My jobs, in order', 'Quick actions', 'Not assigned yet', 'Waiting for others', 'Coming up', expect.stringContaining('The unit today')]);
+    expect(within(screen.getByText('My work today').closest('div')!).getByText('1')).toBeInTheDocument();
+    expect(screen.queryByText('Needs your decision')).toBeNull();
     expect(within(card('My jobs, in order')).getByRole('button', { name: 'Continue: My ticket' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Team' })).toBeNull();
     expect(screen.queryByText('Team workload')).toBeNull();
+  });
+  it('still sees a decision that waits for them', async () => {
+    await show(data({ manages: false }));
+    expect(within(card('Needs your decision')).getByText('Purchase request')).toBeInTheDocument();
   });
   it('takes a job once, through its module, and reads the page again', async () => {
     await show(OFFICER);

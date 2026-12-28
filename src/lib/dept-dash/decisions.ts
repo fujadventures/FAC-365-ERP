@@ -16,7 +16,7 @@ const MODULES: Record<string, string[]> = {
 /** Dashboard items the inbox does not know, by the start of their key. */
 const OWN: Record<string, RegExp> = { it: /./, marketing: /^mr/, assets: /^wo/, administration: /^ai/, destination: /^in/, projects: /^pc/, finance: /^(lpo|pay)/ };
 
-const belongs = (item: InboxItem, dept: string) => !!MODULES[item.module]?.includes(dept) || (!!item.dept && departmentOf(item.dept)?.module === dept);
+export const belongs = (item: Pick<InboxItem, 'module' | 'dept'>, dept: string) => !!MODULES[item.module]?.includes(dept) || (!!item.dept && departmentOf(item.dept)?.module === dept);
 
 /** @param manages the reader manages this department, or the organisation. */
 export function personDecisions(data: DeptData, inbox: InboxItem[], manages = false): DeptData {
@@ -24,8 +24,8 @@ export function personDecisions(data: DeptData, inbox: InboxItem[], manages = fa
     const late = ageDays(item.submittedAt, data.today) > LATE_AFTER;
     return {
       key: item.key || `${item.module}|${item.kind}|${item.id}`, title: L(`${item.kind} · ${item.title}`, `${ORGANIZATION_AR[item.kind] || item.kind} · ${item.title}`),
-      meta: [item.amount ? `AED ${Math.round(item.amount).toLocaleString('en-US')}` : '', item.submittedBy, item.onBehalfOf ? `↪ ${item.onBehalfOf}` : ''].filter(Boolean).join(' · '),
-      date: day(item.submittedAt), late, go: openAt(item.href, item.id), action: item.decide ? DECIDE : REVIEW, ...(item.decide ? { decide: item.decide } : {}), tone: late ? 'red' : 'amb',
+      meta: [item.amount ? `AED ${Math.round(item.amount).toLocaleString('en-US')}` : '', item.title.includes(item.submittedBy) ? '' : item.submittedBy, item.onBehalfOf ? `↪ ${item.onBehalfOf}` : ''].filter(Boolean).join(' · '),
+      date: day(item.submittedAt), waits: ageDays(item.submittedAt, data.today), late, go: openAt(item.href, item.id), action: item.decide ? DECIDE : REVIEW, ...(item.decide ? { decide: item.decide } : {}), tone: late ? 'red' : 'amb',
     };
   });
   const own = manages ? data.decisions.filter(item => OWN[data.dept]?.test(item.key)) : [];

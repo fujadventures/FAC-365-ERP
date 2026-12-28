@@ -34,10 +34,10 @@ export interface JobSource {
   requests: Row[]; tasks: MyTask[]; updates: Pick<Update, 'id' | 'name' | 'owner' | 'due' | 'status' | 'auto' | 'kind'>[]; government: Row[]; feedback: Row[];
 }
 export interface UnitWork {
-  mine: { jobs: Job[]; open: number; waiting: Job[]; late: number; today: number; doneWeek: number; doneLast: number };
+  mine: { jobs: Job[]; open: number; waiting: Job[]; late: number; today: number; /** Not started yet. */ todo: number; doneWeek: number; doneLast: number };
   free: Job[]; freeCount: number;
   /** Only for the manager of the unit and the organisation. */
-  unit?: { jobs: Job[]; late: number; unassigned: number; people: { name: string; open: number; late: number }[] };
+  unit?: { jobs: Job[]; late: number; unassigned: number; people: { name: string; open: number; late: number }[]; /** On approved leave today (added by the route). */ away?: import('./today').Away[] };
 }
 
 const READS_ONLY: Record<string, string[]> = { assets: ['finance', 'accounting'] };
@@ -246,12 +246,11 @@ export function unitWork(dept: string, jobs: Job[], from: Pick<JobSource, 'me' |
   const open = jobs.filter(job => job.state !== 'done');
   const active = open.filter(job => job.state !== 'waiting');
   const mine = active.filter(own), free = active.filter(job => !job.owner);
-  const back = (from.today ? new Date(`${today}T12:00:00Z`).getUTCDay() + 6 : 0) % 7; // the week starts on Monday
-  const monday = shift(today, -back), before = shift(monday, -7);
+  const { monday, before } = weekOf(today);
   const finished = jobs.filter(job => job.state === 'done' && own(job));
   const work: UnitWork = {
     mine: {
-      jobs: mine.slice(0, MINE), open: mine.length, waiting: open.filter(job => job.state === 'waiting' && (own(job) || !job.owner)).slice(0, MINE), late: mine.filter(job => job.late).length, today: mine.filter(job => job.days === 0).length,
+      jobs: mine.slice(0, MINE), open: mine.length, waiting: open.filter(job => job.state === 'waiting' && (own(job) || !job.owner)).slice(0, MINE), late: mine.filter(job => job.late).length, today: mine.filter(job => job.days === 0).length, todo: mine.filter(job => job.state === 'todo').length,
       doneWeek: finished.filter(job => job.doneOn >= monday && job.doneOn <= today).length, doneLast: finished.filter(job => job.doneOn >= before && job.doneOn < monday).length,
     },
     free: free.slice(0, FREE), freeCount: free.length,
@@ -262,3 +261,5 @@ export function unitWork(dept: string, jobs: Job[], from: Pick<JobSource, 'me' |
   return { ...work, unit: { jobs: open.slice(0, UNIT), late: open.filter(job => job.late).length, unassigned: free.length, people: [...load.values()].sort((a, b) => b.open - a.open || b.late - a.late) } };
 }
 const shift = (date: string, days: number) => new Date(Date.parse(`${date}T12:00:00Z`) + days * 864e5).toISOString().slice(0, 10);
+/** The Monday of this week and of the week before. */
+export const weekOf = (today: string) => { const monday = shift(today, -((today ? new Date(`${today}T12:00:00Z`).getUTCDay() + 6 : 0) % 7)); return { monday, before: shift(monday, -7) }; };

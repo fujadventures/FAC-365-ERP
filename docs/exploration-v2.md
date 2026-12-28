@@ -65,7 +65,7 @@ database once and everybody can see them. The old sample rows are left out.
 ## Known limits
 
 - No live weather or satellite feed. The team writes the check and the check-in.
-- "Waiting for your action" on Home and on every department dashboard counts general requests only. Exploration approvals show in
+- "Waiting for your action" on Home counts general requests only (a department dashboard counts its approvals too). Exploration approvals show in
   the bell, on Approvals and under "Needs your decision" on the department dashboard.
 - An alert in the bell stays there after somebody else has decided, as in the other departments. The approvals list is always right.
 

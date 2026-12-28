@@ -70,6 +70,8 @@ export interface DeptKpi {
 }
 
 export interface DeptDecision {
+  /** Days an approval waits for this reader. */
+  waits?: number;
   key: string;
   title: L;
   meta: string;
@@ -111,6 +113,8 @@ export interface DeptData {
   manages?: boolean;
   /** Who does what, cut to what this reader may see (added by the route, never part of a kept report). */
   work?: import('./work').UnitWork;
+  /** Approvals of this department the reader decided (added by the route for its managers). */
+  decided?: import('./today').Decided;
   /** The reader does the work of this department, so the page opens on their own jobs. */
   member?: boolean;
   panels: DeptPanel[];

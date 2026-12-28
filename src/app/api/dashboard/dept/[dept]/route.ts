@@ -11,6 +11,7 @@ import { inboxFor } from '@/lib/approval-inbox';
 import { canonicalBudgetDept } from '@/lib/budget-plan';
 import { inUnit } from '@/lib/dept-dash/work';
 import { workOf } from '@/lib/dept-dash/work-source';
+import { awayToday, decidedBy } from '@/lib/dept-dash/today';
 import { destinationTv, tvOf } from '@/lib/dept-dash/tv';
 import { destinationRows } from '@/lib/destination-server';
 import { deptData, mayReadSaved, savedReport, savedReports } from '@/lib/dept-dash/monthly';
@@ -56,10 +57,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ dept
       return tv ? NextResponse.json({ ...tv, at: now }, { headers }) : NextResponse.json({ error: 'This dashboard has no TV screen, because its figures are money.' }, { status: 404, headers });
     }
     const manages = hasOrganizationAccess(user) || titled || (/manager|supervisor/i.test(String(user.role || '')) && entry.budgetDepts.includes(canonicalBudgetDept(user.dept)));
-    const data = personDecisions(figures, await inboxFor(reader), manages);
+    const inbox = await inboxFor(reader);
+    const data = personDecisions(figures, inbox, manages);
     data.member = inUnit(user.dept, dept) || titled;
     // Somebody who only reads the figures of another department gets no list of its work.
-    if (manages || data.member) data.work = await workOf(db, dept, reader, await accountList(), manages, today, now);
+    if (manages || data.member) {
+      const accounts = await accountList();
+      data.work = await workOf(db, dept, reader, accounts, manages, today, now);
+      if (data.work.unit) {
+        data.work.unit.away = awayToday(db, dept, today);
+        data.decided = decidedBy(db, dept, auth.username, new Set(inbox.map(item => String(item.key))), accounts, today);
+      }
+    }
     if (saved) data.saved = savedReports(db, dept);
     return NextResponse.json(data, { headers });
   } catch (e) {

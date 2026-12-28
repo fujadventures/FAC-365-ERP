@@ -890,3 +890,17 @@
   #app #main .topbar button[aria-label^="Open global search"] > :not(svg) { display: none !important; }
   html body #app #content .f360-proto-host:not(#__i1):not(#__i2) { margin-left: 0 !important; margin-right: 0 !important; }
 }
+
+/* A phone has room for the plus sign of New Request, not for its words; a screen reader still says them.
+   The search button is found by its class here, because its label changes with the language. */
+@media (max-width: 959px) {
+  #app #main .topbar > button[class*="_trigger"] { width: 44px !important; min-width: 44px !important; flex: none !important; padding-inline: 14px !important; overflow: hidden; }
+  #app #main .topbar > button[class*="_trigger"] > :not(svg) { display: none !important; }
+}
+@media (max-width: 560px) {
+  #app #main .topbar,
+  #app.fac-premium #main .topbar { gap: 2px !important; row-gap: 8px !important; }
+  #app #main .topbar .topbar-profile { margin-inline: 2px 0; padding: 0; }
+  #app #main .topbar .btn-primary { width: 40px; min-width: 40px; padding-inline: 0; gap: 0; }
+  #app #main .topbar .topbar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

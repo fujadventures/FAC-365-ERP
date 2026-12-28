@@ -238,6 +238,8 @@
 
 /* glass top bar while Home is open (same as the mockup's .top); #app header.topbar beats fac-shell.css */
 body:has(.h360) #app header.topbar{position:sticky!important;top:8px;z-index:20;background:rgba(244,243,239,.88)!important;-webkit-backdrop-filter:blur(20px) saturate(180%)!important;backdrop-filter:blur(20px) saturate(180%)!important;border-radius:999px!important;padding:6px 8px!important;box-shadow:0 1px 2px rgba(39,37,31,.05),0 0 0 1px rgba(39,37,31,.06)!important}
+/* On a phone the menu button lies over the start of this bar, so its first control begins after it. */
+@media (max-width:959px){body:has(.h360) #app header.topbar{padding-inline-start:50px!important}}
 body:has(.h360) #app header.topbar > [class*="_trigger"]{background:rgba(118,112,96,.09)!important;border:0!important;box-shadow:none!important}
 body:has(.h360) #app header.topbar :is(.icon-btn,.lang-select){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
 body:has(.h360) #app header.topbar :is(.icon-btn,.lang-select):hover{background:rgba(118,112,96,.10)!important}
@@ -373,3 +375,10 @@ body:has(.h360[data-dept]) .fac-module-heading{display:none!important}
 .h360 .h-askit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-block-start:4px}
 .h360 .h-askit .h-mute{flex:1 1 200px}
 #app #content .h360 .h-askit .h-btn,.h360 .h-askit .h-btn{background:var(--sun);border-color:var(--sun);color:#fff!important}
+
+/* My work first (approved 28 Dec 2026): fewer words on a phone, two boxes side by side, empty panels in one line */
+.h360 .h-short{display:none}
+.h360 .h-hl,.h360 .h-chip{white-space:nowrap}
+.h360 .h-bare .h-nh .h-mute{flex:1;min-width:180px}
+.h360 .h-bare .h-nh .h-link{margin-inline-start:auto}
+@media (max-width:560px){.h360 .h-long{display:none}.h360 .h-short{display:inline}.h360[data-dept] .h-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}

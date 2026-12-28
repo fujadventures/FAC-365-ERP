@@ -54,7 +54,7 @@ Still open: month-end close (Finance), Team on duty today, maps, marketing reach
 - **Bar** under a figure that is part of a whole or spent of approved; red when a budget is passed.
 - Every card opens its page (when the person may open it).
 - **Monthly / Quarterly / Yearly report**: one click, PDF in the language on screen (`src/lib/dept-dash/report.ts`). No signatures.
-- Panels without records are gathered in "Nothing to show yet" at the end.
+- Panels without records are named in one line at the end; Show opens them.
 - Fines and permit revenue now count the period on screen, not the fiscal year.
 - `src/lib/pdf-export.ts`: several tables in one report; in Arabic the spaces beside numbers are kept and the header no longer overlaps on an upright page.
 
@@ -174,3 +174,19 @@ The owner chose design 1 of 3 images. All 13 department dashboards: name, day an
   reports and the alerts; `DeptNames.test.ts` compares it with the sidebar. Reports kept earlier keep the name they were made with.
 - Marketing and Events belong to one office, so each keeps its own title with the office under it.
 - 22px between the page header and the title (14px on a phone). A long name wraps; the controls stay beside it.
+
+## My work first (28 December 2026)
+
+The owner approved 3 images. This replaces the order decided earlier the same day ("the first look does not change").
+
+| Reader | Order on the page |
+|---|---|
+| Officer | Olive card (My work today, own requests, this week), My jobs in order, Quick actions; Not assigned yet, Waiting for others, Coming up; the unit's 7 figures and panels |
+| Manager | Alert; olive card, Needs your decision, Quick actions; My team today (Away today, Late in the unit, Team workload) or My work; the 7 figures and panels |
+| Reader without a place in the unit | The manager's order without the team |
+
+- The number in the olive card is the length of the list beside it. Before, it counted general requests only and showed 0 beside 4 decisions.
+- A request that names the reader as its approver is in "Needs your decision" on every department dashboard they open. An officer sees that card only when something waits.
+- `src/lib/dept-dash/today.ts`: `awayToday` (approved leave, never its kind, managers only) and `decidedBy` (approval ledger, this week from Monday, by department).
+- "Overdue" in the card follows the ERP's own rule for each item, as the red dots do.
+- Phone: the bar at the top starts after the menu button, New Request shows its plus sign only, two boxes of the olive card stand side by side.

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useERP } from '@/context/ERPContext';
 import { apiJson } from '@/lib/api-client';
 import { canOpen } from '@/lib/can-open';
-import type { L } from '@/lib/dept-dash/core';
+import { openAt, type L } from '@/lib/dept-dash/core';
 import type { DeptMine, MineRow } from '@/lib/dept-dash/mine';
 import type { Job, UnitWork, WorkAct } from '@/lib/dept-dash/work';
 import { navigateTo } from '@/lib/erp-routes';
@@ -32,7 +32,7 @@ const whenOf = (job: Job, ar: boolean) => {
 const PRIORITY_AR: Record<string, string> = { Critical: 'حرجة', Urgent: 'عاجلة', High: 'عالية', Medium: 'متوسطة', Low: 'منخفضة' };
 const toneOf = (job: Job) => job.late ? 'red' : job.days !== null && job.days <= 1 ? 'amb' : 'gry';
 
-function Card({ title, pill, tone = '', more, children, focusRef }: { title: string; pill?: string; tone?: string; more?: { label: string; run: () => void }; children: ReactNode; focusRef?: React.Ref<HTMLHeadingElement> }) {
+export function Card({ title, pill, tone = '', more, children, focusRef }: { title: string; pill?: string; tone?: string; more?: { label: string; run: () => void }; children: ReactNode; focusRef?: React.Ref<HTMLHeadingElement> }) {
   return <article className="h-card">
     <header className="h-nh"><h2 ref={focusRef} tabIndex={focusRef ? -1 : undefined}>{title}</h2>{pill && <span className={`h-pill ${tone}`}>{pill}</span>}{more && <button type="button" className="h-link" onClick={more.run}>{more.label}</button>}</header>
     {children}
@@ -84,9 +84,16 @@ export function UnitRow({ unit, ...shared }: Shared & { unit: NonNullable<UnitWo
   const bar = (name: string, label: string, open: number, late: number, note: string) => <div className="h-brow h-brow4" key={label}>
     <button type="button" className="h-row h-who" aria-pressed={who === name} title={label} onClick={() => pick(who === name ? null : name)}>{label}</button>
     <span className="h-track"><i style={{ width: `${(open / max) * 100}%`, ...(late ? { background: 'var(--crit)' } : {}) }} /></span><b>{open}</b><em className={late ? 'h-red' : 'h-mute'}>{note}</em></div>;
-  return <section className="h-r2" aria-label={t('The team', 'الفريق')}>
+  const away = unit.away || [];
+  return <section className="h-r3" aria-label={t('The team', 'الفريق')}>
+    <Card title={t('Away today', 'غائبون اليوم')} pill={t(`${away.length} ${away.length === 1 ? 'person' : 'people'}`, `الأشخاص: ${away.length}`)} more={shared.opener('/hr/leave') ? { label: t('Leave', 'الإجازات'), run: shared.opener('/hr/leave')! } : undefined}>
+      {away.length === 0 ? <p className="h-mute">{t('Nobody is on approved leave today.', 'لا أحد في إجازة معتمدة اليوم.')}</p> : (
+        <ul className={`h-dl ${away.length > 5 ? 'h-all' : ''}`}>{away.map(person => { const open = shared.opener(openAt('/hr/leave', person.id)); return (
+          <li key={person.id}><span className="h-dot h-d-gry" aria-hidden="true" /><RowText title={person.name} meta={t(`On leave until ${DATE(person.to, ar)}`, `في إجازة حتى ${DATE(person.to, ar)}`)} />{open && <button type="button" className="h-wb" aria-label={`${t('Open', 'افتح')}: ${person.name}`} onClick={open}>{t('Open', 'افتح')}</button>}</li>); })}</ul>
+      )}
+    </Card>
     <Card focusRef={heading} title={who === null ? t('Late in the unit', 'متأخر في الوحدة') : who ? t(`Jobs of ${who}`, `أعمال ${who}`) : t('Not assigned', 'غير مُسند')}
-      pill={who === null ? t(`${unit.late} late`, `${unit.late} متأخر`) : t(`${jobs.length} open`, `${jobs.length} مفتوح`)} tone={who === null && unit.late ? 'h-redp' : 'h-amb'}
+      pill={who === null ? t(`${unit.late} late`, `${unit.late} متأخر`) : t(`${jobs.length} open`, `${jobs.length} مفتوح`)} tone={who !== null ? 'h-amb' : unit.late ? 'h-redp' : ''}
       more={who !== null ? { label: t('Back to late', 'عودة إلى المتأخر'), run: () => pick(null) } : jobs.length > SHORT ? { label: all ? t('Show less', 'عرض أقل') : t('See all', 'عرض الكل'), run: () => setAll(!all) } : undefined}>
       <Jobs {...shared} jobs={jobs} all={all} acts={['remind']} empty={who === null ? t('Nothing is late in the unit.', 'لا شيء متأخر في الوحدة.') : t('No open jobs.', 'لا أعمال مفتوحة.')}
         meta={job => join(job.owner || (job.state === 'waiting' && job.withWho ? (ar ? job.withWho.ar : job.withWho.en) : t('No owner', 'بلا مسؤول')), whenOf(job, ar), ar ? job.kind.ar : job.kind.en)} label={job => job.owner || job.state === 'waiting' ? t('Open', 'افتح') : t('Assign', 'أسنِد')} />
@@ -100,15 +107,25 @@ export function UnitRow({ unit, ...shared }: Shared & { unit: NonNullable<UnitWo
   </section>;
 }
 
-/** The officer's own work: four figures, then the jobs in the order to do them. */
-export function OwnWork({ work, ...shared }: Shared & { work: UnitWork }) {
+/** The jobs in the reader's name, in the order to do them. */
+export function MyJobs({ mine, ...shared }: Shared & { mine: UnitWork['mine'] }) {
   const { ar } = shared;
   const t = (en: string, a: string) => (ar ? a : en);
-  const [open, setOpen] = useState<'' | 'mine' | 'free' | 'waiting'>('');
+  const [all, setAll] = useState(false);
+  return <Card title={t('My jobs, in order', 'أعمالي بالترتيب')} pill={mine.late ? t(`${mine.late} late`, `${mine.late} متأخر`) : t(`${mine.open} open`, `${mine.open} مفتوح`)} tone={mine.late ? 'h-redp' : ''} more={mine.jobs.length > SHORT ? { label: all ? t('Show less', 'عرض أقل') : t('All my jobs', 'كل أعمالي'), run: () => setAll(!all) } : undefined}>
+    <Jobs {...shared} jobs={mine.jobs} all={all} acts={[]} empty={t('No job is in your name.', 'لا يوجد عمل باسمك.')} meta={job => join(ar ? PRIORITY_AR[job.priority] || job.priority : job.priority, whenOf(job, ar), ar ? job.kind.ar : job.kind.en)} label={job => job.state === 'doing' ? t('Continue', 'تابع') : t('Start', 'ابدأ')} />
+  </Card>;
+}
+
+/** What is around the reader's own jobs. With `coming` the jobs themselves stand higher on the page, so the next dates take their place here. */
+export function OwnWork({ work, coming, ...shared }: Shared & { work: UnitWork; coming?: ReactNode }) {
+  const { ar } = shared;
+  const t = (en: string, a: string) => (ar ? a : en);
+  const [open, setOpen] = useState<'' | 'free' | 'waiting'>('');
   const { mine, free, freeCount } = work;
   const firstLate = mine.jobs.find(job => job.late);
   const canTake = free.some(job => job.act?.kind === 'take');
-  const more = (key: 'mine' | 'free' | 'waiting', count: number, label: string) => count > SHORT ? { label: open === key ? t('Show less', 'عرض أقل') : label, run: () => setOpen(open === key ? '' : key) } : undefined;
+  const more = (key: 'free' | 'waiting', count: number, label: string) => count > SHORT ? { label: open === key ? t('Show less', 'عرض أقل') : label, run: () => setOpen(open === key ? '' : key) } : undefined;
   const figures: { key: string; label: L; value: number; meta: L; color: string; red?: boolean }[] = [
     { key: 'open', label: L2('My open jobs', 'أعمالي المفتوحة'), value: mine.open, meta: L2(`${mine.today} to finish today`, `يُنجز اليوم: ${mine.today}`), color: 'var(--ocean)' },
     { key: 'late', label: L2('My late jobs', 'أعمالي المتأخرة'), value: mine.late, meta: firstLate ? L2(firstLate.title, firstLate.title) : L2('Nothing is late', 'لا شيء متأخر'), color: 'var(--crit)', red: mine.late > 0 },
@@ -116,11 +133,9 @@ export function OwnWork({ work, ...shared }: Shared & { work: UnitWork }) {
     { key: 'done', label: L2('Done this week', 'أُنجز هذا الأسبوع'), value: mine.doneWeek, meta: L2(`${mine.doneLast} last week`, `الأسبوع الماضي: ${mine.doneLast}`), color: 'var(--moss)' },
   ];
   return <>
-    <section className="h-kpis h-k4" aria-label={t('My figures', 'أرقامي')}>{figures.map(f => <KpiCard key={f.key} ar={ar} k={{ key: `my-${f.key}`, label: f.label, value: String(f.value), meta: f.meta, color: f.color, ...(f.red ? { tone: 'red' as const } : {}) }} />)}</section>
+    {!coming && <section className="h-kpis h-k4" aria-label={t('My figures', 'أرقامي')}>{figures.map(f => <KpiCard key={f.key} ar={ar} k={{ key: `my-${f.key}`, label: f.label, value: String(f.value), meta: f.meta, color: f.color, ...(f.red ? { tone: 'red' as const } : {}) }} />)}</section>}
     <section className="h-r3" aria-label={t('My work', 'عملي')}>
-      <Card title={t('My jobs, in order', 'أعمالي بالترتيب')} pill={mine.late ? t(`${mine.late} late`, `${mine.late} متأخر`) : t(`${mine.open} open`, `${mine.open} مفتوح`)} tone={mine.late ? 'h-redp' : ''} more={more('mine', mine.jobs.length, t('All my jobs', 'كل أعمالي'))}>
-        <Jobs {...shared} jobs={mine.jobs} all={open === 'mine'} acts={[]} empty={t('No job is in your name.', 'لا يوجد عمل باسمك.')} meta={job => join(ar ? PRIORITY_AR[job.priority] || job.priority : job.priority, whenOf(job, ar), ar ? job.kind.ar : job.kind.en)} label={job => job.state === 'doing' ? t('Continue', 'تابع') : t('Start', 'ابدأ')} />
-      </Card>
+      {!coming && <MyJobs mine={mine} {...shared} />}
       <Card title={t('Not assigned yet', 'غير مُسند بعد')} pill={t(`${freeCount} open`, `${freeCount} مفتوح`)} tone={freeCount ? 'h-amb' : ''} more={more('free', free.length, t('See all', 'عرض الكل'))}>
         <Jobs {...shared} jobs={free} all={open === 'free'} acts={['take']} empty={t('Every open job has an owner.', 'لكل عمل مفتوح مسؤول.')} meta={job => join(ar ? job.kind.ar : job.kind.en, job.due ? whenOf(job, ar) : job.since ? t(`asked ${DATE(job.since, ar)}`, `طُلب ${DATE(job.since, ar)}`) : '')} label={() => t('Open', 'افتح')} />
         {canTake && <p className="h-mute">{t('Take a job and it moves to your list.', 'استلم عملًا فينتقل إلى قائمتك.')}</p>}
@@ -128,6 +143,7 @@ export function OwnWork({ work, ...shared }: Shared & { work: UnitWork }) {
       <Card title={t('Waiting for others', 'بانتظار الآخرين')} pill={String(mine.waiting.length)} more={more('waiting', mine.waiting.length, t('See all', 'عرض الكل'))}>
         <Jobs {...shared} jobs={mine.waiting} all={open === 'waiting'} acts={['remind']} empty={t('Nothing waits for somebody else.', 'لا شيء بانتظار شخص آخر.')} meta={job => join(job.withWho ? (ar ? job.withWho.ar : job.withWho.en) : '', job.late ? whenOf(job, ar) : ar ? job.kind.ar : job.kind.en)} label={() => t('Open', 'افتح')} />
       </Card>
+      {coming}
     </section>
   </>;
 }

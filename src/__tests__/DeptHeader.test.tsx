@@ -37,11 +37,12 @@ describe('the top of a department dashboard', () => {
     expect(within(head).getAllByRole('button').map(b => b.getAttribute('aria-label') || b.textContent)).toEqual(['Period: December 2026', 'Download', 'Refresh']);
     expect(head).not.toHaveTextContent('Tickets and systems');
   });
-  it('has the approved first look: alert, seven figures, then own work, decisions and quick actions', async () => {
+  it('opens on the work: alert, own work with decisions and quick actions, then the seven figures', async () => {
     await show({ alert: L('1 ticket is late') });
     const parts = [...document.querySelector('.h360')!.children];
-    expect(parts.slice(0, 4).map(e => e.getAttribute('aria-label') || e.className)).toEqual(['h-head h-one', 'h-alert', 'Key figures', 'h-work']);
-    for (const name of ['Waiting for your action', 'My open requests', 'This week']) expect(within(parts[3] as HTMLElement).getByText(name)).toBeInTheDocument();
+    expect(parts.slice(0, 4).map(e => e.getAttribute('aria-label') || e.className)).toEqual(['h-head h-one', 'h-alert', 'h-work', 'h-sec']);
+    expect(parts[4]).toHaveAttribute('aria-label', 'Key figures');
+    for (const name of ['Waiting for your decision', 'My open requests', 'This week']) expect(within(parts[2] as HTMLElement).getByText(name)).toBeInTheDocument();
   });
   it('says when the figures were read, not what time it is now', async () => {
     await show();
