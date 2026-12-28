@@ -56,4 +56,47 @@ describe('HrLeaveV2', () => {
     expect(onApprove).toHaveBeenCalledTimes(1);
     expect(onApprove.mock.calls[0][0]).toMatchObject({ id: 'LV-1' });
   });
+
+  const page = (rows: LeaveRequest[], more = {}) => render(<HrLeaveV2 requests={rows} balances={balances} isHRAdmin canManagerSign={() => true}
+    onApprove={() => {}} onHrReview={() => {}} onReject={() => {}} onNew={() => {}} {...more} />);
+
+  it('warns only when more than two of a team are away on one day', () => {
+    const at = (id: string, from: string, to: string): LeaveRequest => ({ ...requests[0], id, empId: id, empName: id, from, to });
+    const { unmount } = page([at('A', '2026-12-20', '2026-12-26'), at('B', '2026-12-24', '2026-12-31')]);
+    expect(screen.queryByText(/limit 2\)/)).toBeNull();
+    unmount();
+    page([at('A', '2026-12-20', '2026-12-26'), at('B', '2026-12-24', '2026-12-31'), at('C', '2026-12-25', '2026-12-25')]);
+    expect(screen.getAllByText('3 from Exploration away 25 Dec 2026 (limit 2)').length).toBe(3);
+  });
+
+  it('draws emergency leave from its own entitlement', () => {
+    const now = new Date().getFullYear();
+    page([{ ...requests[0], type: 'Emergency Leave', from: `${now}-06-01`, to: `${now}-06-01`, days: 1 }]);
+    const row = screen.getByRole('cell', { name: /Khalid Faris/ }).closest('tr')!;
+    expect(row.querySelectorAll('td')[6].textContent).toBe('5');
+  });
+
+  it('lets HR finish or reject what the manager approved, but nobody their own', () => {
+    const rows = [{ ...requests[0], status: 'Manager Approved' as const }];
+    const { unmount } = page(rows);
+    fireEvent.click(screen.getByText('Khalid Faris'));
+    expect(screen.getByRole('button', { name: 'HR Review' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeTruthy();
+    unmount();
+    page(rows, { ownEmpIds: ['E1'] });
+    fireEvent.click(screen.getByText('Khalid Faris'));
+    expect(screen.queryByRole('button', { name: 'HR Review' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
+  });
+
+  it('fills the calendar and the rules tabs', () => {
+    const day = new Date(); const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-10`;
+    page([{ ...requests[0], from: iso, to: iso, days: 1 }], { policy: { annual: 30, sick: 15, emergency: 6, unpaid: 30 } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Team Calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Annual Leave · Khalid Faris' }));
+    expect(screen.getByRole('dialog').textContent).toContain('LV-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'UAE Leave Rules' }));
+    expect(screen.getByText('6 days a year for a new entitlement')).toBeTruthy();
+  });
 });

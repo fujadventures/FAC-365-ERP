@@ -75,8 +75,9 @@ const p2 = (n: number): string => String(n).padStart(2, '0');
 export const hm = (mins: number): string => `${p2(Math.floor(mins / 60) % 24)}:${p2(mins % 60)}`;
 export const hours = (mins: number): number => Math.round((mins / 60) * 10) / 10;
 
+/** Today by the office clock; the UTC date is still yesterday until 04:00 in the UAE. */
 export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return isoDate(new Date());
 }
 
 /** Local calendar date (no UTC drift for office-bound reporting). */
@@ -258,6 +259,15 @@ export function evaluateDay(
   }
 
   const dayEnded = date < today || (date === today && currentMinute >= parseHM(policy.workEnd)! + policy.absentAfterMinutes);
+
+  /* HR's own correction (it carries a reason in the audit trail) beats what the punches suggest. */
+  const manual = row?.source === 'manual' ? row.status : '';
+  if (manual === 'Absent' || manual === 'Half Day' || (!p.hasPunches && (manual === 'Present' || manual === 'Late'))) {
+    detail.status = detail.displayStatus = manual;
+    detail.late = manual === 'Late';
+    if (manual === 'Absent') { detail.workedMinutes = 0; detail.overtimeMinutes = 0; }
+    return detail;
+  }
 
   if (!p.hasPunches) {
     if (!dayEnded) { detail.status = 'No Record Yet'; detail.displayStatus = 'No Record Yet'; }

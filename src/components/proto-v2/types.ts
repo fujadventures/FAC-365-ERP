@@ -34,6 +34,8 @@ export interface Kpi {
 export interface Tab<T> {
   label: string;
   match?: (row: T) => boolean;
+  /** Draws the tab itself, in place of the list and its toolbar. */
+  render?: (open: (row: T) => void) => ReactNode;
 }
 
 /**

@@ -556,6 +556,41 @@ describe('HR stores that used to live in one browser', () => {
     for (const text of ['Marine Ops', '8.7 h', '1 h', '21 Dec 2026']) expect(row).toHaveTextContent(text);
   });
 
+  it('corrects an attendance record from the list, with a reason', async () => {
+    server.attendance = [{ id: 'A1', empId: 'E9', date: '2026-12-21', checkIn: '08:20', checkOut: '08:20', totalHours: 0, late: true, early: false, overtime: 0, status: 'Late' }];
+    await open('/hr/attendance');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit A1' }));
+    expect(screen.getByLabelText('Check In')).toHaveValue('08:20');
+    expect(screen.getByLabelText('Check Out')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Check Out'), { target: { value: '16:30' } });
+    fireEvent.change(screen.getByLabelText(/Reason for recording/), { target: { value: 'Forgot to punch out' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save correction' }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/api/attendance/correct'))).toBe(true));
+    const call = vi.mocked(fetch).mock.calls.find(([url]) => String(url).includes('/api/attendance/correct'))!;
+    expect(JSON.parse(String(call[1]!.body))).toEqual({ empId: 'E9', date: '2026-12-21', checkIn: '08:20', checkOut: '16:30', status: '', reason: 'Forgot to punch out' });
+  });
+
+  it('gives an employee no attendance editing', async () => {
+    server.attendance = [{ id: 'A1', empId: 'E9', date: '2026-12-21', checkIn: '08:20', checkOut: '17:00', totalHours: 8.7, late: true, early: false, overtime: 1, status: 'Late' }];
+    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockEmployeeUser, employees: [requester] }));
+    await open('/hr/attendance');
+    expect(await screen.findByRole('button', { name: 'View A1' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit A1' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add Record' })).not.toBeInTheDocument();
+  });
+
+  it('sets a leave entitlement from the Leave Balances tab', async () => {
+    await open('/hr/leave');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Leave Balances' }));
+    const table = screen.getByRole('table', { name: 'Leave Balances' });
+    await waitFor(() => expect(table).toHaveTextContent('28'));
+    fireEvent.click(screen.getByRole('button', { name: 'Set entitlement: Zara Pilot' }));
+    fireEvent.change(await screen.findByLabelText('Annual Leave entitlement'), { target: { value: '40' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Entitlements' }));
+    await waitFor(() => expect(postsFor('leave_balances')).toHaveLength(1));
+    expect(postsFor('leave_balances')[0].rows[0].annual).toEqual({ total: 40, used: 2, pending: 0 });
+  });
+
   it('shows the score, month, targets and feedback of a review, and lets only HR edit it', async () => {
     server.performance_reviews = [{ id: 'P1', empId: 'E9', empName: 'Zara Pilot', dept: 'Marine Ops', month: 11, year: 2026, kpiScore: 91, managerFeedback: 'Calm at sea', rating: 'Excellent', targetsAchieved: 9, targetsTotal: 10, reviewedBy: 'Boss', reviewDate: '2026-12-02' }];
     await open('/hr/performance');

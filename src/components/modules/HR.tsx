@@ -40,7 +40,7 @@ import HrDocumentsV2 from '@/components/modules/hr/HrDocumentsV2';
 import HrOnboardingV2 from '@/components/modules/hr/HrOnboardingV2';
 import MyHrV2 from '@/components/modules/workspace/MyHrV2';
 import HrLeaveV2 from '@/components/modules/hr/HrLeaveV2';
-import HrAttendanceV2 from '@/components/modules/hr/HrAttendanceV2';
+import HrAttendanceV2, { type AttendanceDraft } from '@/components/modules/hr/HrAttendanceV2';
 import HrPayrollV2 from '@/components/modules/hr/HrPayrollV2';
 import JobDescriptionsPage from '@/components/modules/hr/JobDescriptionsPage';
 import MyJobPage from '@/components/modules/hr/MyJobPage';
@@ -419,7 +419,7 @@ export default function HR() {
   const [formEmp, setFormEmp] = useState<string | null>(null);
   const [profileReload, setProfileReload] = useState(0);
   const openProfileForm = useCallback((form: ProfileForm, id: string) => { setFormEmp(id); setEditId(form === 'entitlement' ? id : null); setShowForm(form); }, []);
-  const closeForm = () => { setShowForm(null); setEditId(null); setFormEmp(null); };
+  const closeForm = () => { setAttendanceDraft(null); setShowForm(null); setEditId(null); setFormEmp(null); };
   const formPeople = formEmp ? hrEmployees.filter(e => e.id === formEmp) : hrEmployees;
   /** Saves one row and waits for the server, so the profile can show it at once. */
   const saveFromProfile = async (table: string, data: unknown, refresh: () => unknown) => {
@@ -528,6 +528,14 @@ export default function HR() {
   /** HR review of leave while covering for an HR administrator (out of office). */
   const canHrReviewLeave = isHRAdmin || !!managedScope?.coverHrAdmin;
   const canManagerSign = (empId: string) => isHRAdmin || (!!managedScope && managedScope.isManager && managedScope.teamEmpIds.includes(empId));
+  /** HR administration sees everyone; other people themselves and their team, as the server answers. */
+  const visiblePeople = useMemo(() => {
+    const ids = new Set([...(managedScope?.ownEmpIds || []), ...(managedScope?.teamEmpIds || [])].map(String));
+    return isHRAdmin ? hrEmployees : hrEmployees.filter(e => ids.has(String(e.id)));
+  }, [isHRAdmin, hrEmployees, managedScope]);
+  const canRecordAttendance = isHRAdmin || (!!managedScope?.isManager && managedScope.teamEmpIds.length > 0);
+  const [attendanceDraft, setAttendanceDraft] = useState<AttendanceDraft | null>(null);
+  const openAttendanceForm = (draft: AttendanceDraft | null) => { setAttendanceDraft(draft); setEditId(null); setShowForm('attendance'); };
 
   const addActivity = useCallback((type: HRActivity['type'], desc: string, user: string, details: string) => {
     setActivities(prev => [{ id: `HA-${Date.now()}`, date: now(), type, description: desc, user, details }, ...prev]);
@@ -754,9 +762,10 @@ export default function HR() {
               isHRAdmin={isHRAdmin}
               currentUser={currentUser}
               onRecordsChanged={() => setAttendanceReloadKey(k => k + 1)}
-              onAdd={() => { setEditId(null); setShowForm('attendance'); }}
+              onAdd={() => openAttendanceForm(null)}
             />
-            : <HrAttendanceV2 rows={attendance} employees={hrEmployees} onNew={() => { setEditId(null); setShowForm('attendance'); }} />)}
+            : <HrAttendanceV2 rows={attendance} employees={visiblePeople} leaves={leaveRequests} canEdit={canManagerSign}
+                onNew={canRecordAttendance ? () => openAttendanceForm(null) : undefined} onEdit={canRecordAttendance ? openAttendanceForm : undefined} />)}
 
           {/* ─── LEAVE MANAGEMENT ─── */}
           {view === 'leave' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
@@ -766,7 +775,9 @@ export default function HR() {
                 <Button variant="primary" onClick={() => { setEditId(null); setShowForm('leave'); }}>+ New Leave</Button>
               </div>
             </>); })()
-            : <HrLeaveV2 requests={leaveRequests} balances={leaveBalances} isHRAdmin={isHRAdmin} canManagerSign={canManagerSign}
+            : <HrLeaveV2 requests={leaveRequests} balances={leaveBalances} employees={visiblePeople} events={calendarEvents} policy={leavePolicy}
+                isHRAdmin={canHrReviewLeave} ownEmpIds={managedScope?.ownEmpIds} canManagerSign={canManagerSign}
+                onSetBalance={isHRAdmin ? id => { setEditId(id); setShowForm('entitlement'); } : undefined} onReconcile={isHRAdmin ? () => setShowReconciliation(true) : undefined}
                 onApprove={(r)=>{ setLeaveRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:'Manager Approved',managerApproval:{by:currentUser?.name||'',date:today()}}:x)); addActivity('Leave',`Manager approved: ${r.empName} (${r.type})`,currentUser?.name||'',`${r.id}`); }}
                 onHrReview={(r)=>{ setLeaveRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:'Approved',hrReview:{by:currentUser?.name||'',date:today()}}:x)); addActivity('Leave',`Leave approved: ${r.empName} (${r.type})`,currentUser?.name||'',`${r.id} HR reviewed`); }}
                 onReject={(r)=>{ setLeaveRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:'Rejected'}:x)); }}
@@ -1461,7 +1472,8 @@ export default function HR() {
       {/* Attendance Form */}
       {showForm === 'attendance' && (
         <AttendanceForm
-          employees={formPeople}
+          employees={formEmp ? formPeople : hrEmployees.filter(e => canManagerSign(e.id))}
+          draft={attendanceDraft}
           onSave={async (a,reason) => {
             await apiJson('/api/attendance/correct',{method:'POST',body:JSON.stringify({empId:a.empId,date:a.date,checkIn:a.checkIn,checkOut:a.checkOut,status:a.status,reason})});
             setAttendanceReloadKey(n=>n+1);setProfileReload(n=>n+1);closeForm();
@@ -1877,52 +1889,51 @@ function PerformanceForm({ editReview, employees, onSave, onClose }: {
   );
 }
 
-function AttendanceForm({ employees, onSave, onClose }: {
-  employees: Employee[]; onSave: (a: AttendanceRecord,reason:string) => Promise<void>; onClose: () => void;
+function AttendanceForm({ employees, draft, onSave, onClose }: {
+  employees: Employee[]; draft: AttendanceDraft | null; onSave: (a: { empId: string; date: string; checkIn: string; checkOut: string; status: string }, reason: string) => Promise<void>; onClose: () => void;
 }) {
-  const [reason,setReason]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
-  const [empId, setEmpId] = useState(employees[0]?.id || '');
-  const [date, setDate] = useState(today());
-  const [checkIn, setCheckIn] = useState('08:00');
-  const [checkOut, setCheckOut] = useState('16:00');
-  const [status, setStatus] = useState<'Present' | 'Late' | 'Absent' | 'Half Day'>('Present');
-  const calc = (inTime: string, outTime: string) => {
-    const [ih, im] = inTime.split(':').map(Number);
-    const [oh, om] = outTime.split(':').map(Number);
-    return Math.round(((oh * 60 + om) - (ih * 60 + im)) / 6) / 10;
-  };
-  const totalHours = calc(checkIn, checkOut);
+  const [reason, setReason] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [empId, setEmpId] = useState(draft?.empId || employees[0]?.id || '');
+  const [date, setDate] = useState(draft?.date || today());
+  const [checkIn, setCheckIn] = useState(draft ? draft.checkIn : '08:00');
+  const [checkOut, setCheckOut] = useState(draft ? draft.checkOut : '16:00');
+  /* Empty: the server works out Present or Late from the times and the attendance policy. */
+  const [status, setStatus] = useState('');
+  const minutes = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
+  const worked = checkIn && checkOut && checkIn !== checkOut ? (minutes(checkOut) - minutes(checkIn) + 1440) % 1440 / 60 : null;
+  const noTimes = status === 'Absent';
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!empId || !date) return;
-    const isLate = checkIn > '08:00';
-    const isEarly = checkOut < '16:00';
-    const overtime = Math.max(0, calc('16:00', checkOut));
-    setBusy(true);setError('');try{await onSave({ id: `ATT-${Date.now()}`, empId, date, checkIn, checkOut, totalHours, late: isLate, early: isEarly, overtime, status },reason);}catch(e){setError(e instanceof Error?e.message:'Attendance save failed.')}finally{setBusy(false)}
+    if (!status && !checkIn && !checkOut) { setError('Enter a time, or choose a status.'); return; }
+    setBusy(true); setError('');
+    try { await onSave({ empId, date, checkIn: noTimes ? '' : checkIn, checkOut: noTimes ? '' : checkOut, status }, reason); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Attendance save failed.'); }
+    finally { setBusy(false); }
   };
   return (
     <div className="modal-overlay hr-clean-dialog" onClick={onClose}>
-      <div className="form-window" style={{ width: 460 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title"> Record Attendance</div><button className="form-close" type="button" aria-label="Close form" onClick={onClose}>✕</button></div>
+      <div className="form-window" style={{ width: 460 }} role="dialog" aria-modal="true" aria-label={draft ? 'Correct Attendance' : 'Record Attendance'} onClick={e => e.stopPropagation()}>
+        <div className="form-head"><div className="form-title">{draft ? 'Correct Attendance' : 'Record Attendance'}</div><button className="form-close" type="button" aria-label="Close form" onClick={onClose}>✕</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
-          <div className="form-group"><label className="form-label">Employee *</label>
-            <select className="form-select" value={empId} onChange={e => setEmpId(e.target.value)} required>
+          <div className="form-group"><label className="form-label" htmlFor="att-emp">Employee *</label>
+            <select id="att-emp" className="form-select" value={empId} disabled={!!draft} onChange={e => setEmpId(e.target.value)} required>
               <option value="">Select</option>{employees.map(e => <option key={e.id} value={e.id}>{e.name} ({e.dept})</option>)}
             </select>
           </div>
-          <div className="form-group"><label className="form-label">Date *</label><input className="form-input" type="date" value={date} onChange={e => setDate(e.target.value)} required /></div>
+          <div className="form-group"><label className="form-label" htmlFor="att-date">Date *</label><input id="att-date" className="form-input" type="date" max={today()} value={date} disabled={!!draft} onChange={e => setDate(e.target.value)} required /></div>
           <div className="form-row">
-            <div className="form-group"><label className="form-label">Check In</label><input className="form-input" type="time" value={checkIn} onChange={e => setCheckIn(e.target.value)} /></div>
-            <div className="form-group"><label className="form-label">Check Out</label><input className="form-input" type="time" value={checkOut} onChange={e => setCheckOut(e.target.value)} /></div>
+            <div className="form-group"><label className="form-label" htmlFor="att-in">Check In</label><input id="att-in" className="form-input" type="time" disabled={noTimes} value={checkIn} onChange={e => setCheckIn(e.target.value)} /></div>
+            <div className="form-group"><label className="form-label" htmlFor="att-out">Check Out</label><input id="att-out" className="form-input" type="time" disabled={noTimes} value={checkOut} onChange={e => setCheckOut(e.target.value)} /></div>
           </div>
-          <div className="form-group"><label className="form-label">Status</label>
-            <select className="form-select" value={status} onChange={e => setStatus(e.target.value as typeof status)}>
-              <option value="Present">Present</option><option value="Late">Late</option><option value="Absent">Absent</option><option value="Half Day">Half Day</option>
+          <div className="form-group"><label className="form-label" htmlFor="att-status">Status</label>
+            <select id="att-status" className="form-select" value={status} onChange={e => setStatus(e.target.value)}>
+              <option value="">Work out from the times</option><option value="Present">Present</option><option value="Late">Late</option><option value="Absent">Absent</option><option value="Half Day">Half Day</option>
             </select>
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}> {totalHours.toFixed(1)}h · {checkIn > '08:00' ? ' Late' : ' On time'} · Overtime: {Math.max(0, calc('16:00', checkOut)).toFixed(1)}h</div>
-          <label className="form-group">Reason for recording / correction<input required className="form-input" value={reason} onChange={e=>setReason(e.target.value)}/></label>{error&&<p role="alert">{error}</p>}
-          <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={busy}>{busy?'Saving…':'Record'}</Button></div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}>{noTimes ? 'An absent day counts no working hours.' : worked === null ? 'Enter both times to count working hours.' : `${worked.toFixed(1)} working hours`}{draft?.recorded && !noTimes ? ' A time left empty keeps the recorded one.' : ''}</div>
+          <label className="form-group">Reason for recording / correction<input required className="form-input" value={reason} onChange={e => setReason(e.target.value)} /></label>{error && <p role="alert">{error}</p>}
+          <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={busy}>{busy ? 'Saving…' : draft ? 'Save correction' : 'Record'}</Button></div>
         </form>
       </div>
     </div>

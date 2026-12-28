@@ -235,6 +235,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const tabs = config.tabs ?? [];
   /* Where the page goes back to when a tab is switched off: All, or the first tab of a page without All. */
   const homeTab = config.noAllTab ? tabs[0]?.label ?? 'All' : 'All';
+  /* A tab that draws its own content (balances, a calendar, a summary) in place of the list. */
+  const ownTab = tabs.find(t => t.label === tab);
   const tabCount = (label: string) =>
     label === 'All' ? scoped.length : scoped.filter(r => tabs.find(t => t.label === label)?.match?.(r) ?? false).length;
 
@@ -642,12 +644,13 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                 aria-selected={label === tab}
                 onClick={() => setTab(label)}
               >
-                {label}<b>{tabCount(label)}</b>
+                {label}{tabs.find(t => t.label === label)?.render ? null : <b>{tabCount(label)}</b>}
               </button>
             ))}
           </div>
         ) : null}
 
+        {ownTab?.render ? <div data-tab-body={tab}>{ownTab.render(openRow)}</div> : <>
         <div className="tb">
           <label className="ts">
             <Icon name="search" size={15} />
@@ -862,6 +865,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             <button className="btn btn-secondary btn-xs" aria-label="Next page" disabled={safePage >= pageCount - 1} onClick={() => setPage(safePage + 1)}><Icon name="right" size={15} /></button>
           </div>
         </div>
+        </>}
       </article>
 
       {open ? (

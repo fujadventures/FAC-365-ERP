@@ -281,8 +281,9 @@ export function BoardView<T>({ rows, open, stages, stageOf, face }: ViewProps<T>
   );
 }
 
-export function MonthView({ items }: { items: { id: string; date: string; title: string; tone: Tone; open?: () => void }[] }) {
-  const [month, setMonth] = useState(() => todayIso().slice(0, 7));
+export function MonthView({ items, onMonth }: { items: { id: string; date: string; title: string; tone: Tone; open?: () => void }[]; /** Told the shown month ("2026-12"), for pages that work out each month when it is opened. */ onMonth?: (month: string) => void }) {
+  const [month, show] = useState(() => todayIso().slice(0, 7));
+  const setMonth = (next: string) => { show(next); onMonth?.(next); };
   const first = month + '-01';
   const start = addDays(first, -new Date(first).getUTCDay());
   const next = addDays(addDays(first, 31), 1).slice(0, 7) + '-01';
