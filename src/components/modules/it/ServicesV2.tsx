@@ -11,6 +11,7 @@ import { useIt, uid, nowStr, today, nextRef } from './shared';
 import type { ITApplication, ITCertificate, ITIntegration, ITTicket } from './shared';
 import { useItAssets } from './AssetsView';
 import DigitalView from './DigitalView';
+import StaffStatusWindow from './StaffStatusWindow';
 
 /*
  * IT · Services & Status in the approved design (08-IT--services.html).
@@ -63,6 +64,7 @@ export default function ServicesV2() {
   const integrations = it.datasets.integrations.rows as ITIntegration[];
   const devices = useItAssets().rows;
   const [showRegisters, setShowRegisters] = useState(false);
+  const [staffView, setStaffView] = useState(false);
 
   const rows = useMemo<Row[]>(() => apps.filter(a => a.serviceStatus !== 'Retired').map(a => {
     const last = ticketsFor(a, tickets).map(t => t.createdDate).filter(Boolean).sort().pop() || '';
@@ -179,13 +181,13 @@ export default function ServicesV2() {
     ],
     flow: ['Working', 'Slow', 'Down', 'Maintenance'],
     extraButtons: [
-      { label: 'Staff status page', icon: 'globe', disabledReason: 'Waiting for the owner to decide who outside IT can see service status.' },
+      { label: 'Staff status page', icon: 'globe', run: () => setStaffView(true) },
       ...(it.isItAdmin ? [{ label: 'All registers', icon: 'list' as const, run: () => setShowRegisters(true) }] : []),
     ],
     actions: [
       { label: 'Post status update', tone: 'primary', show: () => it.isItAdmin,
         ask: {
-          title: 'Status update', submit: 'Post update',
+          title: 'Status update', submit: 'Post update', note: 'Every employee can read this status and note on the IT page.',
           fields: [
             { name: 'stage', label: 'Status', kind: 'select', options: ['Working', 'Slow', 'Down', 'Maintenance'], required: true },
             { name: 'note', label: 'What people should know', kind: 'textarea', required: true },
@@ -200,7 +202,7 @@ export default function ServicesV2() {
           if (['Slow', 'Down'].includes(v?.stage || '')) it.notify('IT Service Status', `${r.name}: ${v?.stage}`, v?.note || '', r.ref, 'digital');
         } },
       { label: 'Mark maintenance', show: r => it.isItAdmin && r.stage !== 'Maintenance',
-        ask: { title: 'Mark maintenance', submit: 'Confirm', fields: [{ name: 'reason', label: 'Reason', kind: 'textarea', required: true }] },
+        ask: { title: 'Mark maintenance', submit: 'Confirm', note: 'Every employee can read this reason on the IT page.', fields: [{ name: 'reason', label: 'Reason', kind: 'textarea', required: true }] },
         run: (r, v) => save(r.app, { serviceStatus: 'Under Maintenance', statusNote: v?.reason || '', statusAt: nowStr() }, 'service maintenance') },
       { label: 'Update service', show: () => it.isItAdmin,
         ask: {
@@ -269,6 +271,7 @@ export default function ServicesV2() {
     <>
       <ProtoV2 label="Services & Status">
         <PageV2 config={config} rows={rows} />
+        {staffView ? <StaffStatusWindow onClose={() => setStaffView(false)} /> : null}
       </ProtoV2>
       {showRegisters ? createPortal(
         <div className="modal-overlay" onClick={() => setShowRegisters(false)}>

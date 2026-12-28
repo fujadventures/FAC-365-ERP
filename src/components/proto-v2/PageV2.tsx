@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { inPeriod, PERIODS, refreshData, yearsOf, type PeriodId } from '@/lib/data-refresh';
 import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
 import { downloadReportTable } from '@/lib/report-export';
@@ -1019,6 +1019,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                     {section.fields.map(field => {
                       const id = `f-${field.name}`;
                       const bad = formErrors[field.name];
+                      if (field.bare && field.render) return <Fragment key={field.name}>{field.render({ id, value: values[field.name] ?? '', onChange: v => changeField(field.name, v), values })}</Fragment>;
                       return (
                         <div key={field.name} className={`ff${field.wide ? ' wide' : ''}${bad ? ' bad' : ''}`}>
                           <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>

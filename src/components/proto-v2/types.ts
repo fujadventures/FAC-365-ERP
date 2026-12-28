@@ -92,6 +92,8 @@ export interface FormField {
   /** The largest file a file field takes, in MB. Without it: 10. */
   maxMb?: number;
   /** Draws the field itself (a record picker, a signature, a checklist). It still reads and writes one text value, under the usual label. */
+  /** With `render`: drawn as it is, without a label, for a box that is not always there. It brings its own `ff` box. */
+  bare?: boolean;
   render?: (field: { id: string; value: string; onChange: (value: string) => void; values: Record<string, string> }) => ReactNode;
 }
 

@@ -4,6 +4,7 @@ import { queryAll } from '@/lib/db';
 import { assetsHeldBy } from '@/lib/asset-holders';
 import { profileReach, profileSnapshot, WITHDRAWN } from '@/lib/hr-profile';
 import { kbState } from '@/lib/it-service-desk';
+import { staffGuides, staffServices, type StaffGuide, type StaffService } from '@/lib/it-staff-help';
 import { isItAsset } from '@/lib/it-workflow';
 import { isManagerRole, isPerson, orgRecords, requestRows } from '@/lib/org-records';
 import { departmentOf, ORG_DEPARTMENTS, requestDoneOn, requestStage, serviceOpen } from '@/lib/org-rules';
@@ -24,6 +25,8 @@ export interface DeptMine {
   open: number; answered: number; needs: number; doneMonth: number;
   /** Equipment in the person's name, for the departments that hand it out. Null when no employee record is linked. */
   devices?: { count: number | null; names: string[] };
+  /** IT only: is each service working, and the guides for everybody. */
+  help?: { services: StaffService[]; guides: StaffGuide[] };
   requests: MineRow[]; ask: { id: string; name: L }[]; notes: MineRow[];
 }
 
@@ -81,6 +84,7 @@ export async function deptMine(db: SqlJsDatabase, dept: string, me: Me, today: s
     dept, name: ORG_DEPARTMENTS.find(d => d.module === dept)?.name || dept, today,
     open: rows.filter(r => r.open).length, answered: own.filter(on => on === today).length, needs: rows.filter(r => r.rank === 0).length, doneMonth: own.filter(on => on.startsWith(today.slice(0, 7))).length,
     ...(devices === undefined ? {} : { devices: { count: devices ? devices.length : null, names: (devices || []).slice(0, 2).map(asset => str(asset.name)) } }),
+    ...(dept === 'it' ? { help: { services: staffServices(db, new Date().toISOString()), guides: staffGuides(db, me.username, today) } } : {}),
     requests: rows.slice(0, ROWS).map(({ open: _open, doneOn: _doneOn, rank: _rank, ...row }) => row),
     ask: services.slice(0, 6).map(s => ({ id: str(s.id), name: L(str(s.name), ORGANIZATION_AR[str(s.name)] || str(s.name)) })),
     notes: [...notices.slice(0, guides.length ? 3 : 5), ...guides].slice(0, 5),

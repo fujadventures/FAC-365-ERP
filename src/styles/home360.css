@@ -360,3 +360,16 @@ body:has(.h360[data-dept]) .fac-module-heading{display:none!important}
 #app #content .h360 .h-when button[aria-pressed="true"]{background:var(--ocean);color:#fff}
 .h360 .h-get b,.h360 .h-get em{display:block}.h360 .h-get em{font-style:normal;font-weight:400;font-size:12px;color:var(--mute)}
 @media (max-width:560px){.h360 .h-one .h-ctl{position:relative;width:100%}.h360 .h-menu{position:static}.h360 .h-pop{inset-inline:0;width:auto}.h360 .h-when button,.h360 .h-get button{min-height:44px}}
+/* IT page for every employee: is it working now, and solve it yourself. */
+.h360 .h-d-blu{background:var(--ocean)}
+.h360 .h-sunp{background:#F6E4D6;color:#8A4419}.h360 .h-mossp{background:#ECEBE0;color:var(--moss)}.h360 .h-gryp{color:var(--mute)}
+.h360 .h-help .h-dl em{white-space:normal}
+@media (min-width:901px){.h360 .h-help{grid-template-columns:minmax(0,3fr) minmax(0,4fr)}}
+.h360 .h-find{display:flex;align-items:center;gap:10px;height:42px;padding-inline:14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--mute)}
+.h360 .h-find:focus-within{outline:2px solid var(--ocean);outline-offset:1px}
+#app #content .h360 .h-find input,.h360 .h-find input{flex:1;min-width:0;height:100%;min-height:0;border:0!important;padding:0;background:none!important;box-shadow:none!important;outline:0;font:inherit;font-size:13px;color:var(--ink)}
+.h360 .h-guide{grid-column:1/-1}
+.h360 .h-ask{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0;font-size:13px;font-weight:700}
+.h360 .h-askit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-block-start:4px}
+.h360 .h-askit .h-mute{flex:1 1 200px}
+#app #content .h360 .h-askit .h-btn,.h360 .h-askit .h-btn{background:var(--sun);border-color:var(--sun);color:#fff!important}

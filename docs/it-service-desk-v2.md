@@ -158,3 +158,17 @@ The old screens stay reachable: **Full change register** (Changes), **Budget pla
 - Finance's own "New budget" form on `/finance/budgets` does not save anything yet (its submit is empty). A
   department budget therefore comes from the department's **Budget plan** after Finance approves it.
 - Resolve times and the Low SLA are edited under **All IT settings**, not on the main form.
+
+# IT page for every employee
+
+The owner decided on 28 December 2026 that every employee may see the name, the status and IT's note of each service, and nothing else.
+
+- `/it` for a person of another department has two more cards under the first three (`src/components/ui/ItHelp.tsx`):
+  **Is it working now?** and **Solve it yourself**. The data comes with `/api/dashboard/dept/it/mine` from `src/lib/it-staff-help.ts`.
+- The status is what IT writes with **Post status update**; the ERP does not measure it. Approved changes (`Scheduled`, `Implementation`)
+  that name a service in the next 14 days show as Planned, with the time only.
+- Test and retired services are left out. **Staff status page** on Services & Status shows IT the same list.
+- Guides are the published Knowledge Base articles for "Everyone". `/api/it/guides` gives them, counts an opening, and takes one
+  "Did this solve it?" answer for each person.
+- The New request form shows fitting guides when the service belongs to IT (`src/components/ui/GuideBox.tsx`). A guide that did not
+  help is written at the end of the details as "Guides tried: ...".

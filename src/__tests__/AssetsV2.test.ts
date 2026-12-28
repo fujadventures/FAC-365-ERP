@@ -758,3 +758,21 @@ describe('damage records', () => {
     expect(damageCost({ cost: 50 }, { status: 'Open', estimatedCost: 90 })).toBe(50);
   });
 });
+
+describe('replacement plan', () => {
+  it('keeps the year and the price for several assets, with the history, and goes back to the ERP\'s own year', () => {
+    add('A1'); add('A2');
+    run('register', 'sara', 'replacement', { ids: ['A1', 'A2'], year: '2029', price: '1500' });
+    expect([asset('A1'), asset('A2')].map(row => [row.replaceYear, row.replacePrice, row.purchaseCost])).toEqual([[2029, 1500, 1000], [2029, 1500, 1000]]);
+    expect(queryAll(db, 'asset_audit_log').filter(row => row.field === 'replaceYear')).toHaveLength(2);
+    expect(assetRows(db, [], `${TODAY}T08:00:00Z`).find(row => row.id === 'A1')).toMatchObject({ replaceYear: 2029, replacePrice: 1500 });
+    run('register', 'sara', 'replacement', { ids: ['A1'], year: '', price: '' });
+    expect(assetRows(db, [], `${TODAY}T08:00:00Z`).find(row => row.id === 'A1')).not.toHaveProperty('replaceYear');
+  });
+  it('refuses a wrong year, no asset, and safety gear after its last day', () => {
+    add('A1'); safety('S1', { retireBy: '2027-05-01' });
+    expect(() => run('register', 'sara', 'replacement', { ids: ['A1'], year: '2020' })).toThrow(/year/i);
+    expect(() => run('register', 'sara', 'replacement', { ids: [], year: '2028' })).toThrow(/Choose/);
+    expect(() => run('register', 'sara', 'replacement', { ids: ['S1'], year: '2028' })).toThrow(/last day of use/);
+  });
+});

@@ -45,7 +45,12 @@ The 10 inner pages of Assets in the approved design template. Live on 3404 since
 - The register writes holders in Arabic. A name belongs to an employee only when HR wrote the Arabic name in the profile or the Assets team linked it in the Custody window. Nothing is guessed. On 2026-12-23 none of the 79 names was linked: until that is done nobody can confirm, and HR can still clear a leaver who holds assets under an unlinked name.
 - What was already told is kept in one `asset_records` row (`kind = alerts`), so no alert repeats.
 - Code: `src/lib/asset-alerts.ts`, `src/lib/asset-holders.ts`, `src/components/modules/assets/CustodyWindow.tsx`.
-- Later, with a separate OK: draft asset from a received LPO, gear booking from Events, 5-year replacement budget.
+- Later, with a separate OK: draft asset from a received LPO, gear booking from Events.
+- **Replacement plan** (a view of All assets, `src/lib/asset-replacement.ts`): what to buy again in the next five years. The earliest
+  reason counts: use limit or last day of use, repairs over 60% of the price, health under 40, end of planned life. What is already due
+  goes into the first year; from October the first year is the next one. The Assets team can write its own year and price for one line
+  (`register` action `replacement`, fields `replaceYear`, `replacePrice`, kept in the asset's history); safety gear cannot go past its
+  last day of use. The price is what was paid until a new one is written. "Excel for Finance" is a list: nothing is ordered and no budget changes.
 
 ## Vehicle log, spare parts, fault causes, damage records (live since 2026-12-23)
 No new page: two windows on Faults & Work Orders, one on All Assets.

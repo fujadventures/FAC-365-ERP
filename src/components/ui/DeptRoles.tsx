@@ -10,6 +10,7 @@ import type { Job, UnitWork, WorkAct } from '@/lib/dept-dash/work';
 import { navigateTo } from '@/lib/erp-routes';
 import { daysText, Icon, KpiCard, RowText, type IconName } from './DeptParts';
 import { DEPT_NAMES } from '@/lib/dept-dash/names';
+import ItHelp from './ItHelp';
 import { deptName } from './requestModel';
 
 /*
@@ -189,6 +190,7 @@ export function DeptStaff({ dept }: { dept: string }) {
           {data.notes.length ? <ul className="h-dl">{data.notes.map(n => row(n, t('Open', 'افتح')))}</ul> : <p className="h-mute">{t('No notice for you now.', 'لا إعلانات لك الآن.')}</p>}
         </Card>
       </section>
+      {data.help && <ItHelp help={data.help} support={data.ask.find(s => /support|help/i.test(s.name.en))?.id} today={data.today} ar={ar} />}
     </>}
   </div>;
 }

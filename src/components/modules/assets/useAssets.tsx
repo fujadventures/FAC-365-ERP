@@ -29,7 +29,7 @@ const EMPTY = { today: todayIso(), now: new Date().toISOString(), staff: false, 
 
 export const fileHref = (id: unknown, show = false) => `/api/assets/pages?file=${encodeURIComponent(text(id))}${show ? '&show=1' : ''}`;
 const sizeText = (size: unknown) => num(size) >= 1048576 ? `${(num(size) / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(num(size) / 1024))} KB`;
-const FIELD: Record<string, string> = { purchaseCost: 'purchase cost', purchaseDate: 'purchase date', assetTag: 'tag', serialNo: 'serial number', custodian: 'custodian', warrantyEnd: 'warranty end', useLimit: 'use limit', retireBy: 'retire by', isLifeSafety: 'life-safety', assignedEmp: 'employee number', assignedTo: 'holder', group: 'category', cat: 'government category', usageCount: 'uses', meterValue: 'reading' };
+const FIELD: Record<string, string> = { purchaseCost: 'purchase cost', replaceYear: 'year to replace', replacePrice: 'new price', purchaseDate: 'purchase date', assetTag: 'tag', serialNo: 'serial number', custodian: 'custodian', warrantyEnd: 'warranty end', useLimit: 'use limit', retireBy: 'retire by', isLifeSafety: 'life-safety', assignedEmp: 'employee number', assignedTo: 'holder', group: 'category', cat: 'government category', usageCount: 'uses', meterValue: 'reading' };
 /** Hours out of use as the design writes them. */
 export const outText = (hours: number) => !hours ? '0 days' : hours < 24 ? `${Math.max(1, Math.round(hours))} h` : `${Math.round(hours / 24 * 10) / 10} days`;
 export const unique = (values: unknown[]) => [...new Set(values.map(text).filter(Boolean))].sort((a, b) => a.localeCompare(b));

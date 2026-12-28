@@ -7,11 +7,12 @@ import type { FormField, PageConfig, Tone } from '@/components/proto-v2/types';
 import { useERP } from '@/context/ERPContext';
 import { navigateTo } from '@/lib/erp-routes';
 import {
-  chainOf, day, fieldsOf, levelText, num, requestDoneOn, requestDue, requestFace, requestLate, requestOnTime, requestOpen, requestStage, text, WHO, type Rec,
+  chainOf, day, departmentOf, fieldsOf, levelText, num, requestDoneOn, requestDue, requestFace, requestLate, requestOnTime, requestOpen, requestStage, text, WHO, type Rec,
 } from '@/lib/org-rules';
 import { useRouteSegment } from '@/lib/use-module-view';
 import { labelsOf } from '../marketing/useMarketing';
 import { addDays, average, BoardView, dayText, daysBetween, goto, plural, type Values } from '../projects/shared';
+import GuideBox from '@/components/ui/GuideBox';
 import { decisionActions, facts, HOME, listOf, useOrganization } from './useOrganization';
 
 /* Organization · Requests (01-Organization--requests.html). Older requests stay in the list and open in the screen that owns them. */
@@ -47,6 +48,7 @@ export default function RequestsV2({ mine = false }: { mine?: boolean }) {
     const team = (r: Rec): string[] => people.all.filter(name => data.people.find(user => user.id === people.id(name))?.dept === r.toDept);
     const fields: FormField[] = [
       { name: 'service', label: 'Service', kind: 'select', options: names.all, required: true, wide: true }, { name: 'title', label: 'Title', required: true }, { name: 'needed', label: 'Needed by', kind: 'date', required: true },
+      { name: 'tried', label: 'Guides from IT', bare: true, render: ({ value, onChange, values }) => departmentOf(service(values.service)?.dept)?.module === 'it' ? <GuideBox title={values.title || ''} value={value} onChange={onChange} /> : null },
       {
         name: 'answers', label: 'What this service asks', wide: true, render: ({ id, value, onChange, values }) => {
           const list = fieldsOf(service(values.service) || {}).filter(name => name !== 'Details');
@@ -57,7 +59,7 @@ export default function RequestsV2({ mine = false }: { mine?: boolean }) {
       },
       { name: 'details', label: 'Details', kind: 'textarea', required: true, wide: true }, { name: 'files', label: 'Files', kind: 'file', wide: true },
     ];
-    const pack = (v: Values): Rec => ({ ...v, service: names.id(v.service), answers: answersOf(v.answers) });
+    const pack = ({ tried, ...v }: Values): Rec => ({ ...v, ...(tried && departmentOf(service(v.service)?.dept)?.module === 'it' ? { details: `${v.details || ''}\n\nGuides tried: ${tried}`.trim() } : {}), service: names.id(v.service), answers: answersOf(v.answers) });
     const guard = (v: Values, action: string, more: Rec = {}, message?: string) => service(v.service)?.link ? { error: 'This service has its own form. Use the button above.' } : save('requests', { ...pack(v), ...more, action }, message);
     const full: PageConfig<Rec> = {
       title: 'Requests', purpose: 'Organization · requests between departments, each from a catalogue service with its own approval and due date', crumb: 'Requests', home: HOME, icon: 'inbox', titleFirst: true, onRefresh: page.reload,
@@ -91,7 +93,7 @@ export default function RequestsV2({ mine = false }: { mine?: boolean }) {
       views: [{ label: 'Board', render: (list, open) => <BoardView rows={list} open={open} stages={['Waiting approval', 'In progress', 'Waiting for requester', 'Late', 'Done']} stageOf={face} face={r => ({ id: text(r.id), title: text(r.title), status: face(r), tone: TONE[face(r)], lines: [['Service', text(r.serviceName) || text(r.category) || '—'], ['To', text(r.toDept) || '—'], ['Assigned', r.assignedTo ? person(r.assignedTo) : '—'], ['Due', due(r)]] })} /> }],
       flow: r => newer(r) ? ['Submitted', 'Approval', 'Assigned', 'In progress', 'Done', 'Rated'] : [], flowStage: r => r.rating ? 'Rated' : ({ Draft: 'Submitted', 'Waiting approval': 'Approval', 'Waiting for requester': 'In progress', Done: 'Done', 'In progress': r.assignedTo ? 'In progress' : 'Assigned' } as Record<string, string>)[requestStage(r)] || requestStage(r),
       extraButtons: [{ label: 'Service catalogue', icon: 'grid', run: () => goto('/services-catalogue') }], createLabel: 'New request', onCreate: () => undefined,
-      start: fresh ? { key: `new-${wanted}-${params.get('new') || ''}`, form: { service: names.label(wanted) }, done: () => navigateTo(mine ? '/requests?mine=1' : '/requests', true) } : focusRequestId ? { key: focusRequestId, id: rows.find(r => r.id === focusRequestId || text(r.notes) === `LINKED_LETTER:${focusRequestId}`)?.id as string | undefined, done: () => setFocusRequestId('') } : undefined,
+      start: fresh ? { key: `new-${wanted}-${params.get('new') || ''}`, form: { service: names.label(wanted), ...(params.get('tried') ? { tried: params.get('tried')!.slice(0, 500) } : {}) }, done: () => navigateTo(mine ? '/requests?mine=1' : '/requests', true) } : focusRequestId ? { key: focusRequestId, id: rows.find(r => r.id === focusRequestId || text(r.notes) === `LINKED_LETTER:${focusRequestId}`)?.id as string | undefined, done: () => setFocusRequestId('') } : undefined,
       form: {
         title: 'New request', submit: 'Send request', flowNote: 'Submitted → Approval → Assigned → In progress → Done → Rated', sections: [{ legend: 'Request', fields }], onValue: name => name === 'service' ? { answers: '' } : ({} as Record<string, string>),
         hint: v => {

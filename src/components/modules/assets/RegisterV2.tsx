@@ -13,6 +13,7 @@ import { percent } from '../marketing/useMarketing';
 import { average, Bars, CardsView, dayText, goto, money, Panel, plural, short, stampText, sum, type Saved, type Values } from '../projects/shared';
 import { isVehicle } from '@/lib/asset-care-rules';
 import VehicleWindow, { vehicleLines } from './VehicleWindow';
+import ReplacementView from './ReplacementView';
 import CustodyWindow, { custodyGroups } from './CustodyWindow';
 import { pickAsset, SIGNATURE, suggest, ticks } from './parts';
 import { STAGE_TONE } from './stages';
@@ -168,6 +169,7 @@ export default function RegisterV2() {
       views: [
         { label: 'Cards', render: (all, open) => <><CardsView rows={all.slice(0, 60)} open={open} face={a => ({ id: text(a.id), title: text(a.name), ref: draft(a) ? 'Draft' : tagOf(a), image: page.filesOf(a.id).filter(f => /\.(jpe?g|png)$/i.test(text(f.name))).map(f => fileHref(f.id, true))[0], lines: [['Category', group(a)], ['Place', place(a)], ['Custodian', holderOf(a) || '—'], ['Use', draft(a) ? '—' : useText(a)]], status: stage(a), tone: STAGE_TONE[stage(a)] || 'nu', progress: healthOf(a) ?? undefined })} />{all.length > 60 ? <p className="fnote">Showing 60 of {all.length.toLocaleString('en-US')}. Search or filter to see the others.</p> : null}</> },
         { label: 'Map', render: (all, open) => <LocationMap rows={all.filter(a => !draft(a))} open={open} /> },
+        { label: 'Replacement plan', always: true, render: (all, open) => <ReplacementView rows={all} today={today} staff={page.staff} open={open} ask={ask} say={say} save={body => save('register', body, 'Plan saved')} /> },
       ],
       flow: ['Registered', 'In service', 'Issued', 'Returned'], flowStage: a => draft(a) ? '' : assetStage(a) === 'Issued' ? 'Issued' : 'In service',
       extraButtons: [

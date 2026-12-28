@@ -6,6 +6,7 @@ import type { DeptKpi, L } from '@/lib/dept-dash/core';
 
 /* The small parts every view of a department dashboard shares. */
 export const ICONS = {
+  search: 'M10.5 17.5a7 7 0 100-14 7 7 0 000 14M15.6 15.6l5 5',
   plus: 'M12 5v14M5 12h14',
   inbox: 'M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6l2-8z',
   mail: 'M4 6h16v12H4zM4 7l8 6 8-6',

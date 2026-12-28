@@ -218,7 +218,7 @@ export function findAsset(db: SqlJsDatabase, code: unknown): Row | undefined {
 }
 const slim = (row: Row): Row => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null && value !== undefined && value !== ''));
 const ASSET_FIELDS = ['id', 'facRef', 'name', 'cat', 'subcat', 'group', 'location', 'status', 'condition', 'criticality', 'purchaseDate', 'purchaseCost', 'supplier', 'custodian', 'assignedTo', 'assignedEmp', 'notes', 'assetTag', 'serialNo', 'manufacturer', 'model',
-  'warrantyEnd', 'expectedLife', 'parentAssetId', 'useLimit', 'usageCount', 'meterType', 'meterValue', 'retireBy', 'madeOn', 'material', 'serviceEvery', 'lastInspected', 'lastScannedAt', 'isLifeSafety', 'quarantineStatus', 'quarantineReason', 'quarantinedAt', 'outTo', 'draft', 'tagPrintedAt', 'conditionAt'];
+  'warrantyEnd', 'expectedLife', 'parentAssetId', 'useLimit', 'usageCount', 'meterType', 'meterValue', 'retireBy', 'madeOn', 'material', 'serviceEvery', 'lastInspected', 'lastScannedAt', 'isLifeSafety', 'quarantineStatus', 'quarantineReason', 'quarantinedAt', 'outTo', 'draft', 'tagPrintedAt', 'conditionAt', 'replaceYear', 'replacePrice'];
 
 /** The assets with the figures the pages show: health, repairs, days out. */
 export function assetRows(db: SqlJsDatabase, jobs: Row[], now: string): Row[] {

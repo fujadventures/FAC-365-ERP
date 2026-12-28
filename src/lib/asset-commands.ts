@@ -2,7 +2,7 @@ import { queryAll, queryById } from '@/lib/db';
 import { normalizeAccess } from '@/lib/access-policy';
 import {
   APPLIES, CAUSES, DAMAGE_KINDS, jobType, NOT_KNOWN, partsTotal, REMEDIES, SYMPTOMS, assetStage, coverType, CUSTODY, custodyId, custodyOf, isPaper, NOT_CHECKED, CATEGORIES, checklistsOf, CLEANUPS, cleanupOf, clashOf, CONDITIONS, COVER_TYPES, COVERAGE, COVERED, coverFor, CRITICALITY, countOpen, DISPOSAL_METHODS, DISPOSAL_REASONS, FAULT, groupOf, holderOf, inspectionWaiting, isGone, isQuarantined,
-  isSafety, issueBlocks, itemsOf, itemsOut, JOB_TYPES, jobOpen, jobStage, list, MATERIALS, MANAGER, METERS, meterNow, meterOf, num, outcomeOf, outcomeText, placeOf, placeText, planAssets, planDue, plusDays, PRIORITIES, quarantineReason, REPAIR_LIMIT, REPORT_FORMATS,
+  isSafety, issueBlocks, itemsOf, itemsOut, JOB_TYPES, jobOpen, jobStage, list, MATERIALS, retireDate, MANAGER, METERS, meterNow, meterOf, num, outcomeOf, outcomeText, placeOf, placeText, planAssets, planDue, plusDays, PRIORITIES, quarantineReason, REPAIR_LIMIT, REPORT_FORMATS,
   REPORT_SCHEDULES, REPORTS, requestStage, RETURN_CONDITIONS, SAFETY, siteOf, storedCategory, SUPERVISOR, TAG_STATES, text, TRIGGERS, triggerOf, type Answer, type RequestItem, type Row,
 } from '@/lib/asset-rules';
 import {
@@ -282,6 +282,18 @@ const register: Handler = cmd => {
       saveRow(cmd.db, 'assets', text(asset.id), { tagPrintedAt: cmd.now });
     }
     return done('tags', `${ids.length} tag(s) printed`, ['asset_tags']);
+  }
+  if (cmd.action === 'replacement') {
+    const ids = [...new Set(list<string>(body.ids).map(String))].slice(0, 500), thisYear = Number(cmd.today.slice(0, 4));
+    if (!ids.length) refuse('Choose the assets.');
+    const year = countField(body.year, 'year', { optional: true }), price = amountField(body.price, 'price', { optional: true });
+    if (year && (year < thisYear || year > thisYear + 20)) refuse(`Choose a year from ${thisYear} to ${thisYear + 20}.`);
+    for (const id of ids) {
+      const asset = row(cmd, 'assets', id, 'Asset'), stop = retireDate(asset);
+      if (year && isSafety(asset) && stop && year > Number(stop.slice(0, 4))) refuse(`${text(asset.name)} is safety gear. Its last day of use is ${stop}.`, 409);
+      changeAsset(cmd, asset, { replaceYear: year || null, replacePrice: price || null }, 'Replacement plan');
+    }
+    return done(ids[0], `Replacement plan · ${ids.length} asset(s)${year ? ` · ${year}` : ''}${price ? ` · ${aed(price)}` : ''}`, []);
   }
   const asset = assetOf(cmd, body.id);
   const id = text(asset.id);

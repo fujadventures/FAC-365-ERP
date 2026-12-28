@@ -119,3 +119,40 @@ describe('a person of another department', () => {
     expect(screen.queryByRole('toolbar')).toBeNull();
   });
 });
+
+describe('help from IT', () => {
+  const guide = (id: string, title: string, more = {}) => ({ id, title, category: 'Printer', body: `Steps of ${id}`, tags: '', status: 'Published', yes: 14, votes: 16, voted: false, ...more });
+  const body: DeptMine = {
+    dept: 'it', name: 'IT', today: '2026-12-27', open: 0, answered: 0, needs: 0, doneMonth: 0, requests: [], ask: [{ id: 'S1', name: L('Password reset') }, { id: 'S2', name: L('Technical support') }], notes: [],
+    help: {
+      services: [{ id: '1', name: 'Internet', state: 'Slow', note: 'Main office', since: '2026-12-27T05:10:00.000Z' }, { id: '2', name: 'Files', state: 'Planned', note: '', since: '', from: '2027-01-02T18:00', to: '2027-01-02T20:00' }, { id: '3', name: 'Email', state: 'Working', note: '', since: '' }],
+      guides: [guide('K1', 'The printer does not print'), guide('K2', 'Join the meeting screen', { category: 'Meetings' })],
+    },
+  } as DeptMine;
+  const sent = () => vi.mocked(apiJson).mock.calls.filter(call => call[0] === '/api/it/guides').map(call => JSON.parse(String(call[1]!.body)));
+  beforeEach(() => { erp.role = 'Employee'; vi.mocked(apiJson).mockImplementation(async url => (String(url).endsWith('/mine') ? body : {}) as never); });
+  it('comes under the cards that were there, with the state of each service in words', async () => {
+    render(<DeptStaff dept="it" />);
+    await screen.findByText('Internet');
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Where my requests are', 'Ask IT', 'Good to know', 'Is it working now?', 'Solve it yourself']);
+    expect(within(card('Is it working now?')).getAllByRole('listitem').map(row => row.textContent)).toEqual(['InternetMain office · since 09:10Slow', 'FilesPlanned work on 2 Jan, 18:00 to 20:00Planned', 'EmailNo problem knownWorking']);
+    expect(screen.getByText('1 slow')).toBeInTheDocument();
+  });
+  it('finds a guide, takes the answer, and names the guide in the request', async () => {
+    render(<DeptStaff dept="it" />);
+    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'printer' } });
+    expect(within(card('Solve it yourself')).getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Read: The printer does not print' }));
+    expect(screen.getByText('Steps of K1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'No' }));
+    await waitFor(() => expect(sent()).toMatchObject([{ action: 'open', id: 'K1' }, { action: 'vote', id: 'K1', solved: false }]));
+    fireEvent.click(within(card('Solve it yourself')).getByRole('button', { name: 'Ask IT' }));
+    expect(navigateTo).toHaveBeenCalledWith('/requests?mine=1&service=S2&tried=The%20printer%20does%20not%20print');
+  });
+  it('says what is missing when IT wrote nothing yet', async () => {
+    vi.mocked(apiJson).mockResolvedValue({ ...body, help: { services: [], guides: [] } });
+    render(<DeptStaff dept="it" />);
+    expect(await screen.findByText('IT has not listed its services yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+});
