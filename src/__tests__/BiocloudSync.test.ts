@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeStatus, mapRecord } from '@/lib/biocloud-sync';
+import { computeStatus, keepCorrection, mapRecord } from '@/lib/biocloud-sync';
 
 const MAP = { "1": "E012", "12": "E021" };
 
@@ -50,5 +50,25 @@ describe('biocloud attendance status rules', () => {
   });
   it('explicit status wins', () => {
     expect(computeStatus({ status: 'Half Day', checkIn: '' })).toBe('Half Day');
+  });
+});
+
+describe('a correction made by a person', () => {
+  const punch = { id: 'ATT-E1-2026-01-05', empId: 'E1', date: '2026-01-05', checkIn: '08:40', checkOut: '16:00', totalHours: 7.33, status: 'Late' };
+  const manual = { ...punch, checkIn: '08:00', checkOut: '16:30', status: 'Present', source: 'manual' };
+
+  it('is not overwritten by a later sync', () => {
+    expect(keepCorrection(manual, punch)).toBeNull();
+    expect(keepCorrection({ ...manual, checkIn: '', checkOut: '', status: 'Absent' }, punch)).toBeNull();
+  });
+
+  it('takes only a missing check-out, after the day is over', () => {
+    expect(keepCorrection({ ...manual, checkOut: '' }, punch)).toEqual({ id: punch.id, empId: 'E1', date: punch.date, checkOut: '16:00', totalHours: 8 });
+    expect(keepCorrection({ ...manual, checkOut: '' }, { ...punch, date: '2999-01-05' })).toBeNull();
+  });
+
+  it('leaves device records to the device', () => {
+    expect(keepCorrection({ ...punch, source: 'zk-direct' }, punch)).toBe(punch);
+    expect(keepCorrection(undefined, punch)).toBe(punch);
   });
 });

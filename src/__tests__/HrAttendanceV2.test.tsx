@@ -6,6 +6,7 @@ vi.mock('@/lib/api-client', () => ({ apiFetch: vi.fn(async () => ({ ok: false })
 
 import HrAttendanceV2 from '@/components/modules/hr/HrAttendanceV2';
 import { DEFAULT_POLICY, evaluateDay } from '@/lib/attendance';
+import { apiFetch } from '@/lib/api-client';
 import type { AttendanceRecord, Employee } from '@/types';
 
 const person = (id: string, name: string, join = '2020-01-01') => ({ id, name, dept: 'Marine Ops', role: 'Guide', status: 'Active', join }) as unknown as Employee;
@@ -58,5 +59,35 @@ describe('HrAttendanceV2', () => {
     expect(on('Half Day').status).toBe('Half Day');
     expect(on('Present', '', '').status).toBe('Present');
     expect(on('Present', '08:00', '').status).toBe('Pending Check-out');
+  });
+
+  const answer = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body }) as Response;
+  const device = { ok: true, ranAt: '2026-12-15T10:00:00', inserted: 3, updated: 5, failed: null };
+
+  it('offers the device sync to HR administration only', async () => {
+    show();
+    expect(screen.queryByRole('button', { name: 'Sync device' })).toBeNull();
+    expect(vi.mocked(apiFetch).mock.calls.some(([url]) => String(url).includes('biocloud'))).toBe(false);
+  });
+
+  it('syncs the device, reloads the records and says what each source did', async () => {
+    const onSynced = vi.fn();
+    vi.mocked(apiFetch).mockImplementation(async (url, init) => String(url).includes('biocloud')
+      ? answer(200, init?.method === 'POST' ? { last: { ok: false, ranAt: device.ranAt, inserted: 0, updated: 0, error: 'login failed' }, device } : { last: null, device: null }) : answer(500, null));
+    show({ onSynced });
+    expect(await screen.findByText(/no sync since the ERP was last started/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sync device' }));
+    expect(await screen.findByText(/15 Dec 2026, 10:00 · Device: 3 new, 5 updated · BioCloud: failed \(login failed\)/)).toBeInTheDocument();
+    expect(onSynced).toHaveBeenCalledTimes(1);
+  });
+
+  it('says why when nothing could be read', async () => {
+    const onSynced = vi.fn();
+    vi.mocked(apiFetch).mockImplementation(async (url, init) => init?.method === 'POST' ? answer(502, { last: { ok: false, ranAt: device.ranAt, inserted: 0, updated: 0, error: 'login failed' }, device: { ...device, ok: false, failed: 'python unavailable' } }) : answer(500, null));
+    show({ onSynced });
+    fireEvent.click(screen.getByRole('button', { name: 'Sync device' }));
+    expect(await screen.findByText(/Device: failed \(python unavailable\) · BioCloud: failed \(login failed\)/)).toBeInTheDocument();
+    expect(onSynced).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Sync device' })).toBeEnabled();
   });
 });

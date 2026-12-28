@@ -767,6 +767,7 @@ export default function HR() {
               onAdd={() => openAttendanceForm(null)}
             />
             : <HrAttendanceV2 rows={attendance} employees={visiblePeople} leaves={leaveRequests} canEdit={canManagerSign}
+                onSynced={isHRAdmin ? () => setAttendanceReloadKey(k => k + 1) : undefined}
                 onNew={canRecordAttendance ? () => openAttendanceForm(null) : undefined} onEdit={canRecordAttendance ? openAttendanceForm : undefined} />)}
 
           {/* ─── LEAVE MANAGEMENT ─── */}

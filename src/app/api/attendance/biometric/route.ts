@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticateCsrf } from '@/lib/auth';
 import { getDb, queryById, tableColumns } from '@/lib/db';
 import { createOrUpdate, bumpDataStamp, getAll } from '@/app/api/sync/store';
+import { keepCorrection } from '@/lib/biocloud-sync';
 
 // BioCloud attendance sync endpoint.
 // Receives attendance records from the ZKTeco BioCloud service and upserts them
@@ -86,8 +87,11 @@ export async function POST(req: NextRequest) {
           clean[k] = v !== null && typeof v === 'object' ? JSON.stringify(v) : v ?? null;
         }
       }
-      const existed = !!queryById(db, 'attendance', String(clean.id));
-      await createOrUpdate('attendance', clean);
+      const existing = queryById(db, 'attendance', String(clean.id));
+      const existed = !!existing;
+      const kept = keepCorrection(existing, clean);
+      if (!kept) { skipped++; continue; }
+      await createOrUpdate('attendance', kept);
       if (existed) updated++; else inserted++;
     } catch {
       skipped++;

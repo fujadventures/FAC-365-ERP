@@ -7,7 +7,7 @@ import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import type { AttendanceRecord, Employee, LeaveRequest } from '@/types';
 import { apiFetch } from '@/lib/api-client';
 import {
-  addDaysISO, buildDayIndex, employeeSummaries, evaluateDay, hours, nowMinutes, policyFromSettings, summarizeRange, todayISO, weekStartISO,
+  addDaysISO, buildDayIndex, employeeSummaries, evaluateDay, hours, isoDate, nowMinutes, policyFromSettings, summarizeRange, todayISO, weekStartISO,
   type AttendancePolicy, type DayDetail, type DayIndex, type EmployeeRangeSummary, type RangeSummary,
 } from '@/lib/attendance';
 import { Bars, dayText, MonthView, Panel } from '../projects/shared';
@@ -123,13 +123,58 @@ const split = (s: RangeSummary) => {
   return { all, items: [bar('Present', s.presentEmployeeDays, 'ok'), bar('Late', s.lateEmployeeDays, 'at'), bar('Absent', s.absentEmployeeDays, 'cr'), bar('On Leave', s.leaveEmployeeDays, 'in')] };
 };
 
-export default function HrAttendanceV2({ rows, employees, leaves = [], onNew, onEdit, canEdit = () => true }: {
+interface SyncState { last: { ok: boolean; ranAt: string; inserted: number; updated: number; unmappedBadges?: string[]; error?: string } | null; device: { ok: boolean; ranAt: string; inserted: number; updated: number; failed: string | null } | null }
+const SYNC_URL = '/api/attendance/biocloud/sync';
+
+/** The last run of each source, in one line. */
+function syncText({ last, device }: SyncState): string {
+  const at = [last?.ranAt, device?.ranAt].filter(Boolean).sort().at(-1);
+  if (!at) return 'Attendance device: no sync since the ERP was last started.';
+  const part = (name: string, run: { ok: boolean; inserted: number; updated: number } | null, why?: string | null) =>
+    `${name}: ${!run ? 'not run' : run.ok ? `${run.inserted} new, ${run.updated} updated` : `failed (${why || 'no answer'})`}`;
+  const time = new Date(at);
+  const unknown = last?.unmappedBadges?.length ? ` · Badges without an employee: ${last.unmappedBadges.join(', ')}` : '';
+  return `Last sync ${dayText(isoDate(time))}, ${time.toTimeString().slice(0, 5)} · ${part('Device', device, device?.failed)} · ${part('BioCloud', last, last?.error)}${unknown}`;
+}
+
+/** Reads the state of the attendance device and starts a sync by hand. HR administration only. */
+function useDeviceSync(onSynced?: () => void) {
+  const [state, setState] = useState<SyncState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const on = !!onSynced;
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    apiFetch(SYNC_URL).then(r => (r.ok ? r.json() : null)).then((out: SyncState | null) => { if (live && out) setState(out); }).catch(() => { /* the button still works */ });
+    return () => { live = false; };
+  }, [on]);
+  const run = async () => {
+    setBusy(true); setError('');
+    try {
+      const res = await apiFetch(SYNC_URL, { method: 'POST' });
+      const out = await res.json().catch(() => null) as (SyncState & { error?: string }) | null;
+      /* Both sources failing answers 502 and still says why for each. */
+      if (out && (out.last || out.device)) setState(out);
+      else setError(out?.error || 'The sync could not be started.');
+      if (res.ok) { onSynced?.(); return { message: `Sync finished: ${(out?.last?.inserted || 0) + (out?.device?.inserted || 0)} new, ${(out?.last?.updated || 0) + (out?.device?.updated || 0)} updated` }; }
+      return { error: 'Sync failed. The reason is at the top of the page.' };
+    } catch { setError('The server could not be reached.'); return { error: 'Sync failed. The reason is at the top of the page.' }; } finally { setBusy(false); }
+  };
+  const failed = !!error || (!!state && !!(state.last || state.device) && !state.last?.ok && !state.device?.ok);
+  return { busy, run, note: error || (busy ? 'Reading the attendance device and BioCloud. This can take a few minutes.' : state ? syncText(state) : ''), failed };
+}
+
+export default function HrAttendanceV2({ rows, employees, leaves = [], onNew, onEdit, canEdit = () => true, onSynced }: {
   rows: AttendanceRecord[];
   /** The people this user may see; anyone else would look absent. */
   employees: Employee[]; leaves?: LeaveRequest[]; onNew?: () => void;
   /** Opens the audited correction form. */
   onEdit?: (d: AttendanceDraft) => void; canEdit?: (empId: string) => boolean;
+  /** HR administration only: shows the device sync, and is called when new records came in. */
+  onSynced?: () => void;
 }) {
+  const sync = useDeviceSync(onSynced);
   const [policy, setPolicy] = useState(() => policyFromSettings(null));
   useEffect(() => {
     let live = true;
@@ -252,6 +297,8 @@ export default function HrAttendanceV2({ rows, employees, leaves = [], onNew, on
         <ul className="ls">{policy.holidays.filter(d => d >= today).sort().slice(0, 4).map(d => <li key={d}>{dayText(d)}</li>)}</ul>
       </Panel>,
     ],
+    notes: onSynced && sync.note ? [{ text: sync.note, tone: sync.failed ? 'cr' : 'in' }] : undefined,
+    extraButtons: onSynced ? [{ label: sync.busy ? 'Syncing…' : 'Sync device', icon: 'refresh', run: sync.run, disabledReason: sync.busy ? 'The sync is running.' : undefined }] : undefined,
     onCreate: onNew,
     createLabel: 'Add Record',
     onEdit: onEdit ? r => onEdit({ empId: r.empId, date: r.date, checkIn: r.checkIn || '', checkOut: r.checkOut && r.checkOut !== r.checkIn ? r.checkOut : '', recorded: true }) : undefined,
