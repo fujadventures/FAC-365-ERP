@@ -1077,6 +1077,8 @@ export interface AdvancedLetter extends AdminLetter {
   /** Incoming: the department that answers, and the departments that get a copy. */
   respDept?: string;
   copyTo?: string[];
+  /** Outgoing: the number of the incoming letter it answers. */
+  threadId?: string;
   /** Outgoing: the proof that the letter arrived. */
   delivery?: { method: string; receivedBy: string; date: string; note?: string; by?: string; at?: string };
 }
@@ -1117,6 +1119,8 @@ export interface AdminMeeting {
   externalParticipants?: string[];
   agendaItems?: MeetingAgendaItem[];
   mom?: MeetingMinutes;
+  /** The committee that meets (an `office_records` id). */
+  committeeId?: string;
 }
 
 export interface AdminActionItem {

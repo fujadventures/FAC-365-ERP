@@ -5,6 +5,7 @@ import { inPeriod, PERIODS, refreshData, yearsOf, type PeriodId } from '@/lib/da
 import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
 import { downloadReportTable } from '@/lib/report-export';
 import Icon from './icons';
+import { DeskHead, DeskKpis, useDesk } from './desk';
 import type { Column, FilterDef, FormField, PageConfig, RowAction, SaveResult, Tone } from './types';
 
 /*
@@ -183,6 +184,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState(config.firstTab ?? (config.noAllTab ? config.tabs?.[0]?.label : undefined) ?? 'All');
   const [view, setView] = useState(config.firstView ?? 'Table');
+  const desk = useDesk();
   const [openId, setOpenId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'d' | 'f' | 'h' | 'c'>('d');
   const [formOpen, setFormOpen] = useState(false);
@@ -288,8 +290,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   configRef.current = config;
   const filterOptions = useMemo(() => Object.fromEntries(filterDefs.map(f => [f.key,
     f.options ?? [...new Set(rows.flatMap(r => f.value(r)).filter(v => v && v !== '—'))].sort((a, b) => a.localeCompare(b))])) as Record<string, string[]>, [filterDefs, rows]);
-  const activeFilters = Object.values(fvals).filter(Boolean).length + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
-  const resetFilters = () => { setFvals({}); setDateFrom(''); setDateTo(''); setQuery(''); setTab(homeTab); setSort(null); };
+  const activeFilters = Object.values(fvals).filter(Boolean).length + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (desk && period !== 'all' ? 1 : 0) + (desk && year !== 'all' ? 1 : 0);
+  const resetFilters = () => { setFvals({}); setDateFrom(''); setDateTo(''); setQuery(''); setTab(homeTab); setSort(null); if (desk) { setPeriod('all'); setYear('all'); } };
 
   const viewKey = `pv2-views:${config.title}`;
   const [views, setViews] = useState<SavedView[]>(() => { try { return JSON.parse(localStorage.getItem(viewKey) || '[]'); } catch { return []; } });
@@ -526,96 +528,19 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     void finishForm(form?.onSubmit(values), form?.flowNote ? `Submitted — now with ${form.flowNote}` : 'Saved');
   };
 
-  return (
-    <>
-      <section className="head">
-        <div className="ht">
-          <span className="hic"><Icon name={config.icon} size={26} sw={1.7} /></span>
-          <div>
-            <h1>{config.title}</h1>
-            <p>{config.purpose}</p>
-          </div>
-        </div>
-        <div className="hf hact">
-          <button className="btn btn-secondary" aria-expanded={customize} onClick={() => setCustomize(v => !v)}><Icon name="grid" />Customise</button>
-          <button className="btn btn-secondary" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()} title={`Updated ${hhmm(updatedAt)}`}><Icon name="refresh" />{refreshing ? 'Refreshing…' : 'Refresh'}</button>
-          <div className="btn-group">
-            <button className="btn btn-excel" onClick={() => void exportReport('xlsx')}><Icon name="file" size={18} />Excel</button>
-            <button className="btn btn-pdf" onClick={() => void exportReport('pdf')}><Icon name="file" size={18} />PDF</button>
-          </div>
-        </div>
-      </section>
-
-      {customize ? (
-        <div className="rnote in" role="group" aria-label="Choose columns">
-          <Icon name="grid" />
-          <span><b>Columns shown:</b>{' '}
-            {allColumns.filter(c => c.kind !== 'status').map(c => (
-              <label key={c.key} style={{ marginInlineEnd: 14, whiteSpace: 'nowrap', cursor: 'pointer' }}>
-                <input type="checkbox" checked={!hiddenCols.includes(c.key)} onChange={() => toggleCol(c.key)} /> {c.label}
-              </label>
-            ))}
-          </span>
-        </div>
-      ) : null}
-
-      <div className="hbar2">
-        <div className="crumb2">
-          <Icon name="home" size={14} />
-          <a href={config.home?.href ?? '/finance'}>{config.home?.label ?? 'Finance'}</a>
-          <Icon name="right" size={13} />
-          <b>{config.crumb}</b>
-        </div>
-        <div className="hfil">
-          <label className="sel"><small>Reporting period</small>
-            <span><Icon name="cal" />
-              <select aria-label="Reporting period" value={period} disabled={!dateOf} title={dateOf ? undefined : 'This list has no dates to filter on'} onChange={e => setPeriod(e.target.value as PeriodId)}>
-                {PERIODS.map(p => <option key={p.id} value={p.id}>{p.en}</option>)}
-              </select>
-              <Icon name="down" size={15} /></span>
-          </label>
-          <label className="sel"><small>Fiscal year</small>
-            <span><Icon name="layers" />
-              <select aria-label="Fiscal year" value={year} disabled={!dateOf} onChange={e => setYear(e.target.value)}>
-                <option value="all">All years</option>
-                {years.map(y => <option key={y} value={y}>{y}</option>)}
-              </select>
-              <Icon name="down" size={15} /></span>
-          </label>
-          <small className="upd" aria-live="polite">Updated {hhmm(updatedAt)}{period !== 'all' || year !== 'all' ? ` · ${scoped.length} of ${rows.length} records in period` : ''}</small>
-        </div>
-      </div>
-
-      {kpis.length ? <section className="row k6row" style={{ '--n': kpis.length, '--kc': kpis.length <= 6 ? kpis.length : Math.ceil(kpis.length / 2) } as CSSProperties} aria-label="Key indicators">
-        {kpis.map(kpi => {
-          const tone = kpi.tone || 'ok';
-          return (
-            <div
-              key={kpi.label}
-              className={`pn k6${kpi.tab && kpi.tab === tab ? ' on' : ''}`}
-              role="button"
-              tabIndex={0}
-              aria-label={`${kpi.label}: ${kpi.value}`}
-              onClick={() => kpi.tab && setTab(kpi.tab === tab ? homeTab : kpi.tab)}
-              onKeyDown={e => { if (e.key === 'Enter' && kpi.tab) setTab(kpi.tab === tab ? homeTab : kpi.tab); }}
-            >
-              <div className="k6t">
-                <span className={`li ${tone}`}><Icon name={kpi.icon || 'grid'} /></span>
-                <i className={`k6d ${tone}`} />
-              </div>
-              <div className="k6l">{kpi.label}</div>
-              <div className={`k6v${compactTileValue(kpi.value).length > 7 ? ' long' : ''}`} title={String(kpi.value)}>{compactTileValue(kpi.value)}</div>
-              <div className="yoy" title={typeof kpi.note === 'string' ? kpi.note : undefined}>{kpi.note}</div>
-            </div>
-          );
-        })}
-      </section> : null}
-
-      {config.note ? <p className="rnote in"><Icon name="info" /><span>{config.note}</span></p> : null}
-      {(config.notes ?? []).map((n, i) => <p key={i} className={`rnote ${n.tone || 'in'}`}><Icon name="info" /><span>{n.text}</span></p>)}
-      {config.panels ? <section className="rgrid" style={{ '--c': config.panelColumns ?? 2 } as CSSProperties}>{config.panels(rows)}</section> : null}
-
-      <article className="pn tp">
+  const fileButtons = (
+    <div className="btn-group">
+      <button className="btn btn-excel" onClick={() => void exportReport('xlsx')}><Icon name="file" size={18} />Excel</button>
+      <button className="btn btn-pdf" onClick={() => void exportReport('pdf')}><Icon name="file" size={18} />PDF</button>
+    </div>
+  );
+  const headButtons = <>
+    <button className="btn btn-secondary" aria-expanded={customize} onClick={() => setCustomize(v => !v)}><Icon name="grid" />Customise</button>
+    <button className="btn btn-secondary" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()} title={`Updated ${hhmm(updatedAt)}`}><Icon name="refresh" />{refreshing ? 'Refreshing…' : 'Refresh'}</button>
+    {fileButtons}
+  </>;
+  const listCard = (
+      <article className={`pn tp${desk?.aside ? ' s9' : ''}`}>
         <header className="ph">
           <span className="pic"><Icon name={config.icon} size={19} /></span>
           <div>
@@ -706,6 +631,12 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                 </select>
               </label>
             ))}
+            {dateOf && desk ? (
+              <>
+                <label>Reporting period<select value={period} onChange={e => setPeriod(e.target.value as PeriodId)}>{PERIODS.map(p => <option key={p.id} value={p.id}>{p.en}</option>)}</select></label>
+                <label>Fiscal year<select value={year} onChange={e => setYear(e.target.value)}><option value="all">All years</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
+              </>
+            ) : null}
             {dateOf ? (
               <>
                 <label>From date<input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></label>
@@ -867,6 +798,95 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         </div>
         </>}
       </article>
+  );
+  const whole = (
+    <>
+      {desk ? <DeskHead desk={desk} extra={headButtons} /> : <section className="head">
+        <div className="ht">
+          <span className="hic"><Icon name={config.icon} size={26} sw={1.7} /></span>
+          <div>
+            <h1>{config.title}</h1>
+            <p>{config.purpose}</p>
+          </div>
+        </div>
+        <div className="hf hact">
+          {headButtons}
+        </div>
+      </section>}
+
+      {customize ? (
+        <div className="rnote in" role="group" aria-label="Choose columns">
+          <Icon name="grid" />
+          <span><b>Columns shown:</b>{' '}
+            {allColumns.filter(c => c.kind !== 'status').map(c => (
+              <label key={c.key} style={{ marginInlineEnd: 14, whiteSpace: 'nowrap', cursor: 'pointer' }}>
+                <input type="checkbox" checked={!hiddenCols.includes(c.key)} onChange={() => toggleCol(c.key)} /> {c.label}
+              </label>
+            ))}
+          </span>
+        </div>
+      ) : null}
+
+      {desk ? null : <div className="hbar2">
+        <div className="crumb2">
+          <Icon name="home" size={14} />
+          <a href={config.home?.href ?? '/finance'}>{config.home?.label ?? 'Finance'}</a>
+          <Icon name="right" size={13} />
+          <b>{config.crumb}</b>
+        </div>
+        <div className="hfil">
+          <label className="sel"><small>Reporting period</small>
+            <span><Icon name="cal" />
+              <select aria-label="Reporting period" value={period} disabled={!dateOf} title={dateOf ? undefined : 'This list has no dates to filter on'} onChange={e => setPeriod(e.target.value as PeriodId)}>
+                {PERIODS.map(p => <option key={p.id} value={p.id}>{p.en}</option>)}
+              </select>
+              <Icon name="down" size={15} /></span>
+          </label>
+          <label className="sel"><small>Fiscal year</small>
+            <span><Icon name="layers" />
+              <select aria-label="Fiscal year" value={year} disabled={!dateOf} onChange={e => setYear(e.target.value)}>
+                <option value="all">All years</option>
+                {years.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <Icon name="down" size={15} /></span>
+          </label>
+          <small className="upd" aria-live="polite">Updated {hhmm(updatedAt)}{period !== 'all' || year !== 'all' ? ` · ${scoped.length} of ${rows.length} records in period` : ''}</small>
+        </div>
+      </div>}
+
+      {desk ? <DeskKpis kpis={desk.kpis ?? kpis} trend={desk.trend} active={tab} onPick={desk.kpis ? undefined : name => setTab(name === tab ? homeTab : name)} /> : null}
+      {desk?.strip}
+      {kpis.length && !desk ? <section className="row k6row" style={{ '--n': kpis.length, '--kc': kpis.length <= 6 ? kpis.length : Math.ceil(kpis.length / 2) } as CSSProperties} aria-label="Key indicators">
+        {kpis.map(kpi => {
+          const tone = kpi.tone || 'ok';
+          return (
+            <div
+              key={kpi.label}
+              className={`pn k6${kpi.tab && kpi.tab === tab ? ' on' : ''}`}
+              role="button"
+              tabIndex={0}
+              aria-label={`${kpi.label}: ${kpi.value}`}
+              onClick={() => kpi.tab && setTab(kpi.tab === tab ? homeTab : kpi.tab)}
+              onKeyDown={e => { if (e.key === 'Enter' && kpi.tab) setTab(kpi.tab === tab ? homeTab : kpi.tab); }}
+            >
+              <div className="k6t">
+                <span className={`li ${tone}`}><Icon name={kpi.icon || 'grid'} /></span>
+                <i className={`k6d ${tone}`} />
+              </div>
+              <div className="k6l">{kpi.label}</div>
+              <div className={`k6v${compactTileValue(kpi.value).length > 7 ? ' long' : ''}`} title={String(kpi.value)}>{compactTileValue(kpi.value)}</div>
+              <div className="yoy" title={typeof kpi.note === 'string' ? kpi.note : undefined}>{kpi.note}</div>
+            </div>
+          );
+        })}
+      </section> : null}
+
+      {config.note && !desk ? <p className="rnote in"><Icon name="info" /><span>{config.note}</span></p> : null}
+      {(desk ? [] : config.notes ?? []).map((n, i) => <p key={i} className={`rnote ${n.tone || 'in'}`}><Icon name="info" /><span>{n.text}</span></p>)}
+      {desk?.panels}
+      {config.panels && !desk ? <section className="rgrid" style={{ '--c': config.panelColumns ?? 2 } as CSSProperties}>{config.panels(rows)}</section> : null}
+
+      {desk?.aside ? <div className="dk-g">{listCard}{desk.aside}</div> : listCard}
 
       {open ? (
         <div className="ov dr" onClick={e => { if (e.target === e.currentTarget) setOpenId(null); }}>
@@ -1155,4 +1175,5 @@ export default function PageV2<T>({ config, rows, loading, error }: {
       <div className={`toast${toast ? ' on' : ''}`} role="status" aria-live="polite">{toast}</div>
     </>
   );
+  return desk ? <div className="v2g">{whole}</div> : whole;
 }

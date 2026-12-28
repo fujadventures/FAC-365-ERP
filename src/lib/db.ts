@@ -545,6 +545,23 @@ export function ensureServicesSchema(db: SqlJsDatabase) {
   for (const table of ['permits', 'service_event_permits', 'service_guides', 'service_tourism_companies', 'service_gov_requests', 'service_complaints']) addColumnIfMissing(db, table, 'data', 'TEXT');
 }
 
+/** Administration: directives, decisions, circulars, committees, rooms, visitors, travel, gifts, contracts, contacts and the automation rules. */
+export function ensureOfficeSchema(db: SqlJsDatabase) {
+  db.run(`CREATE TABLE IF NOT EXISTS office_records (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, code TEXT NOT NULL DEFAULT '', data TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL DEFAULT ''
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_office_records_kind ON office_records(kind);');
+  db.run(`CREATE TABLE IF NOT EXISTS office_reads (
+    id TEXT PRIMARY KEY, recordId TEXT NOT NULL, username TEXT NOT NULL, at TEXT NOT NULL DEFAULT ''
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_office_reads_record ON office_reads(recordId);');
+  db.run(`CREATE TABLE IF NOT EXISTS office_files (
+    id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0,
+    uploadedBy TEXT, uploadedAt TEXT, content BLOB NOT NULL
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_office_files_record ON office_files(recordId);');
+}
+
 /** Organization: catalogue services, budget transfers, the approval ledger and report plans. Requests stay in `requests`. */
 export function ensureOrgSchema(db: SqlJsDatabase) {
   db.run(`CREATE TABLE IF NOT EXISTS org_records (
@@ -1269,6 +1286,7 @@ function runMigrations(db: SqlJsDatabase) {
   // Exploration Unit registers (same history as the Services ones above).
   ensureExplorationSchema(db);
   ensureOrgSchema(db);
+  ensureOfficeSchema(db);
   ensureWorkspaceSchema(db);
 
   // Administration

@@ -7,6 +7,7 @@ import { rhythmCss } from '../proto/rhythm';
 import { interactionCss } from '../proto/interaction';
 import { refButtonsCss } from '../proto/refButtons';
 import { compactCss } from '../proto/compact';
+import { deskCss } from './deskCss';
 import { tableCss, viewCss } from './tableCss';
 
 /*
@@ -85,6 +86,7 @@ export default function ProtoV2({ children, label }: { children: ReactNode; labe
       compactCss +
       tableCss +
       viewCss +
+      deskCss +
       '\n.hf .upd{flex-basis:100%;font-size:12px;color:#7a776c;text-align:end;margin-top:-2px}';
 
     // The app already draws the sidebar, so the page body is the <main> only.
