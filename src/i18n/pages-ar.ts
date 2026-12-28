@@ -76,3 +76,19 @@ Object.assign(PAGES_AR, {
   'Urgent': 'عاجلة', 'All Priorities': 'كل الأولويات', 'All Departments': 'كل الإدارات', 'All Statuses': 'كل الحالات',
   'Pending Department Approval': 'بانتظار اعتماد الإدارة', 'Pending GM Approval': 'بانتظار اعتماد المدير العام', 'Manager': 'المدير',
 });
+/* The map of the sites, the strategy map and the TV screen. */
+Object.assign(PAGES_AR, {
+  'TV screen': 'شاشة العرض',
+  'Sites': 'المواقع', 'Rangers': 'الحرّاس', 'Warnings': 'التحذيرات', 'Exploration teams': 'فرق الاستكشاف', 'Updated': 'آخر تحديث', 'every minute': 'كل دقيقة', 'Layers of the map': 'طبقات الخريطة', 'Map of the sites': 'خريطة المواقع', 'The chosen site': 'الموقع المختار',
+  'Visitors now': 'الزوار الآن', 'Ranger': 'الحارس', 'Nobody on site': 'لا أحد في الموقع', 'Nearest ranger': 'أقرب حارس', 'Warning': 'التحذير', 'Nearest team': 'أقرب فريق', 'Open site': 'افتح الموقع', 'Real map': 'الخريطة الحقيقية',
+  'Limited access': 'دخول محدود', 'on patrol': 'في دورية', 'on duty': 'في الخدمة', 'missed check-in': 'لم يسجّل حضوره', 'until reopened': 'حتى إعادة الفتح', 'Need help': 'يحتاج مساعدة',
+  'Places are drawn from the coordinates saved in the ERP. Nothing is sent to an outside map.': 'تُرسم المواقع من الإحداثيات المحفوظة في النظام. لا يُرسل أي شيء إلى خريطة خارجية.',
+  'Not on the map, because they have no coordinates:': 'غير ظاهرة على الخريطة لأنها بلا إحداثيات:', 'No site here has coordinates yet.': 'لا يوجد هنا موقع له إحداثيات بعد.', 'Add latitude and longitude with Edit on a site.': 'أضف خط العرض وخط الطول من «تعديل» في الموقع.',
+  'Medical': 'حالة طبية', 'Missing person': 'شخص مفقود', 'Fire': 'حريق', 'Damage': 'ضرر', 'Wildlife': 'حيوانات برية', 'Flash flood': 'سيول', 'Heat': 'حرارة', 'Vehicle': 'مركبة',
+  'Tree': 'الشجرة', 'Strategy map': 'خريطة الاستراتيجية', 'Money': 'المال', 'Visitors': 'الزوار', 'How we work': 'كيف نعمل', 'People and systems': 'الموظفون والأنظمة', 'Change the arrows': 'عدّل الأسهم', 'Print one page': 'اطبع صفحة واحدة',
+  'Read it from the bottom up: a goal helps the goals its arrows point to. Red arrows start from a goal that is behind.': 'اقرأها من الأسفل إلى الأعلى: كل هدف يساعد الأهداف التي تشير إليها أسهمه. الأسهم الحمراء تبدأ من هدف متأخر.',
+  'No strategic goal in this row yet.': 'لا يوجد هدف استراتيجي في هذا الصف بعد.', 'There is no strategic goal in force yet.': 'لا يوجد هدف استراتيجي سارٍ بعد.', 'of the target': 'من المستهدف', 'No KPI yet': 'لا يوجد مؤشر بعد', 'No reading yet': 'لا توجد قراءة بعد',
+  'On track': 'ضمن المسار', 'At risk': 'معرّض للتأخر', 'Behind': 'متأخر', 'Not measured': 'غير مقيس', 'Helps:': 'يساعد:', 'This goal': 'هذا الهدف', 'Helps these goals': 'يساعد هذه الأهداف', 'Save arrows': 'احفظ الأسهم', 'Arrows saved': 'حُفظت الأسهم',
+  'An arrow explains how a goal helps a goal in a row above. It changes no figure and no approval.': 'السهم يوضّح كيف يساعد هدفٌ هدفًا في صف أعلى. لا يغيّر أي رقم ولا أي اعتماد.', 'Arrows need goals in two rows. Approve a strategic goal in another row first.': 'تحتاج الأسهم إلى أهداف في صفين. اعتمد أولًا هدفًا استراتيجيًا في صف آخر.',
+  'Not saved yet.': 'لم يُحفظ بعد.', 'Saved. Choose another goal, or close.': 'محفوظ. اختر هدفًا آخر أو أغلق النافذة.',
+});

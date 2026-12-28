@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { GET } from '@/app/api/destination/pages/route';
 import { POST } from '@/app/api/destination/[area]/route';
 import { departmentApiDenial } from '@/lib/access-policy';
-import { ensureDestinationSchema, ensureTrainingSchema, queryAll, queryById } from '@/lib/db';
+import { ensureDestinationSchema, ensureExplorationSchema, ensureTrainingSchema, queryAll, queryById } from '@/lib/db';
 import { budgetLines, canAppeal, checkpointsOf, closedDays, inspectionStage, itemStage, limitsOf, maskId, missedCheckIn, overtimeOf, patrolCover, rangerStage, repeatPlaces, safeCapacity, scoreOf, SETTINGS, shiftSpan, siteStage, slotsOf, type Rec } from '@/lib/destination-rules';
 import { saveDestRecord, syncStages } from '@/lib/destination-server';
 import { saveRow, tableRows } from '@/lib/marketing-server';
@@ -119,6 +119,21 @@ describe('rules', () => {
     const lines = budgetLines({ budgets, works: [{ line: 'Site maintenance', destId: 'S1', status: 'Approved', approvedCost: 450 }, { line: 'Site maintenance', destId: 'S2', status: 'Approved', approvedCost: 300, paidAmount: 280, paidAt: today }], orders: [{ status: 'Waiting approval', cost: 999 }], costs: [] }, today);
     expect(lines.map(l => [l.destId, l.committed, l.spent, l.free])).toEqual([['', 0, 280, 720], ['S1', 450, 0, 50]]);
     expect(lines[1].status).toBe('Near limit');
+  });
+});
+
+describe('the map', () => {
+  it('gets the exploration teams that are out, and nothing else about them', async () => {
+    expect((await load('sup')).fieldTeams).toEqual([]);
+    ensureExplorationSchema(db());
+    const team = (id: string, more: Body) => db().run("INSERT INTO exploration_records (id, kind, data, createdAt) VALUES (?, 'team', ?, ?)", [id, JSON.stringify({ name: 'Main team', siteId: 'X1', status: 'Out', startedAt: new Date().toISOString(), lastAt: new Date().toISOString(), checkEvery: 2, dutyName: 'Secret Officer', missionName: 'Secret mission', memberIds: ['E9'], ...more }), today]);
+    saveRow(db(), 'exploration_sites', 'X1', { name: 'Ridge', gpsLat: 25.1, gpsLng: 56.1, track: [[25.1, 56.1], [25.2, 56.2]] });
+    saveRow(db(), 'exploration_sites', 'X2', { name: 'Secret cave', gpsLat: 25.3, gpsLng: 56.1, track: [[25.3, 56.1], [25.4, 56.2]] });
+    team('T1', {}); team('T2', { lastPosition: '25.15, 56.15' }); team('T3', { status: 'Back safe' });
+    const { fieldTeams } = await load('sup');
+    expect(fieldTeams).toMatchObject([{ id: 'T1', name: 'Main team', latitude: 25.1, longitude: 56.1, stage: 'On time', trail: [[25.1, 56.1], [25.2, 56.2]] }, { id: 'T2', latitude: 25.15, longitude: 56.15 }]);
+    expect(JSON.stringify(fieldTeams)).not.toMatch(/Secret|E9/);
+    expect((await load('fin')).fieldTeams).toBeUndefined();
   });
 });
 

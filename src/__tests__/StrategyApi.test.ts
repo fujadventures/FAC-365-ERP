@@ -92,6 +92,26 @@ beforeEach(async () => {
 });
 afterEach(() => { state.db = null; });
 
+describe('Arrows of the strategy map', () => {
+  const pillar = (part: string) => PILLARS.find(name => name.includes(part))!;
+  it('are drawn by the Strategy office between goals in force, upwards only', async () => {
+    const money = await liveGoal({ title: 'Own income', pillar: pillar('Financial') });
+    const work = await liveGoal({ title: 'Permits on time', pillar: pillar('Safety') });
+    const draft = await ok('sho', 'goals', goal({ title: 'Later', pillar: pillar('Financial'), draft: true }));
+    await refused('ram', 'goals', { action: 'arrows', id: work, helps: [money] }, 403, /Strategy office/);
+    await refused('sho', 'goals', { action: 'arrows', id: work, helps: [draft] }, 400, /in force/);
+    await refused('sho', 'goals', { action: 'arrows', id: money, helps: [work] }, 400, /row above/);
+    await refused('sho', 'goals', { action: 'arrows', id: draft, helps: [money] }, 409, /in force/);
+    await refused('sho', 'goals', { action: 'arrows', id: work, helps: 'x' }, 400, /list/);
+    const before = queryAll(db(), 'admin_audit_logs').length;
+    await ok('sho', 'goals', { action: 'arrows', id: work, helps: [money, money] });
+    expect(get('strategy_goals', work)).toMatchObject({ helps: [money], status: 'Active' });
+    expect(queryAll(db(), 'admin_audit_logs')).toHaveLength(before + 1);
+    await ok('sho', 'goals', { action: 'arrows', id: work, helps: [] });
+    expect(get('strategy_goals', work).helps).toEqual([]);
+  });
+});
+
 describe('Goals', () => {
   it('pass the Strategy review and the General Manager before they are in force', async () => {
     const id = await ok('sho', 'goals', goal());

@@ -67,6 +67,17 @@ describe('sand sidebar count tiles', () => {
     expect(ctx.setActiveModule).toHaveBeenCalledWith(allowed.includes('planner') ? 'planner' : 'projects-mytasks');
   });
 
+  it('has a TV screen in the tools', async () => {
+    mockApi();
+    renderAs(hrStaff, '/hr');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Tools & Services' })[0]);
+    expect(await screen.findByText('TV screen')).toBeInTheDocument();
+    cleanup();
+    renderAs({ ...hrStaff, dept: 'Projects' }, '/projects');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Tools & Services' })[0]);
+    expect(await screen.findByText('TV screen')).toBeInTheDocument();
+  });
+
   it('alerts are left to the header bell, not repeated in the sidebar', () => {
     mockApi();
     renderAs(mockSuperAdminUser);

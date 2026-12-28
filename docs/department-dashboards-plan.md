@@ -152,3 +152,9 @@ Every dashboard keeps the same parts as Home: header with period / fiscal year /
 1. Destinations, Strategy, Training, Exploration have **no real data** today (their pages show sample data from code). Build their dashboards with empty states now, or wait until data is entered?
 2. Exploration has no expedition tables at all. Add them (new work), or leave Exploration for later?
 3. Where the prototype shows numbers the ERP cannot measure (IT uptime, marketing reach/leads, visitors), the plan uses the replacements above. OK?
+
+## The TV screen (2026-12-28)
+
+- Tools & Services, "TV screen" (`/tv`, `/tv/<department>`): a full-screen view for a wall screen. The dashboards themselves did not change.
+- It uses the figures and access check of the department dashboard (`?view=tv`) and shows only the cards and panels listed in `src/lib/dept-dash/tv.ts`: no names, money or requests. Finance has no TV screen.
+- Pages turn every 30 seconds and figures reload every minute; the age turns red after 3 minutes. A sign-in lasts 12 hours. Use an account with little access on the TV.

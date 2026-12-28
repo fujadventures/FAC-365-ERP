@@ -11,11 +11,14 @@ import { inboxFor } from '@/lib/approval-inbox';
 import { canonicalBudgetDept } from '@/lib/budget-plan';
 import { inUnit } from '@/lib/dept-dash/work';
 import { workOf } from '@/lib/dept-dash/work-source';
+import { destinationTv, tvOf } from '@/lib/dept-dash/tv';
+import { destinationRows } from '@/lib/destination-server';
 import { deptData, mayReadSaved, savedReport, savedReports } from '@/lib/dept-dash/monthly';
 
 /**
  * Department dashboard figures, read-only. One route for every department;
  * the registry names which departments' accounts may read each one.
+ * ?view=tv gives the figures a TV on the wall may show.
  * ?saved=2026-12 gives the report the ERP kept of that month, to managers.
  */
 export const dynamic = 'force-dynamic';
@@ -48,6 +51,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ dept
     const now = new Date().toISOString();
     const reader = { username: auth.username, name: String(user.name || ''), dept: String(user.dept || ''), role: String(user.role || '') };
     const figures = deptData(db, dept, { today, now, period, fiscalYear, centre: hasOrganizationAccess(user), user: reader });
+    if (req.nextUrl.searchParams.get('view') === 'tv') {
+      const tv = dept === 'destination' ? destinationTv(figures, destinationRows(db), Date.parse(now)) : tvOf(figures);
+      return tv ? NextResponse.json({ ...tv, at: now }, { headers }) : NextResponse.json({ error: 'This dashboard has no TV screen, because its figures are money.' }, { status: 404, headers });
+    }
     const manages = hasOrganizationAccess(user) || titled || (/manager|supervisor/i.test(String(user.role || '')) && entry.budgetDepts.includes(canonicalBudgetDept(user.dept)));
     const data = personDecisions(figures, await inboxFor(reader), manages);
     data.member = inUnit(user.dept, dept) || titled;

@@ -32,6 +32,7 @@ import { QuickBar, SegmentSwitch, pageSegment, type PageSegment, type QuickItem 
 import { useSidebarCounts } from './sidebar/useSidebarCounts';
 import { DepartmentArea } from './sidebar/DepartmentArea';
 import { departmentForModule } from '@/data/department-strategy';
+import { TV_DEPTS, TV_PATH } from '@/lib/dept-dash/tv-list';
 
 const OFFICIAL_KPI_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="17" height="17"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/></svg>';
 
@@ -443,6 +444,8 @@ export function Sidebar() {
     if (visible('events-requests')) toolLinks.push({ id: 'events-requests', label: 'Event Requests', href: '/events/requests', icon: '', moduleId: 'events-requests', children: [] });
     if (visible('events-approvals')) toolLinks.push({ id: 'events-approvals', label: 'Event Approvals', href: '/events/approvals', icon: '', moduleId: 'events-approvals', children: [] });
   }
+  // A screen for the wall. The page itself chooses the department when no name follows the address.
+  if (TV_DEPTS.some(id => departmentLinks.some(link => link.id === id))) toolLinks.push({ id: 'tv-screen', label: 'TV screen', href: TV_PATH, icon: '', children: [] });
   const toolGroups = buildToolGroups(toolLinks);
   const flatten=(links:SidebarLink[]):SidebarLink[]=>links.flatMap(link=>[...(link.href?[{...link,children:[]}]:[]),...flatten(link.children)]);
   const unique=(links:SidebarLink[])=>links.filter((link,i)=>links.findIndex(other=>other.href===link.href)===i);

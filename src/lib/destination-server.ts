@@ -5,11 +5,14 @@ import { queryAll, queryById, saveDb } from '@/lib/db';
 import { hasOrganizationAccess, inDepartment, isSystemAdministrator, normalizeAccess, type AccessActor } from '@/lib/access-policy';
 import { pickApprover } from '@/lib/approval-engine';
 import { budgetLines, FINANCE, HEAD, MAIN, maskId, missedCheckIn, num, rangerStage, SETTINGS, shiftActive, siteStage, SUPERVISOR, warningOpen, type DestinationSettings } from '@/lib/destination-rules';
+import { gpsOf, nextDue, teamStage } from '@/lib/exploration-rules';
+import { expRecords } from '@/lib/exploration-server';
 import { budgetCodec } from '@/lib/finance-datasets';
 import { paidPurchases } from '@/lib/finance-purchase-posting';
 import { dubaiToday, fileResponse, financeSeat, parseData, saveRow, sqlRows, tableRows } from '@/lib/marketing-server';
 import { addNotification } from '@/lib/notification-store';
 import { checkedFiles, nextRef, projectCommand, projectRead, putRow, refuse, type CommandResult, type ProjectCommand, type Row } from '@/lib/project-records';
+import type { FieldTeam } from '@/lib/site-map';
 import { approvedLeave } from '@/lib/leave-days';
 import { dutyState } from '@/lib/training-links';
 import { listResolvedUsernames, resolveSystemUser } from '@/lib/user-auth';
@@ -191,6 +194,24 @@ export function missedAlerts(db: SqlJsDatabase, accounts: Account[], now: number
 const DENIED = 'Destinations workspace access is required.';
 
 /** Everything the Destinations pages show, or one stored file with `?file=`. Finance reads the budget registers only. */
+/** The rows the TV screen counts. */
+export const destinationRows = (db: SqlJsDatabase) => ({
+  sites: liveSites(db), counts: destRecords(db, 'count'), warnings: tableRows(db, 'warnings'), incidents: tableRows(db, 'incidents'), shifts: tableRows(db, 'destination_assignments'), inspections: tableRows(db, 'inspections'),
+});
+
+/** The exploration teams that are out now, for the map: a name, a place, the next check-in and the trail. */
+export function fieldTeams(db: SqlJsDatabase, now: number): FieldTeam[] {
+  const has = (table: string) => sqlRows(db, `SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '${table}'`).length > 0;
+  if (!has('exploration_records') || !has('exploration_sites')) return [];
+  const sites = tableRows(db, 'exploration_sites');
+  return expRecords(db, 'team').filter(team => team.status === 'Out').flatMap(team => {
+    const site = sites.find(row => row.id === team.siteId);
+    const spot = gpsOf(team.lastPosition) || (num(site?.gpsLat) && num(site?.gpsLng) ? { latitude: num(site?.gpsLat), longitude: num(site?.gpsLng) } : null);
+    const due = nextDue(team);
+    return spot && Number.isFinite(due) ? [{ id: String(team.id), name: String(team.name || 'Team'), ...spot, dueAt: new Date(due).toISOString(), stage: teamStage(team, now), ...(Array.isArray(site?.track) && site.track.length > 1 ? { trail: site.track as [number, number][] } : {}) }] : [];
+  });
+}
+
 export async function destinationRead(req: NextRequest) {
   return projectRead(req, async (db, { user }) => {
     const staff = isDestinationStaff(user);
@@ -244,7 +265,7 @@ export async function destinationRead(req: NextRequest) {
       }),
       works: workRows(db), contractors: destRecords(db, 'contractor'), items: tableRows(db, 'destination_facilities'), orders: orderRows(db), costs: tableRows(db, 'destination_costs'),
       suppliers: queryAll(db, 'suppliers').filter(row => normalizeAccess(row.status || 'active') === 'active').map((row): Row => ({ id: row.id, name: row.name })),
-      reports: destRecords(db, 'report'),
+      reports: destRecords(db, 'report'), fieldTeams: fieldTeams(db, now.getTime()),
     };
   });
 }

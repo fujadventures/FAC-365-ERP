@@ -19,7 +19,7 @@ import { dayText, post, sentence, stampText, todayIso, type Saved } from '../pro
 export const HOME = { label: 'Destinations', href: '/destination' };
 
 const LISTS = ['budgetChanges', 'decisions', 'files', 'comments', 'history', 'sites', 'warnings', 'counts', 'entries', 'ratings', 'water', 'rangers', 'shifts', 'scans', 'observations', 'overtime', 'reopens',
-  'inspections', 'checklists', 'incidents', 'alertRules', 'fines', 'works', 'contractors', 'items', 'orders', 'costs', 'suppliers', 'reports'] as const;
+  'inspections', 'checklists', 'incidents', 'alertRules', 'fines', 'works', 'contractors', 'items', 'orders', 'costs', 'suppliers', 'reports', 'fieldTeams'] as const;
 type Snapshot = Record<typeof LISTS[number], Rec[]> & { today: string; now: string; settings: DestinationSettings; names: Record<string, string>; ownHead: boolean; lines: LineMoney[]; financeBudget: number };
 const EMPTY = { today: todayIso(), now: new Date().toISOString(), settings: SETTINGS, names: {}, ownHead: false, lines: [], financeBudget: 0, ...Object.fromEntries(LISTS.map(key => [key, []])) } as unknown as Snapshot;
 
@@ -40,7 +40,8 @@ export function callPhone(phone: unknown, who: string): Saved {
 
 export type DestinationPageData = ReturnType<typeof useDestination>;
 
-export function useDestination() {
+/** `every`: load again after so many seconds, for a page that somebody watches. */
+export function useDestination(every = 0) {
   const { currentUser, employees } = useERP();
   const covering = useCoveringFor(currentUser?.username);
   const [data, setData] = useState<Snapshot>(EMPTY);
@@ -60,6 +61,11 @@ export function useDestination() {
     } finally { if (mine === turn.current) setLoading(false); }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    if (!every) return;
+    const timer = setInterval(() => { if (!document.hidden) void reload(); }, every * 1000);
+    return () => clearInterval(timer);
+  }, [every, reload]);
 
   return useMemo(() => {
     const { today } = data;

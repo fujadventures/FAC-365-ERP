@@ -6,6 +6,7 @@ import { aed, countField, DECIDE, done, futureDay, idOf, mustOwn, mustStaff, new
 import {
   actionsOf, BENEFIT_STATES, benefitsOf, canServe, childrenOf, day, FINANCE, GM, GOAL_PREFIX, goalLive, LEVELS, measure, num, OPEN, PILLARS, riskLevel, RUNNING, STRATEGY, text, WAITING, type Rec,
 } from '@/lib/strategy-rules';
+import { mapGoals, mayHelp } from '@/lib/strategy-map';
 import { alertPeople, alertSeat, initiativeRows, nextStNumber, saveStFiles, saveStRecord, stRecords, strategyRows, type StrategyCommand } from '@/lib/strategy-server';
 
 /* Goals, initiatives, risks and corrective actions. */
@@ -90,6 +91,17 @@ export const goals: Handler = cmd => {
     return done(key, `${name} · ${words}`, stamps, message ? { message } : {});
   }
   mustStaff(cmd);
+  // An arrow explains the strategy map. It changes no figure and no link, so it needs no approval.
+  if (action === 'arrows') {
+    if (!Array.isArray(body.helps)) refuse('Choose the goals from the list.');
+    if (!goalLive(goal) || goal.level !== 'Strategic') refuse('Only a strategic goal in force is on the map.', 409);
+    const helps = [...new Set((body.helps as unknown[]).map(text))].map(id => {
+      const to = mapGoals(all).find(item => item.id === id) || refuse('An arrow goes to a strategic goal in force.');
+      return mayHelp(goal, to) ? id : refuse('An arrow goes to a goal in a row above.');
+    });
+    saveRow(db, GOALS, key, { helps, updatedAt: cmd.now });
+    return done(key, `${name} · helps ${helps.join(', ') || 'no goal'}`, stamps);
+  }
   if (action === 'update' || action === 'link') {
     if (goal.status === WAITING) refuse('This goal is waiting for approval. Decide it first.', 409);
     if (!OPEN.includes(text(goal.status)) && goal.status !== 'Active') refuse(`${key} is ${text(goal.status).toLowerCase()} and no longer changes.`, 409);

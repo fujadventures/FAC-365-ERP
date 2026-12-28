@@ -9,6 +9,7 @@ import { peopleLinked } from '@/lib/strategy-reports';
 import { canServe, childrenOf, day, GOAL_FLOW, goalLinked, goalLive, goalStage, LEVELS, NOT_MEASURED, num, OPEN, PILLARS, RUNNING, text, WAITING, type Rec } from '@/lib/strategy-rules';
 import { labelsOf } from '../marketing/useMarketing';
 import { Bars, dayText, Panel, plural, stampText, type Values } from '../projects/shared';
+import { StrategyMap } from './StrategyMap';
 import { facts, HOME, share, useStrategy } from './useStrategy';
 
 /* Strategy · Goals & Alignment (13-Strategy--goals.html). */
@@ -108,7 +109,10 @@ export default function GoalsV2() {
       },
       tabs: [...LEVELS.map(level => ({ label: level, match: (g: Rec) => g.level === level })), ...['At risk', 'Behind'].map(label => ({ label, match: (g: Rec) => stage(g) === label })), { label: 'Waiting', match: g => !!waiting(g) }, { label: 'No link', match: loose }],
       filters: [{ key: 'pillar', label: 'Pillar', value: g => text(g.pillar) }, { key: 'owner', label: 'Owner', value: g => person(g.owner) }, { key: 'dept', label: 'Department', value: g => text(g.ownerDept) || 'None' }],
-      firstView: 'Tree', views: [{ label: 'Tree', render: tree }], panelColumns: 1,
+      firstView: 'Tree', viewOrder: ['Tree', 'Strategy map', 'Table'], views: [
+        { label: 'Tree', render: tree },
+        { label: 'Strategy map', always: true, render: (list, open) => <StrategyMap goals={rows} rows={list} open={open} staff={staff} tone={TONE} face={g => ({ stage: stage(g), done: done(g), kpis: kpisOf(g).length })} save={(change, message) => save('goals', change, message)} /> },
+      ], panelColumns: 1,
       panels: list => {
         const items = PILLARS.map(label => { const values = list.filter(g => g.pillar === label && goalLive(g)).map(done).filter((value): value is number => value !== null); return { label, value: values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null }; });
         return <Panel title="Pillars · progress to 2030" sub="Average of the goals under each pillar" icon="layers" empty={!items.some(item => item.value !== null) && 'No goal is measured yet. Link KPIs or initiatives to the goals to see progress here.'}>

@@ -5,10 +5,12 @@ import PageV2 from '@/components/proto-v2/PageV2';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import type { FormField, PageConfig, Tone } from '@/components/proto-v2/types';
 import { booked, checkpointsOf, entryOpen, hoursOf, limitsOf, num, RATING_TOPICS, safeCapacity, shiftActive, shiftDays, SITE_TYPES, slotsOf, visitorsBetween, visitorsOn, WAITING, WARNING_ACTIONS, WARNING_TYPES, warningNow, warningOpen, type Rec } from '@/lib/destination-rules';
+import type { FieldTeam } from '@/lib/site-map';
 import { PanelButtons, useAsk } from '../events/useEvents';
 import { percent, text } from '../marketing/useMarketing';
 import { average, Bars, CardsView, dayText, iso, Panel, plural, sum, type Values } from '../projects/shared';
-import { HOME, openMap, PlaceMap, useDestination } from './useDestination';
+import { SiteMap } from './SiteMap';
+import { HOME, openMap, useDestination } from './useDestination';
 
 /* Destinations · Sites & Access (11-Destinations--sites.html). */
 
@@ -18,7 +20,7 @@ const tone = (share: number): Tone => share > 1 ? 'cr' : share >= NEAR ? 'at' : 
 const WARN: FormField[] = [{ name: 'type', label: 'Type', kind: 'select', options: WARNING_TYPES, required: true }, { name: 'message', label: 'Message to visitors', kind: 'textarea', required: true }];
 
 export default function SitesV2() {
-  const page = useDestination();
+  const page = useDestination(60);
   const { ask, node } = useAsk();
   const [slotSite, setSlotSite] = useState('');
   const [limitSite, setLimitSite] = useState('');
@@ -105,7 +107,8 @@ export default function SitesV2() {
       },
       views: [
         { label: 'Cards', render: (rows, open) => <CardsView rows={rows} open={open} face={s => ({ id: text(s.id), title: text(s.name), ref: text(s.type), status: stageOf(s.id), tone: TONE[stageOf(s.id)], progress: safeCapacity(s).people ? Math.min(100, Math.round(share(s) * 100)) : undefined, lines: [['Visitors now', String(visitors(s).now)], ['Rangers on site', String(onSite(s))], ['Warning', warningText(s)], ['Last inspection', lastCheck(s)]] })} /> },
-        { label: 'Map', render: (rows, open) => <PlaceMap points={rows.map(s => ({ id: text(s.id), site: s, label: text(s.name), note: `${stageOf(s.id)}, ${visitors(s).now} now`, tone: TONE[stageOf(s.id)], open: () => open(s) }))} /> },
+        { label: 'Map', render: (rows, open) => <SiteMap updated={data.now} openSite={id => { const site = rows.find(s => s.id === id); if (site) open(site); }}
+          input={{ today, now: page.now, sites: rows, shifts: data.shifts, incidents: data.incidents, warnings: data.warnings, counts: data.counts, teams: data.fieldTeams as unknown as FieldTeam[] }} /> },
       ],
       flow: ['Open', 'Limited access', 'Closed', 'Reopened'], flowStage: s => stageOf(s.id),
       extraButtons: [

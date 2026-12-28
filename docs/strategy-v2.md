@@ -85,3 +85,10 @@ stays readable in Reports. The built-in lists (department KPI framework, KPI evi
 
 - 207 of the 208 official KPIs have no target. Each needs a goal, a person as owner, a unit and a target; the job cards name a job title, not a person.
 - Goals come first: KPIs, initiatives and risks all link to one that is in force.
+
+## The strategy map (2026-12-28)
+
+- Goals & alignment, view "Strategy map" between Tree and Table: strategic goals in force in four rows (Money, Visitors, How we work, People and systems), set by the pillar.
+- "Change the arrows" is for the Strategy office. An arrow points only to a row above, changes no figure and needs no approval; each save writes one audit line.
+- "Start here" names the lowest goal that is behind, then at risk. "Print one page" prints the map alone.
+- Code: `src/lib/strategy-map.ts`, `src/components/modules/strategy/StrategyMap.tsx`, action `arrows` in `src/lib/strategy-plan-commands.ts`.

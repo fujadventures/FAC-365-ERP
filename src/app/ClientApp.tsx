@@ -1,5 +1,7 @@
 'use client';
 
+import { TV_PATH } from '@/lib/dept-dash/tv-list';
+import TvScreen from '@/components/ui/TvScreen';
 import MyWorkHome from '@/components/ui/MyWorkHome';
 import HomeDashboard from '@/components/ui/HomeDashboard';
 import { DEPT_HOME } from '@/components/ui/DeptHome';
@@ -311,7 +313,8 @@ function ModuleContent({ module }: { module: string }) {
 
   // My work and the older addresses share the dashboard's module, so the address decides.
   const { path } = useRouteSegment('');
-  const ownAddress = path === MY_WORK || Object.hasOwn(WORKSPACE_OLD_PATHS, path);
+  const tvPath = path === TV_PATH || path.startsWith(`${TV_PATH}/`);
+  const ownAddress = tvPath || path === MY_WORK || Object.hasOwn(WORKSPACE_OLD_PATHS, path);
 
   const financeManager = currentUser?.role === 'Manager' && currentUser?.dept === 'Finance';
 
@@ -338,6 +341,7 @@ function ModuleContent({ module }: { module: string }) {
 
 
   if (!loggedIn) return null;
+  if (tvPath) return <TvScreen dept={path.split('/')[2] || ''} />;
   if (path === MY_WORK) return <MyWorkHome />;
   if (ownAddress) return <MovedTo path={WORKSPACE_OLD_PATHS[path]} />;
 

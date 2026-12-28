@@ -1,0 +1,57 @@
+/* The TV screen (TvScreen.tsx). Sizes follow the screen, so the same page fills a 1080p and a 4K TV. */
+.tv{--ocean:#005172;--sun:#A85622;--moss:#4B471A;--ink:#27251F;--crit:#8E2A22;--mute:#5D5C56;--line:rgba(39,37,31,.12);--u:min(1vw,1.7778vh);
+  position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;gap:calc(var(--u)*1.5);padding:calc(var(--u)*3);box-sizing:border-box;overflow:auto;background:#ECEAE4;color:var(--ink);font-family:Almarai,"Segoe UI",Arial,sans-serif;font-size:calc(var(--u)*1.2);line-height:1.3}
+.tv *{box-sizing:border-box}
+.tv.still{cursor:none}
+.tv h1,.tv h2,.tv p,.tv ul{margin:0;padding:0;list-style:none}
+.tv>header{display:flex;justify-content:space-between;gap:2em}
+.tv>header>div:last-child{text-align:end}
+.tv h1{font-size:calc(var(--u)*2.6);font-weight:800;line-height:1.2;color:#3B3722}
+.tv time{display:block;font-size:calc(var(--u)*2.8);font-weight:800;line-height:1.1;color:var(--ocean);font-variant-numeric:tabular-nums}
+.tv>header p{color:var(--mute);margin-top:.4em}
+.tv>header p.old{color:var(--crit);font-weight:700}
+.tv .tv-alert{padding:1em 1.3em;border-radius:1em;background:var(--crit);color:#fff;font-size:calc(var(--u)*1.55);font-weight:700}
+/* The shared [class*=card] and [class*=panel] rules use !important, so the two grids take them off the same way. */
+.tv .tv-cards,.tv .tv-panels{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important}
+.tv-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:calc(var(--u)*1.2)}
+.tv section{background:#fff;border:1px solid var(--line);border-radius:calc(var(--u)*1.3);min-width:0}
+.tv-cards section{padding:calc(var(--u)*1.5)}
+.tv-cards h2{display:flex;align-items:center;gap:.5em;font-size:calc(var(--u)*1.2);font-weight:400;color:var(--mute)}
+.tv-cards h2 i,.tv-list i,.tv-legend i{flex:none;width:.5em;height:.5em;border-radius:50%}
+.tv-cards b{display:block;margin:.12em 0;font-size:calc(var(--u)*4);line-height:1.15;font-variant-numeric:tabular-nums}
+.tv-cards p{min-height:1.3em;color:var(--mute);font-size:calc(var(--u)*1.1)}
+.tv-panels{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:calc(var(--u)*1.2)}
+.tv-panels section{display:flex;flex-direction:column;padding:calc(var(--u)*1.7);overflow:hidden}
+.tv-panels h2{font-size:calc(var(--u)*1.55);font-weight:700;margin-bottom:.8em}
+.tv-empty{color:var(--mute)}
+.tv-bars{flex:1;display:flex;flex-direction:column;justify-content:space-evenly}
+.tv-bars li>span{display:flex;justify-content:space-between;gap:1em;font-size:calc(var(--u)*1.3)}
+.tv-bars li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv-bars li>span>span{flex:none}
+.tv-bars li>i{display:block;height:calc(var(--u)*.9);margin-top:.45em;border-radius:1em;background:#E9E6DD;overflow:hidden}
+.tv-bars li>i>i{display:block;height:100%;border-radius:1em}
+.tv-list li{display:flex;align-items:center;gap:.8em;padding:1em 0;border-top:1px solid var(--line);font-size:calc(var(--u)*1.3)}
+.tv-list b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv-list span{color:var(--mute)}
+.tv-cols{flex:1;min-height:calc(var(--u)*9);display:flex;gap:1em}
+.tv-cols>div{flex:1;display:flex;flex-direction:column;text-align:center;color:var(--mute)}
+.tv-cols>div>div{flex:1;display:flex;justify-content:center;gap:.3em}
+.tv-cols span{flex:0 1 calc(var(--u)*2.6);display:flex;flex-direction:column;justify-content:flex-end}
+.tv-cols span b{color:var(--ink)}
+.tv-cols span i{display:block;min-height:2px;border-radius:.3em .3em 0 0}
+.tv-legend{display:flex;gap:1.5em;margin-top:.6em;color:var(--mute)}
+.tv-legend span{display:flex;align-items:center;gap:.5em}
+.tv .tv-none{flex:1;display:grid;place-items:center;text-align:center;font-size:calc(var(--u)*1.7);color:var(--mute)}
+.tv>footer{display:flex;justify-content:space-between;gap:1em;color:var(--mute);font-size:calc(var(--u)*1.05)}
+.tv-bar{position:fixed;inset-block-end:16px;inset-inline:0;margin:auto;width:max-content;max-width:calc(100vw - 24px);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:8px;border-radius:16px;background:var(--ink);transition:opacity .2s}
+.tv.still .tv-bar:not(:focus-within){opacity:0;pointer-events:none}
+.tv-bar button,.tv-bar select{min-height:40px;padding:0 14px;border:0;border-radius:10px;background:#fff;color:var(--ink);font:700 14px/1.2 Almarai,"Segoe UI",Arial,sans-serif;cursor:pointer;max-width:100%}
+.tv-bar :focus-visible{outline:3px solid #E8B48F;outline-offset:2px}
+/* A phone or a tablet held upright: the same screen, one under the other. */
+@media(max-aspect-ratio:1/1){
+  .tv{--u:max(1.6vw,11.5px);padding-bottom:110px}
+  .tv-cards{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tv-panels{flex:none;grid-auto-flow:row}
+  .tv-bars{gap:1em}
+}
+@media(prefers-reduced-motion:reduce){.tv-bar{transition:none}}

@@ -154,7 +154,17 @@ const COUNTED: Record<string, string> = {
 
 type Word = (text: string) => string;
 /** [sentence with numbers or names in it, Arabic]; `ar` translates a part that is itself a known word. */
+const MONTHS_AR: Record<string, string> = { Jan: 'يناير', Feb: 'فبراير', Mar: 'مارس', Apr: 'أبريل', May: 'مايو', Jun: 'يونيو', Jul: 'يوليو', Aug: 'أغسطس', Sep: 'سبتمبر', Oct: 'أكتوبر', Nov: 'نوفمبر', Dec: 'ديسمبر' };
+const when = (text: string) => text.replace(/[A-Z][a-z]{2}$/, month => MONTHS_AR[month] || month);
+const WHEN = '(\\d\\d:\\d\\d|\\d{1,2} [A-Z][a-z]{2})';
 const SHARED: [RegExp, (m: string[], ar: Word) => string][] = [
+  // The map of the sites
+  [/^(Open|Limited access|Closed), (\d+) now$/, (m, ar) => `${m[1] === 'Open' ? 'مفتوح' : m[1] === 'Closed' ? 'مغلق' : ar(m[1])}، الآن ${m[2]}`],
+  [new RegExp(`^since ${WHEN}$`), m => `منذ ${when(m[1])}`], [new RegExp(`^until ${WHEN}$`), m => `حتى ${when(m[1])}`], [new RegExp(`^(.+) until ${WHEN}$`), (m, ar) => `${ar(m[1])} حتى ${when(m[2])}`],
+  [/^check-in due (\d\d:\d\d)$/, m => `موعد التواصل ${m[1]}`], [/^check-in late since (\d\d:\d\d)$/, m => `تأخر التواصل منذ ${m[1]}`],
+  [new RegExp(`^(.+), (Low|Medium|High) · ${WHEN}$`), (m, ar) => `${ar(m[1])}، ${ar(m[2])} · ${when(m[3])}`],
+  [/^(Medical|Missing person|Vehicle|Fire|Damage|Wildlife|Other), (Low|Medium|High)$/, (m, ar) => `${ar(m[1])}، ${ar(m[2])}`], [/^([\d.]+) km$/, m => `${m[1]} كم`],
+  [/^North is up · ([\d.]+) km between lines$/, m => `الشمال إلى الأعلى · ${m[1]} كم بين الخطوط`], [/^(\d+) more here$/, m => `هنا أيضًا: ${m[1]}`], [/^([\d,]+) of ([\d,]+)$/, m => `${m[1]} من ${m[2]}`],
   [/^Updated (\d\d:\d\d)$/, m => `آخر تحديث ${m[1]}`],
   [/^Showing (\d+)[–-](\d+) of (\d+) · (\d+) in total$/, m => `عرض ${m[1]}–${m[2]} من ${m[3]} · الإجمالي ${m[4]}`],
   [/^· (\d+) in total$/, m => `· الإجمالي ${m[1]}`],

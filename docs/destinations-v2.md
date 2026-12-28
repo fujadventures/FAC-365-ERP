@@ -71,3 +71,11 @@ Patrol systems (Mongabay on SMART, WildLabs, OK Alone), Oracle preventive mainte
 - Real flows through the screens: site, gate count, closing and reopening, shift and checkpoint, incident, fine to appeal to payment, work to
   Finance to checked, stock order, inspection that closes a site, budget change.
 - Paying an invoice in Finance, a missed check-in and overtime are covered by API tests, not by a browser run.
+
+## The map of the sites (2026-12-28)
+
+- Sites, view "Map": one drawing of the sites, rangers, open incidents, warnings and exploration teams that are out, with a side card for the chosen site. It reloads every minute.
+- It is drawn from the saved coordinates and sends nothing outside. "Real map" opens Google Maps only when it is clicked. A site without coordinates is named under the map.
+- A ranger is shown at the site of the running shift, not by live GPS. A warning shows its day, because no hour is saved.
+- From Exploration only teams that are out are shared: name, place, next check-in and trail.
+- Code: `src/lib/site-map.ts`, `src/components/modules/destination/SiteMap.tsx`.
