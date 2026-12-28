@@ -6,6 +6,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backupName, checkEnv, failedTests, openWork, pickCandidate, privateFiles, readState, round, rowProblems, saveState } from '../../scripts/erp-updater.mjs';
 
+// Real git round tests take well over the repo's 20s default on Windows.
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
+
 describe('ERP updater rules', () => {
   it('takes the newer side and stops when both sides have their own work', () => {
     const at = { head: 'a', remote: 'b', live: 'a', headInRemote: false, remoteInHead: false };
