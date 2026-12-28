@@ -199,6 +199,7 @@ The owner refused the first version, a table of departments, and approved 3 pict
 |---|---|
 | Red bar | Serious incidents, late teams, events of the week without a permit; **Review** lists them |
 | Olive card, Needs your decision, Quick actions | The reader's own approvals, the departments by state, six figures of now |
+| Meetings | Administration's own register (`centreMeetings`, `src/lib/dept-dash/meetings.ts`): the next one, one day by the hour (a click on a day of the week shows that day), and late actions and meetings without minutes of the last 30 days. Cancelled ones are left out. Without an end time one hour is drawn and only the start is written. Without any meeting the card is one line |
 | Department status | One card a department, from the same builders as the department dashboards (`deptData`), so the figures cannot differ. A click opens it under its row: a larger graph, two more graphs, and Now, Problem, Next, Waits for a decision |
 | Happening now | Today's visitors, incidents and teams with their own hour, and the ERP's change log |
 | Centre figures and seven charts | Destinations, Exploration, Events, `approvedMoney`, the finance ledger, projects |

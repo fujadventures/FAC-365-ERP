@@ -66,7 +66,7 @@ describe('HomeDashboard', () => {
     const L = (en: string) => ({ en, ar: en });
     const unit = (id: string, state: string, pill: string) => ({ id, name: L(id), state, pill: L(pill), line: L(`${id} line`), go: `/${id}`, figures: [{ value: '3', label: L('Open') }], graph: { kind: 'none', add: L(`Enter ${id}`), go: `/${id}/add` }, panels: [], lastAt: '2026-12-18T08:00:00Z', now: [], late: [{ key: 'l', tone: 'red', title: L('Late thing'), meta: L('26 Dec') }], lateCount: 7, next: [], waits: [], waitCount: 0, last: '2026-12-18' });
     const centre = {
-      at: '2026-12-19T09:00:00Z', today: '2026-12-19', headline: L('5 of 6 sites are open.'), chips: [{ key: 'visitors', value: null, label: L('visitors') }], kpis: {}, names: [], feed: [], deadlines: [], charts: Object.fromEntries(['visitors', 'bySite', 'heat', 'cash', 'budgets', 'projects', 'incidents'].map(key => [key, { kind: 'none', add: L(`Add ${key}`), go: '/finance' }])), week: Array.from({ length: 6 }, (_, i) => ({ key: `w${i}`, tone: 'gry', title: L(`Date ${i}`), meta: L('x') })),
+      at: '2026-12-19T09:00:00Z', today: '2026-12-19', headline: L('5 of 6 sites are open.'), chips: [{ key: 'visitors', value: null, label: L('visitors') }], kpis: {}, names: [], feed: [], meetings: { list: [{ id: 'M1', title: 'Budget review', date: '2026-12-19', start: '14:00', end: '15:00', assumed: false, place: 'Main office', people: ['Noor'], agenda: '', mine: false, held: false, go: '/administration/meetings?open=M1' }], lateActions: 2, noMinutes: 0 }, deadlines: [], charts: Object.fromEntries(['visitors', 'bySite', 'heat', 'cash', 'budgets', 'projects', 'incidents'].map(key => [key, { kind: 'none', add: L(`Add ${key}`), go: '/finance' }])), week: Array.from({ length: 6 }, (_, i) => ({ key: `w${i}`, tone: 'gry', title: L(`Date ${i}`), meta: L('x') })),
       urgent: [{ key: 'u', tone: 'red', title: L('Medical'), meta: L('since 10:00'), go: '/destination/incidents' }], figures: [{ key: 'visitors', label: L('Visitors today'), value: null, meta: L('Not entered today'), color: '#005172', go: '/destination/sites' }],
       depts: [unit('it', 'act', 'Act now'), unit('hr', 'ok', 'On track')],
     };
@@ -95,6 +95,17 @@ describe('HomeDashboard', () => {
       expect(screen.getByRole('button', { name: 'People, On track' })).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Next 7 days' }));
       expect(screen.getByText('Date 5')).toBeTruthy();
+    });
+    it('shows the meetings, and only the own ones under Mine', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T09:00:00Z') });
+      try {
+        render(<HomeDashboard canSeeCentre />);
+        expect(await screen.findByText('in 1 h')).toBeTruthy();
+        expect(screen.getByText('Actions are late')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Mine' }));
+        expect(screen.getByText('No meeting of yours on this day.')).toBeTruthy();
+        expect(screen.queryByText('Budget review')).toBeNull();
+      } finally { vi.useRealTimers(); }
     });
     it('a missing graph says what to enter and its button does not open the card', async () => {
       render(<HomeDashboard canSeeCentre />);

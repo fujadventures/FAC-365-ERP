@@ -6,6 +6,7 @@ import { keepNames } from '@/i18n/sentence-case';
 import { missing } from '@/lib/dept-dash/centre-graphs';
 import type { L } from '@/lib/dept-dash/core';
 import { Add, Budgets, DeptGraph, Donut, GanttBars, Heat, IncidentMonths, InOut, KpiGraph, PartList, VisitorsByDay } from './CentreGraphs';
+import { MeetingsCard } from './MeetingsCard';
 import { SHORT_NAMES } from '@/lib/dept-dash/names';
 import { PanelCard } from './DeptDashboard';
 import { daysText, Icon, RowText, type IconName } from './DeptParts';
@@ -91,6 +92,8 @@ export default function CentreToday({ data, ar, waiting, said, onAll, quick, go,
       </article>
       <article className="h-card"><h2 className="h-h2">{t('Quick actions', 'إجراءات سريعة')}</h2><div className="h-qa">{quick.map(q => <button type="button" key={q.label} onClick={q.run}><span><Icon name={q.icon} size={17} /></span>{q.label}</button>)}</div></article>
     </section>
+
+    <MeetingsCard data={data} ar={ar} go={go} calendar={calendar} />
 
     <div className="h-head g-bar1"><h2 className="h-sec">{t('Department status', 'حالة الوحدات')} <small>{t('Click a department to see everything about it', 'اضغط على وحدة لترى كل شيء عنها')}</small></h2>
       <div className="h-seg" role="group" aria-label={t('Show departments', 'اعرض الوحدات')}>{tabs.filter(([key, , total]) => key === 'all' || total > 0).map(([key, label, total]) => <button type="button" key={key} aria-pressed={chosen === key} onClick={() => setState(key)}>{label} {total}</button>)}</div></div>

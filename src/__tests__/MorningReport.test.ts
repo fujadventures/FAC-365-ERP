@@ -22,6 +22,7 @@ import { NO_ROWS } from '@/lib/dept-dash/centre-graphs';
 import { L, type DeptData } from '@/lib/dept-dash/core';
 import { morningAlert, morningOf, type OwnWork } from '@/lib/dept-dash/morning';
 import { DEPT_DASHBOARDS } from '@/lib/dept-dash/registry';
+import { NO_MEETINGS, type Meeting } from '@/lib/dept-dash/meetings';
 import type { EmailPayload } from '@/lib/email';
 import { morningEmail, morningSubject } from '@/lib/morning-email';
 import { sendMorningReports } from '@/lib/morning-jobs';
@@ -33,12 +34,13 @@ const dept = (id: string, more: Partial<DeptData> = {}): DeptData => ({ dept: id
 const source = (more: Partial<CentreSource> = {}): CentreSource => ({
   today, now, morning: true, depts: Object.fromEntries(Object.keys(DEPT_DASHBOARDS).map(id => [id, dept(id)])),
   destination: { sites: [], counts: [], warnings: [], incidents: [], shifts: [], inspections: [] },
-  missions: [], teams: [], fieldIncidents: [], events: [], permits: [], budget: { approved: 0, spent: 0 }, cash: { now: null, before: 0, banks: 0 }, lastEntry: {}, rows: NO_ROWS, log: [], ...more,
+  missions: [], teams: [], fieldIncidents: [], events: [], permits: [], budget: { approved: 0, spent: 0 }, cash: { now: null, before: 0, banks: 0 }, lastEntry: {}, rows: NO_ROWS, log: [], meetings: NO_MEETINGS, ...more,
 });
-const idle: OwnWork = { approvals: [], late: 0, due: 0, meetings: [] };
+const idle: OwnWork = { approvals: [], late: 0, due: 0 };
 const report = (more: Partial<CentreSource> = {}, own: Partial<OwnWork> = {}, workday = '2026-12-28') => { const src = source(more); return morningOf(src, centreOf(src), { ...idle, ...own }, workday); };
 const asks = (kind: string, title: string) => ({ kind, kindAr: kind, title, from: 'People', fromAr: 'الموظفون', go: `/approvals-inbox?open=${title}` });
 
+const meet = (start: string, title: string, mine: boolean): Meeting => ({ id: title, title, date: today, start, end: '', assumed: false, place: 'Main office', people: [], agenda: '', mine, held: false, go: '' });
 const full = () => report({
   destination: {
     sites: [{ id: 'S1', name: 'Via ferrata' }, { id: 'S2', name: 'Beach' }], warnings: [], shifts: [], inspections: [],
@@ -49,7 +51,10 @@ const full = () => report({
   cash: { now: 100, before: 0, banks: 1 }, rows: { ...NO_ROWS, moves: [{ date: '2026-12-28', in: 86000, out: 41000 }, { date: '2026-12-27', in: 5, out: 5 }] },
   events: [{ id: 'E1', title: 'Winter race', startDate: '2026-12-30' }, { id: 'E2', title: 'Beach day', startDate: today, startTime: '09:30' }], permits: [{ eventId: 'E1', approvalStatus: 'Pending' }],
   lastEntry: { finance: '2026-12-28T08:00:00Z', it: '2026-12-26T08:00:00Z' },
-}, { approvals: [asks('Leave request', 'Sam Secret'), asks('Leave request', 'Bo Secret'), asks('Purchase order', 'Rescue ropes')], late: 2, meetings: [{ time: '11:00', title: 'Management meeting', place: 'Main office' }] });
+  meetings: { ...NO_MEETINGS, list: [meet('11:00', 'Management meeting', true), meet('13:00', 'Supplier visit', false)] },
+  // Administration has the same meeting among its dates: it must not come twice.
+  depts: { ...source().depts, administration: dept('administration', { deadlines: [{ date: today, days: 0, title: 'Management meeting', source: L('Meeting', 'اجتماع') }] }) },
+}, { approvals: [asks('Leave request', 'Sam Secret'), asks('Leave request', 'Bo Secret'), asks('Purchase order', 'Rescue ropes')], late: 2 });
 
 describe('the morning report', () => {
   it('leaves out what nobody entered, and never writes a zero for it', () => {
@@ -65,7 +70,7 @@ describe('the morning report', () => {
       ['visitors', '412', 'Visitors', '12% more than last Monday'], ['incidents', '1', 'Serious incident', 'Via ferrata, still open'], ['teams', '1 of 2', 'Teams back safely', '1 still out'], ['money', 'AED 86K', 'Money in', 'AED 41K went out'],
     ]);
     expect(m.visitors!.map(x => x.value)).toEqual([null, null, null, null, 90, null, 412]);
-    expect(m.plan.map(x => [x.time, x.title.en])).toEqual([['09:30', 'Beach day starts'], ['11:00', 'Management meeting'], ['14:00', 'Cave survey: next check-in']].sort((a, b) => a[0].localeCompare(b[0])));
+    expect(m.plan.map(x => [x.time, x.title.en])).toEqual([['09:30', 'Beach day starts'], ['11:00', 'Management meeting'], ['13:00', 'Supplier visit'], ['14:00', 'Cave survey: next check-in']].sort((a, b) => a[0].localeCompare(b[0])));
   });
   it('puts what needs the General Manager first and does not name who asked for leave', () => {
     const m = full();

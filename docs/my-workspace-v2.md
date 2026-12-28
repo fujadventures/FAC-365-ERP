@@ -113,7 +113,7 @@ Every employee can open the page (before 27 December 2026 only people with HR ac
 
 - Morning summary: late work, work due today, decisions waiting, meetings. Not sent to a person on approved leave, with nothing to do, or who muted "Morning summary". Not sent after 12:00. The new one marks the older ones as read.
 - Morning report, for the General Manager (a manager of Management) in place of the morning summary: `src/lib/morning-jobs.ts` (when, who), `src/lib/dept-dash/morning.ts` (what, pure), `src/lib/morning-email.ts` (the page). In the bell and by email, once each working day between 07:00 and 12:00. What needs them today, yesterday in figures, every department in a line, the plan of today.
-  - The states and problems are those of the dashboard. A figure nobody entered is left out, never 0. Teams have no planned return in the ERP, so the plan says when the next check-in is due.
+  - The states and problems are those of the dashboard. A figure nobody entered is left out, never 0. Teams have no planned return in the ERP, so the plan says when the next check-in is due. Every meeting of the day comes once, with its time.
   - An email never names who asked for leave. An email that fails is tried again each half hour until 12:00; the alert is not repeated. Without a mail server only the alert goes out.
   - The buttons in the email need `NEXT_PUBLIC_APP_URL`; without it they are left out.
   - Muting "Morning report" stops both, and the short morning summary comes back. The language of the email is chosen on Announcements & Alerts.

@@ -3,6 +3,7 @@ import { destinationRows } from '@/lib/destination-server';
 import { accountList, expRecords, type Account } from '@/lib/exploration-server';
 import { cashBalance, cashMoves, cashPosition } from '@/lib/finance-cash';
 import { tableRows } from '@/lib/marketing-server';
+import { centreMeetings } from '@/lib/workspace-calendar';
 import { approvedMoney } from './budget';
 import { centreOf, shift, type CentreData, type CentreSource } from './centre';
 import { str, type DeptCtx, type DeptData, type Row } from './core';
@@ -54,7 +55,7 @@ export async function centreSource(db: SqlJsDatabase, user: DeptCtx['user'], at 
     events: tableRows(db, 'events').filter(event => !Number(event.softDeleted || 0) && !NOT_LIVE.test(str(event.status))), permits: tableRows(db, 'event_permits'),
     budget: approvedMoney(readerOf(db), whole, 'all'),
     cash: { now: cash, before: cash === null ? 0 : cashBalance(db, shift(today, -7)), banks },
-    lastEntry: lastEntries(db, await accountList()), log: todaysLog(db, today),
+    lastEntry: lastEntries(db, await accountList()), log: todaysLog(db, today), meetings: centreMeetings(db, user, today),
     rows: {
       milestones: tableRows(db, 'event_milestones'), leads: tableRows(db, 'crm_leads'), checks: tableRows(db, 'asset_inspections'), sessions: tableRows(db, 'training_batches'), seats: tableRows(db, 'training_enrollments'),
       licences: tableRows(db, 'permits'), projects: tableRows(db, 'projects'), tickets: tableRows(db, 'tickets'), letters: tableRows(db, 'admin_letters'), opening, moves,

@@ -25,7 +25,7 @@ export interface Morning {
   calm: Words[]; silent: { label: Words; names: Words[] }; plan: MorningPlan[];
 }
 /** What waits for the reader's own decision, and their own late work. */
-export interface OwnWork { approvals: { kind: string; kindAr: string; title: string; from: string; fromAr: string; go: string }[]; late: number; due: number; meetings: { time: string; title: string; place: string }[] }
+export interface OwnWork { approvals: { kind: string; kindAr: string; title: string; from: string; fromAr: string; go: string }[]; late: number; due: number }
 
 const DAY_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -111,11 +111,11 @@ export function morningOf(src: CentreSource, centre: CentreData, own: OwnWork, w
   const quiet = others.filter(x => x.state === 'quiet' || !entered(x));
 
   const plan: MorningPlan[] = [
-    ...own.meetings.map(m => ({ time: m.time, title: same(m.title), meta: m.place ? same(m.place) : L('Meeting', 'اجتماع') })),
+    ...src.meetings.list.filter(m => m.date === today).map(m => ({ time: m.start, title: same(m.title), meta: L([m.mine ? 'Your meeting' : 'Meeting', m.place].filter(Boolean).join(', '), [m.mine ? 'اجتماعك' : 'اجتماع', m.place && inLine(m.place)].filter(Boolean).join('، ')) })),
     ...src.events.filter(e => day(e.startDate) === today).map(e => ({ time: /^\d{2}:\d{2}/.test(str(e.startTime)) ? str(e.startTime).slice(0, 5) : '', title: L(`${str(e.title)} starts`, `${inLine(str(e.title))}: البداية`), meta: name('events') })),
     ...src.teams.filter(t => t.status === 'Out' && Number.isFinite(nextDue(t)) && nextDue(t) >= src.now && new Date(nextDue(t) + 4 * 36e5).toISOString().slice(0, 10) === today)
       .map(t => ({ time: clock(nextDue(t)), title: L(`${str(t.missionName || t.name)}: next check-in`, `${inLine(str(t.missionName || t.name))}: التسجيل التالي`), meta: name('exploration') })),
-    ...Object.entries(src.depts).flatMap(([id, data]) => (data?.deadlines || []).filter(x => x.date === today && !ROUTINE.test(x.source.en) && !(id === 'events' && src.events.some(e => str(e.title) === x.title && day(e.startDate) === today)))
+    ...Object.entries(src.depts).flatMap(([id, data]) => (data?.deadlines || []).filter(x => x.date === today && x.source.en !== 'Meeting' && !ROUTINE.test(x.source.en) && !(id === 'events' && src.events.some(e => str(e.title) === x.title && day(e.startDate) === today)))
       .map(x => ({ time: '', title: x.source.en === 'Leave starts' || !x.title ? x.source : same(x.title), meta: x.source.en === 'Leave starts' || !x.title ? name(id) : L(`${name(id).en}, ${x.source.en.charAt(0).toLowerCase()}${x.source.en.slice(1)}`, `${name(id).ar}، ${inLine(x.source.ar)}`) }))),
   ].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
 

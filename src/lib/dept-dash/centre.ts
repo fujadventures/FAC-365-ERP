@@ -4,6 +4,7 @@ import { SHOWN, type DestinationRows } from './tv';
 import { apart, centreCharts, inLine, deptGraphs, kpiGraphs, type CentreCharts, type Graph, type GraphRows, type KpiGraphs } from './centre-graphs';
 import { feedOf, type FeedLine } from './centre-feed';
 import { L, day, daysBetween, isDate, money, openAt, pct, str, type DeptData, type DeptKpi, type DeptPanel, type L as Words, type Row } from './core';
+import type { Meetings } from './meetings';
 import { DEPT_NAMES } from './names';
 
 /*
@@ -31,7 +32,7 @@ export interface CentreData { at: string; today: string; headline: Words; urgent
   chips: { key: string; value: string | null; label: Words }[];
   /** Names from the records on the page; the shell must not change their capitals. */
   names: string[];
-  kpis: KpiGraphs; charts: CentreCharts; deadlines: CentreDeadline[]; feed: FeedLine[];
+  kpis: KpiGraphs; charts: CentreCharts; deadlines: CentreDeadline[]; feed: FeedLine[]; meetings: Meetings;
 }
 
 export interface CentreSource {
@@ -45,7 +46,7 @@ export interface CentreSource {
   cash: { now: number | null; before: number; banks: number };
   /** Time of the last entry by department. */
   lastEntry: Record<string, string>;
-  rows: GraphRows; log: Row[];
+  rows: GraphRows; log: Row[]; meetings: Meetings;
   /** Read before the gates open: nothing is said about the visitors of today. */
   morning?: boolean;
 }
@@ -279,12 +280,12 @@ export function centreOf(src: CentreSource): CentreData {
   return {
     at: new Date(now).toISOString(), today,
     headline: sentence([together, urgent.length > 0 && L(urgent.length === 1 ? 'One matter cannot wait' : `${urgent.length} matters cannot wait`, `أمور لا تنتظر: ${urgent.length}`)]),
-    urgent, figures, week, depts, deadlines,
+    urgent, figures, week, depts, deadlines, meetings: src.meetings,
     chips: [
       { key: 'visitors', value: value('visitors'), label: L('visitors', 'زائر') }, { key: 'sites', value: d.sites.length ? String(open) : null, label: L('sites open', 'مواقع مفتوحة') }, { key: 'duty', value: value('duty'), label: L('on duty', 'في الخدمة') },
       { key: 'missions', value: value('missions'), label: L('missions out', 'مهام في الميدان') }, { key: 'courses', value: card('training', 'batches'), label: L('courses on', 'دورات جارية') }, { key: 'work', value: card('hr', 'present'), label: L('at work', 'على رأس العمل') },
     ],
-    names: [...new Set([...d.sites.map(x => x.name), ...events.map(x => x.title), ...src.teams.map(x => x.missionName || x.name), ...rows.projects.map(x => x.name)].map(str).filter(Boolean))],
+    names: [...new Set([...d.sites.map(x => x.name), ...events.map(x => x.title), ...src.teams.map(x => x.missionName || x.name), ...rows.projects.map(x => x.name), ...src.meetings.list.flatMap(x => [x.title, x.place])].map(str).filter(Boolean))],
     kpis: kpiGraphs(graphs), charts: centreCharts(graphs),
     feed: feedOf({ today, siteName, counts: d.counts, incidents, teams: src.teams, log: src.log }),
   };

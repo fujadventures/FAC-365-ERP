@@ -17,6 +17,7 @@ import { missing, NO_ROWS } from '@/lib/dept-dash/centre-graphs';
 import { centreCsv } from '@/lib/dept-dash/centre-csv';
 import { layout } from '@/components/ui/CentreToday';
 import { L, type DeptData } from '@/lib/dept-dash/core';
+import { NO_MEETINGS } from '@/lib/dept-dash/meetings';
 import { DEPT_DASHBOARDS } from '@/lib/dept-dash/registry';
 
 const today = '2026-12-28', now = Date.parse('2026-12-28T15:10:00+04:00');
@@ -24,7 +25,7 @@ const dept = (id: string, more: Partial<DeptData> = {}): DeptData => ({ dept: id
 const source = (more: Partial<CentreSource> = {}): CentreSource => ({
   today, now, depts: Object.fromEntries(Object.keys(DEPT_DASHBOARDS).map(id => [id, dept(id)])),
   destination: { sites: [], counts: [], warnings: [], incidents: [], shifts: [], inspections: [] },
-  missions: [], teams: [], fieldIncidents: [], events: [], permits: [], budget: { approved: 0, spent: 0 }, cash: { now: null, before: 0, banks: 0 }, lastEntry: {}, rows: NO_ROWS, log: [], ...more,
+  missions: [], teams: [], fieldIncidents: [], events: [], permits: [], budget: { approved: 0, spent: 0 }, cash: { now: null, before: 0, banks: 0 }, lastEntry: {}, rows: NO_ROWS, log: [], meetings: NO_MEETINGS, ...more,
 });
 const figure = (data: ReturnType<typeof centreOf>, key: string) => data.figures.find(f => f.key === key)!;
 const line = (data: ReturnType<typeof centreOf>, id: string) => data.depts.find(d => d.id === id)!;

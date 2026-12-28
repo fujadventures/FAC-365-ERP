@@ -1,6 +1,8 @@
 import type { Database as SqlJsDatabase } from 'sql.js';
 import { addDaysISO, isWorkingDay } from '@/lib/attendance';
 import { queryAll } from '@/lib/db';
+import { openAt } from '@/lib/dept-dash/core';
+import type { Meetings } from '@/lib/dept-dash/meetings';
 import { listOf } from '@/lib/exploration-rules';
 import { profileReach } from '@/lib/hr-profile';
 import { approvedLeave } from '@/lib/leave-days';
@@ -31,10 +33,27 @@ const gone = (row: Row) => [row.isDeleted, row.softDeleted, row.archived].some(v
 const cancelled = (value: unknown) => /cancel|reject|withdraw/i.test(text(value));
 const names = (value: unknown): string[] => (Array.isArray(value) ? value.map(text) : text(value).replace(/[[\]"]/g, '').split(/[,;\n]/)).map(name => name.trim()).filter(Boolean);
 
+const inMeeting = (row: Row) => [...new Set([text(row.organizer), ...names(row.participants), ...names(row.attendees)])].filter(Boolean);
+const liveMeetings = (db: SqlJsDatabase) => tableRows(db, 'admin_meetings').filter(row => !gone(row) && day(row.date) && !cancelled(row.status));
+/** Without an end time, or with one before the start, a meeting counts as one hour. */
+const hoursOf = (row: Row) => { const start = clock(text(row.time)), typed = clock(text(row.endTime)), end = start && typed > start ? typed : hourAfter(start); return { start, end, assumed: !!start && end !== typed }; };
 /** Meetings the person leads or is invited to. The list of people is in the record, not in a column. */
-export function meetingsOf(db: SqlJsDatabase, me: Me): Row[] {
-  return tableRows(db, 'admin_meetings').filter(row => !gone(row) && day(row.date) && !cancelled(row.status)
-    && [text(row.organizer), ...names(row.participants), ...names(row.attendees)].some(name => isPerson(me, name)));
+export const meetingsOf = (db: SqlJsDatabase, me: Me): Row[] => liveMeetings(db).filter(row => inMeeting(row).some(name => isPerson(me, name)));
+
+const HELD = /completed|minutes pending|submitted|closed/i;
+/** The meetings of the whole centre in the next seven days, and what is left to do after the others. For the General Manager's Home. */
+export function centreMeetings(db: SqlJsDatabase, me: Pick<Me, 'username' | 'name'>, today: string): Meetings {
+  const all = liveMeetings(db), from = addDaysISO(today, -30), to = addDaysISO(today, 6);
+  return {
+    list: all.filter(row => day(row.date) >= today && day(row.date) <= to).map(row => {
+      const people = inMeeting(row);
+      return { id: text(row.id), title: text(row.title) || 'Meeting', date: day(row.date), ...hoursOf(row), place: text(row.location), people, agenda: text(row.agenda).slice(0, 200),
+        mine: people.some(name => isPerson(me, name)), held: HELD.test(text(row.status)), go: openAt('/administration/meetings', row.id) };
+    }),
+    // The same rule as the late actions on the Meetings page.
+    lateActions: tableRows(db, 'admin_action_items').filter(row => !gone(row) && !/completed|cancel/i.test(text(row.status)) && !!day(row.dueDate) && day(row.dueDate) < today).length,
+    noMinutes: all.filter(row => day(row.date) < today && day(row.date) >= from && !text(row.minutes) && !/submitted|closed/i.test(text(row.status))).length,
+  };
 }
 
 type Base = Omit<CalendarRow, 'status' | 'clashes'>;
@@ -44,11 +63,9 @@ const item = (row: Partial<Base> & Pick<Base, 'id' | 'kind' | 'title' | 'from'>)
 export function calendarItems(db: SqlJsDatabase, me: Me, empId: string): Base[] {
   const items: Base[] = [];
   for (const m of meetingsOf(db, me)) {
-    const start = clock(text(m.time));
-    const typed = clock(text(m.endTime));
-    const end = start && typed > start ? typed : hourAfter(start);
-    const people = [...new Set([text(m.organizer), ...names(m.participants), ...names(m.attendees)])].filter(name => name && !isPerson(me, name));
-    items.push(item({ id: `meeting:${m.id}`, kind: 'Meeting', title: text(m.title) || 'Meeting', from: day(m.date), start, end, assumed: !!start && end !== typed, place: text(m.location), people: people.join(', '), notes: text(m.agenda), url: '/administration/meetings' }));
+    const { start, end, assumed } = hoursOf(m);
+    const people = inMeeting(m).filter(name => !isPerson(me, name));
+    items.push(item({ id: `meeting:${m.id}`, kind: 'Meeting', title: text(m.title) || 'Meeting', from: day(m.date), start, end, assumed, place: text(m.location), people: people.join(', '), notes: text(m.agenda), url: '/administration/meetings' }));
   }
 
   if (empId) {

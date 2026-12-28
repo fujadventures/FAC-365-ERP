@@ -18,7 +18,6 @@ import { dubaiToday } from '@/lib/marketing-server';
 import { LOGO_CID, morningEmail, morningSubject } from '@/lib/morning-email';
 import { same } from '@/lib/org-records';
 import { text } from '@/lib/org-rules';
-import { calendarItems } from '@/lib/workspace-calendar';
 import { alertSettings, saveWorkspaceRecord, workspaceRecords } from '@/lib/workspace-records';
 import { workStage } from '@/lib/workspace-rules';
 import { workFeed, type Me } from '@/lib/workspace-server';
@@ -42,7 +41,6 @@ export async function morningReport(db: SqlJsDatabase, person: Me, today = dubai
   return morningOf(source, centreOf(source), {
     approvals: open.filter(item => item.approval).map(item => { const kind = text(item.more) || 'Request'; return { kind, kindAr: arabic(kind), title: item.title, from: officialEn(item.from) || item.from, fromAr: arabic(item.from), go: item.url }; }),
     late: count('Overdue'), due: count('Due today'),
-    meetings: calendarItems(db, person, '').filter(row => row.kind === 'Meeting' && row.from <= today && row.to >= today).map(row => ({ time: row.start, title: row.title, place: row.place })),
   }, workday);
 }
 
