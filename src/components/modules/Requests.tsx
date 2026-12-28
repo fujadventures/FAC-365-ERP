@@ -1561,6 +1561,24 @@ export default function Requests() {
                   <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{viewReq.description}</div>
                 ) : <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>No description</div>}
               </div>
+              {(viewReq.watchers?.length || viewReq.links?.length) ? (
+                <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {viewReq.watchers?.length ? (
+                    <div>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Kept informed</span>
+                      <div style={{ fontSize: 12, color: 'var(--text-main)', marginTop: 4 }}>{viewReq.watchers.map(w => USERS.find(u => u.username === w)?.name || w).join(', ')}</div>
+                    </div>
+                  ) : null}
+                  {viewReq.links?.length ? (
+                    <div>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Linked to</span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                        {viewReq.links.map(l => <span key={`${l.kind}-${l.id}`} style={{ fontSize: 12, padding: '2px 10px', borderRadius: 999, background: 'var(--input-bg)', border: '1px solid var(--border)', color: 'var(--text-main)' }}>{l.label}</span>)}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               {viewReq.attachments?.length ? (
                 <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Attachments</span>

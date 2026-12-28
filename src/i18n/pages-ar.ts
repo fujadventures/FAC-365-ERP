@@ -1,5 +1,6 @@
 /** Arabic for the interface words most often seen inside unit pages (harvested from all 188 pages, Dec 2026). */
 export const PAGES_AR: Record<string, string> = {
+  'Kept informed': 'على اطلاع', 'Linked to': 'مرتبط بـ',
   'Visible columns': 'الأعمدة الظاهرة', 'Columns': 'الأعمدة', 'Search records…': 'ابحث في السجلات…', 'Comfortable': 'مريح', 'Compact': 'مضغوط',
   'Destination': 'الوجهة', 'Submitted': 'مقدَّم', 'Employee': 'الموظف', 'Course': 'الدورة', 'Click a row to open it': 'اضغط على السطر لفتحه',
   'Search.': 'ابحث.', 'Data as of': 'البيانات حتى', 'records': 'سجلات', 'Rows': 'الصفوف', 'Target': 'المستهدف', 'On track.': 'ضمن المسار.',

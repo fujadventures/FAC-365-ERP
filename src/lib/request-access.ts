@@ -2,10 +2,14 @@ import {hasOrganizationAccess,inDepartment,normalizeAccess,type AccessActor} fro
 import {DEPT_TO_MODULE} from '@/data/constants';
 import {USERS} from '@/data/users';
 
+/** People copied (CC) on a request can open it. */
+function isWatcher(identities:string[],row:Record<string,unknown>):boolean{
+ return Array.isArray(row.watchers)&&row.watchers.some(w=>identities.includes(normalizeAccess(w)));
+}
 export function canAccessDepartmentRequest(actor:AccessActor,row:Record<string,unknown>):boolean{
  if(hasOrganizationAccess(actor))return true;
  const identities=[normalizeAccess(actor.username),normalizeAccess(actor.name)].filter(Boolean);
- return ['submittedBy','submittedName','assignedTo','assignedOfficer'].some(key=>identities.includes(normalizeAccess(row[key])))||!!actor.dept&&['targetDept','submittedDept'].some(key=>inDepartment(actor,String(row[key]||'')));
+ return ['submittedBy','submittedName','assignedTo','assignedOfficer'].some(key=>identities.includes(normalizeAccess(row[key])))||isWatcher(identities,row)||!!actor.dept&&['targetDept','submittedDept'].some(key=>inDepartment(actor,String(row[key]||'')));
 }
 export function requestIdentityDenial(actor:AccessActor,next:Record<string,unknown>,existing?:Record<string,unknown>|null){
  if(hasOrganizationAccess(actor))return null;

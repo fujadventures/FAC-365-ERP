@@ -439,6 +439,10 @@ export interface ERPRequest {
   dueDate?: string;
   progress?: number;
   slaDeadline: string | null;
+  /** People copied on the request (usernames). They are notified and can open it. */
+  watchers?: string[];
+  /** Records the request relates to, picked on the New request form. */
+  links?: { kind: 'project' | 'asset' | 'request'; id: string; label: string }[];
 }
 
 export interface Notification {
