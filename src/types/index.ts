@@ -1068,6 +1068,17 @@ export interface AdvancedLetter extends AdminLetter {
   rev?: number;
   /** The OUT number an old incoming letter was given by mistake, shown beside its own number. */
   issuedNo?: string;
+  /** The random code behind the letter's QR. The server gives it when the letter is signed. */
+  checkCode?: string;
+  /** Incoming: what the General Manager or the Administration manager asked for. The server writes who and when. */
+  instruction?: string;
+  instructionBy?: string;
+  instructionAt?: string;
+  /** Incoming: the department that answers, and the departments that get a copy. */
+  respDept?: string;
+  copyTo?: string[];
+  /** Outgoing: the proof that the letter arrived. */
+  delivery?: { method: string; receivedBy: string; date: string; note?: string; by?: string; at?: string };
 }
 
 export interface AdminMeeting {

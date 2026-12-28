@@ -17,6 +17,8 @@ const PUBLIC_ALLOWLIST = new Set([
   'src/app/api/health/route.ts',
   // Training: a certificate's QR check answers only for a random 24-character code.
   'src/app/api/training/verify/route.ts',
+  // Administration: a letter's QR check, by a random 24-character code; it never says what the letter is about.
+  'src/app/api/letters/verify/route.ts',
   // Services: the QR check of a permit or a guide card, by the same kind of code.
   'src/app/api/services/verify/route.ts',
 ]);

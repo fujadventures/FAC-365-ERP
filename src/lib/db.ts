@@ -219,6 +219,11 @@ function ensureAdminSchema(db: SqlJsDatabase) {
       id TEXT PRIMARY KEY, action TEXT, actor TEXT, module TEXT, target TEXT,
       details TEXT, ip TEXT, date TEXT
     );`,
+    /* The signatures and the stamp for official letters. Every upload is a new row, so an old letter keeps the
+       signature it was signed with. Never readable through /api/data. */
+    `CREATE TABLE IF NOT EXISTS letter_marks (
+      id TEXT PRIMARY KEY, kind TEXT, owner TEXT, image TEXT, at TEXT, by TEXT
+    );`,
     `CREATE INDEX IF NOT EXISTS idx_admin_audit_date ON admin_audit_logs(date);`,
     `CREATE INDEX IF NOT EXISTS idx_admin_audit_module ON admin_audit_logs(module);`,
     `CREATE INDEX IF NOT EXISTS idx_module_registry_order ON module_registry(orderIdx);`,

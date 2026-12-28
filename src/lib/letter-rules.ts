@@ -1,4 +1,5 @@
 import { hasOrganizationAccess, inDepartment, isGeneralManager, normalizeAccess, type AccessActor } from '@/lib/access-policy';
+import { departmentOf } from '@/lib/org-rules';
 import type { AdminComment, AdvancedLetter, DigitalSignature, LetterAuditEntry } from '@/types';
 
 /*
@@ -53,6 +54,18 @@ export const mayReadLetter = (letter: Partial<Letter>, who?: LetterPerson | null
   !letter.isConfidential || isManagerRole(who) || wroteLetter(letter, who)
   || isPerson(letter.managerAssignedTo, who) || isPerson(letter.assignTo, who);
 
+/** The General Manager and the Administration manager say what must be done with an incoming letter. */
+export const mayInstruct = canApproveLetters;
+
+const sameUnit = (a: unknown, b: unknown) => { const unit = departmentOf(a); return unit ? unit === departmentOf(b) : same(a, b); };
+/**
+ * An incoming letter given to this person, or to their department to answer or to know about.
+ * They read it and write to Administration under it. A confidential one reaches the manager only.
+ */
+export const sentToMe = (letter: Partial<Letter>, who?: LetterPerson | null) =>
+  letter.direction === 'Incoming' && !letter.archivedAt && (isPerson(letter.assignTo, who)
+    || ((!letter.isConfidential || isManagerRole(who)) && [letter.respDept, ...(letter.copyTo ?? [])].some(unit => !!unit && sameUnit(unit, who?.dept))));
+
 /* ── Checking a save ──────────────────────────────────────────────────── */
 
 export interface LetterWriter { who: LetterPerson; covering?: LetterPerson[]; /** UTC, yyyy-mm-dd hh:mm */ now: string; today: string }
@@ -79,11 +92,13 @@ export function letterSave(stored: Letter | null, next: Letter, writer: LetterWr
   if (!stored) {
     if (!handlesLetters(who)) return no('Only Administration can add a letter.', 403);
     const incoming = next.direction === 'Incoming';
+    if (incoming && next.instruction && !mayInstruct(who)) return no('Only the General Manager or the Administration manager writes the instruction.', 403);
+    const asked = incoming && next.instruction ? { instructionBy: by.userName, instructionAt: now } : { instruction: undefined, instructionBy: undefined, instructionAt: undefined };
     const status = (incoming ? ['New', 'Received', 'Draft'] : ['Draft', 'Pending Manager Approval', 'Archived']).includes(next.status) ? next.status : incoming ? 'New' : 'Draft';
     return {
       action: 'Created',
       letter: {
-        ...next, status, rev: 1, direction: incoming ? 'Incoming' : 'Outgoing', createdBy: by.user, createdByName: by.userName, signatures: [],
+        ...next, ...asked, status, rev: 1, checkCode: undefined, delivery: undefined, direction: incoming ? 'Incoming' : 'Outgoing', createdBy: by.user, createdByName: by.userName, signatures: [],
         approvedBy: undefined, approvalDate: undefined, sentDate: undefined, submittedAt: status === 'Pending Manager Approval' ? now : undefined,
         comments: comments(newOnes(next.comments, [])), auditTrail: trail(newOnes(next.auditTrail, [])),
       },
@@ -91,6 +106,11 @@ export function letterSave(stored: Letter | null, next: Letter, writer: LetterWr
   }
 
   const decides = decidesLetter(stored, who, covering);
+  const told = !handlesLetters(who) && !decides && sentToMe(stored, who);
+  if (told) {
+    const words = comments(newOnes(next.comments, stored.comments));
+    return words.length ? { action: null, letter: { ...stored, comments: [...(stored.comments ?? []), ...words], rev: Number(stored.rev || 0) + 1 } } : no('Only Administration can change this letter. Write your answer under it.', 403);
+  }
   if (!handlesLetters(who) && !decides) return no('Only Administration or the approver can change this letter.', 403);
   if (Number(next.rev || 0) !== Number(stored.rev || 0)) return no('Somebody else changed this letter first. The latest version is now shown; please make your change again.', 409);
 
@@ -101,6 +121,7 @@ export function letterSave(stored: Letter | null, next: Letter, writer: LetterWr
   const letter: Letter = {
     ...next, id: stored.id, letterNo: stored.letterNo, issuedNo: stored.issuedNo, direction: stored.direction, createdBy: stored.createdBy, createdByName: stored.createdByName,
     signatures: stored.signatures ?? [], approvedBy: stored.approvedBy, approvalDate: stored.approvalDate, sentDate: stored.sentDate, submittedAt: stored.submittedAt,
+    checkCode: stored.checkCode, instructionBy: stored.instructionBy, instructionAt: stored.instructionAt, delivery: stored.delivery,
     comments: [...(stored.comments ?? []), ...comments(newOnes(next.comments, stored.comments))], rev: Number(stored.rev || 0) + 1,
   };
   const borrowed = decides && !mayDecideLetter(stored, who) ? covering.find(person => !wroteLetter(stored, person) && mayDecideLetter(stored, person)) : undefined;
@@ -108,6 +129,11 @@ export function letterSave(stored: Letter | null, next: Letter, writer: LetterWr
 
   if (incoming) {
     if (signing) return no('An incoming letter is not signed here.', 409);
+    if (text(next.instruction) !== text(stored.instruction)) {
+      if (!mayInstruct(who)) return no('Only the General Manager or the Administration manager writes the instruction.', 403);
+      Object.assign(letter, { instructionBy: by.userName, instructionAt: now });
+      action = 'Instructed';
+    }
     if (moved && letterStage(stored) === 'closed' && !isManagerRole(who)) return no('This letter is closed. A manager can open it again.', 403);
     if (moved && DISPATCHED.includes(next.status)) letter.sentDate = today;
     if (moved) action = next.status;
@@ -117,6 +143,14 @@ export function letterSave(stored: Letter | null, next: Letter, writer: LetterWr
     if (!handlesLetters(who) && differs(stored, letter, CONTENT)) return no('Only Administration can change the text of this letter.', 403);
     if (stage === 'review' && stored.managerAssignedTo && text(next.managerAssignedTo) !== text(stored.managerAssignedTo) && next.status !== 'Draft' && !decides) return no('Only the approver can pass this letter to somebody else.', 403);
     if (text(next.archivedAt) && !text(stored.archivedAt) && ['review', 'sign', 'ready'].includes(stage) && !DISPATCHED.includes(next.status)) return no('This letter is still being approved or sent. It stays in the list until that is done.', 409);
+
+    if (text(next.delivery) !== text(stored.delivery)) {
+      if (!handlesLetters(who)) return no('Only Administration records that a letter was received.', 403);
+      if (stage !== 'sent') return no('A letter is received after it is sent.', 409);
+      if (!next.delivery?.receivedBy || !next.delivery.date) return no('Write who received the letter and when.', 400);
+      letter.delivery = { ...next.delivery, by: by.userName, at: now };
+      action = 'Received';
+    }
 
     const to = next.status;
     if (moved || signing) {
@@ -131,7 +165,7 @@ export function letterSave(stored: Letter | null, next: Letter, writer: LetterWr
         if (stage === 'review') Object.assign(letter, { approvedBy: by.userName, approvalDate: today });
         if (signing) {
           const drawn = next.signatures[next.signatures.length - 1];
-          const signature: DigitalSignature = { ...drawn, userId: by.user, userName: by.userName, userRole: String(who.role || ''), signedAt: now };
+          const signature: DigitalSignature = { id: drawn.id, dataUrl: '', userId: by.user, userName: by.userName, userRole: String(who.role || ''), signedAt: now };
           letter.signatures = [signature];
         }
         action = signing ? 'Signed' : 'Approved';
@@ -159,6 +193,12 @@ export function letterSave(stored: Letter | null, next: Letter, writer: LetterWr
 const REFUSALS_AR: [RegExp, string][] = [
   [/^Somebody else changed/, 'غيّر شخص آخر هذا الخطاب قبلك. تظهر الآن أحدث نسخة؛ أعد إدخال تغييرك.'],
   [/^Only Administration can add/, 'الإدارة وحدها تضيف الخطابات.'],
+  [/^Only the General Manager or the Administration manager/, 'المدير العام أو مدير الإدارة فقط يكتب التوجيه.'],
+  [/^Only Administration records/, 'الإدارة وحدها تسجّل استلام الخطاب.'],
+  [/^A letter is received after/, 'يُسجَّل الاستلام بعد إرسال الخطاب.'],
+  [/^Write who received/, 'اكتب من استلم الخطاب ومتى.'],
+  [/^Human Resources has no salary/, 'لا يوجد راتب مسجل لهذا الموظف في الموارد البشرية. أعد الخطاب للتصحيح.'],
+  [/^Only Administration can change this letter/, 'الإدارة وحدها تغيّر هذا الخطاب. اكتب ردك أسفله.'],
   [/^Only Administration or the approver/, 'الإدارة أو المعتمِد فقط يمكنهما تغيير هذا الخطاب.'],
   [/^An incoming letter is not signed/, 'الخطاب الوارد لا يُوقّع هنا.'],
   [/^This letter is closed/, 'هذا الخطاب مغلق. يمكن للمدير إعادة فتحه.'],
