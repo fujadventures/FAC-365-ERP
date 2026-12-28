@@ -193,19 +193,39 @@ The owner approved 3 images. This replaces the order decided earlier the same da
 
 ## The General Manager's Home (28 December 2026)
 
-The owner approved 2 pictures (computer and phone). Only the organisation accounts see it; department managers and unit heads keep their Home.
+The owner refused the first version, a table of departments, and approved 3 pictures with cards and a different graph for each department. Only the organisation accounts see it; department managers and unit heads keep their Home.
 
 | Part | Where it comes from |
 |---|---|
-| Headline and note | The figures below it; written by rule, no AI |
-| 8 figures: visitors, sites open, rangers on duty, missions, incidents, events in 7 days, budget, cash | Destinations, Exploration, Events, `approvedMoney` and the finance ledger |
-| Needs you now | Serious incidents, late teams, events of the week without a permit, then the reader's own approvals |
-| Out in the field, Next 7 days | Teams, rangers on duty, running events; the dates of every department without the daily work of one desk |
-| Every department | The same builders as the department dashboards (`deptData`), so the figures cannot differ |
+| Red bar | Serious incidents, late teams, events of the week without a permit; **Review** lists them |
+| Olive card, Needs your decision, Quick actions | The reader's own approvals, the departments by state, six figures of now |
+| Department status | One card a department, from the same builders as the department dashboards (`deptData`), so the figures cannot differ. A click opens it under its row: a larger graph, two more graphs, and Now, Problem, Next, Waits for a decision |
+| Happening now | Today's visitors, incidents and teams with their own hour, and the ERP's change log |
+| Centre figures and seven charts | Destinations, Exploration, Events, `approvedMoney`, the finance ledger, projects |
+| Next 7 days (menu), Download | The dates of every department; Excel or PDF |
 | Requests, budget and orders | The Home of before, closed under **Show**; nothing was removed |
 
-- Code: `src/lib/dept-dash/centre.ts` (pure rules), `centre-source.ts` (reads), `/api/dashboard/centre`, `src/components/ui/CentreToday.tsx`. If the route fails, the older Home is shown.
+| Department | Graph | Records |
+|---|---|---|
+| Destinations | Visitors by the hour, today and last week | visitor counts and the time each was entered |
+| Events | Steps of the next event | milestones and permits |
+| Exploration | Way to the next check-in | teams that are out |
+| Marketing | Funnel | leads of this year |
+| Assets | Gauge | equipment checks of this month; the line is the part of the month that has passed |
+| Finance | Ring | approved budget and spending |
+| People | Figures of people | attendance today |
+| Training | Squares of places | the next course and its enrolments |
+| Permits | Dots by type | permits issued this year |
+| Projects | Time bars | start, end and progress; amber when the work is 15 points behind the time |
+| IT | Line | tickets open on each of 14 days |
+| Admin | Split bar | letters sent and received this month |
+| Strategy | Squares | initiatives on track |
+
+- Code: `src/lib/dept-dash/centre.ts` (rules), `centre-graphs.ts` (graphs), `centre-feed.ts` (today), `centre-csv.ts`, `centre-source.ts` (reads), `/api/dashboard/centre`, `src/components/ui/CentreToday.tsx`, `CentreGraphs.tsx`. If the route fails, the older Home is shown.
 - States: **Act now** (serious incident, late team, missing permit, system down), **Watch** (an alert, a late date, overspent budget), **No data yet** (no figures at all) or **No new data** (nobody of the department saved anything for more than 3 days), **On track**.
-- A figure nobody entered is "—" with the reason, never 0. The picture had a visitor target and a budget plan for the day; the ERP keeps neither, so the page shows the same weekday last week and the share of the year that has passed.
-- The kind of a leave is not shown in the department lines.
+- A graph without records says what to enter, with a button to that page. A figure nobody entered is "—", never 0. A day without a count is a gap in the line.
+- The pictures had a goal for the checks and a budget plan for the day. The ERP keeps neither, so the lines show the part of the month and of the year that has passed.
+- Happening now never gives names of employees, details or the kind of a leave: only the page, the kind of change, the department and the time. The page reads everything again every 5 minutes.
+- "Send message" in the picture is **Official letter**, the page the ERP has.
+- Arcs are drawn from points, not turned with `transform`, because the page takes transforms away for readers who asked for less motion.
 - Fixed on the way: an event plan "Not Submitted" was counted as waiting for approval on the Events dashboard.

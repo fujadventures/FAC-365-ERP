@@ -13,16 +13,22 @@ export function cashLedgerIds(db: SqlJsDatabase): Set<string> {
   const banks = rows<Raw>(db, 'bank_accounts');
   return new Set(postingLedgers(db).filter(ledger => ledger.type === 'Asset' && (ledger.code === GL_DEFAULTS.cash || banks.some(bank => holdsLedger(bank, ledger)))).map(ledger => ledger.id));
 }
-export function cashBalance(db: SqlJsDatabase, day: string): number {
+export interface CashMoves { opening: number; /** One row an entry. Money moved between two own accounts is neither in nor out. */ moves: { date: string; in: number; out: number }[] }
+export function cashMoves(db: SqlJsDatabase): CashMoves {
   const ids = cashLedgerIds(db);
-  let cash = postingLedgers(db).filter(ledger => ids.has(ledger.id)).reduce((sum, ledger) => sum + num(ledger.openingBalance), 0);
+  const moves: CashMoves['moves'] = [];
   for (const entry of rows<Raw>(db, 'journal_entries')) {
-    if (entry.status !== 'Posted' || str(entry.date) > day) continue;
+    if (entry.status !== 'Posted') continue;
     let lines: Raw[] = [];
     try { lines = JSON.parse(str(entry.lines)); } catch { continue; }
-    for (const line of lines) if (ids.has(str(line.accountId))) cash += num(line.debit) - num(line.credit);
+    const net = lines.reduce((sum, line) => (ids.has(str(line.accountId)) ? sum + num(line.debit) - num(line.credit) : sum), 0);
+    if (net) moves.push({ date: str(entry.date), in: Math.max(0, net), out: Math.max(0, -net) });
   }
-  return Math.round(cash * 100) / 100;
+  return { opening: postingLedgers(db).filter(ledger => ids.has(ledger.id)).reduce((sum, ledger) => sum + num(ledger.openingBalance), 0), moves };
+}
+export function cashBalance(db: SqlJsDatabase, day: string): number {
+  const { opening, moves } = cashMoves(db);
+  return Math.round(moves.filter(move => move.date <= day).reduce((cash, move) => cash + move.in - move.out, opening) * 100) / 100;
 }
 
 export interface CashPosition { /** null when no bank account is recorded. */ cash: number | null; banks: number; /** Bank accounts whose money is not in the ledger yet. */ unlinked: number }

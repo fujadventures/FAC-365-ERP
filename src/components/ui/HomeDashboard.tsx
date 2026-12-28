@@ -6,8 +6,9 @@ import type { HomeData } from '@/lib/home-dashboard';
 import { navigateTo } from '@/lib/erp-routes';
 import { CALENDARS, canOpen } from '@/lib/can-open';
 import { DEPT_HOME } from './DeptHome';
-import { ICONS } from './DeptParts';
+import { HeadMenu, Icon as PartIcon, ICONS, type IconName } from './DeptParts';
 import CentreToday from './CentreToday';
+import { centreCsv } from '@/lib/dept-dash/centre-csv';
 import type { CentreData } from '@/lib/dept-dash/centre';
 import DecisionDialog, { RESULT_AR, type Deciding } from './DecisionDialog';
 import { keepNames } from '@/i18n/sentence-case';
@@ -192,6 +193,11 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
     ...(calendarGo ? [{ en: 'Calendar', ar: 'التقويم', go: calendarGo, icon: I.cal }] : []),
     ...(myUnit ? DEPT_HOME[myUnit].actions.map(a => ({ en: a.label.en, ar: a.label.ar, go: a.go, icon: ICONS[a.icon] })) : []),
   ].filter((q, i, all) => canOpen(currentUser, q.go) && all.findIndex(x => x.go === q.go) === i).slice(0, 6);
+  /* On the centre page the actions of the whole centre; the older ones stay below, under Show. */
+  const centreQuick = ([
+    [t('Approvals', 'الاعتمادات'), 'ticket', 'approvals-inbox'], [t('Incidents', 'الحوادث'), 'alert', '/destination/incidents'], [t('Events', 'الفعاليات'), 'cal', '/events/all'],
+    [t('Budget', 'الميزانية'), 'cash', 'budget-management'], [t('Official letter', 'خطاب رسمي'), 'mail', '/administration/outgoing'], [t('Reports', 'التقارير'), 'chart', 'reports'],
+  ] as [string, IconName, string][]).filter(q => canOpen(currentUser, q[2])).map(([label, icon, to]) => ({ label, icon, run: () => go(to) }));
   const toTable = (f: ReqGroup | 'late' | null) => { setFilter(f); document.getElementById('home-oldest')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
   // Departments at a glance: open / overdue requests per unit + budget.
@@ -227,11 +233,14 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
     return Array.from({ length: 21 }, (_, i) => { const d = new Date(s0); d.setDate(s0.getDate() + i); const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return { d, iso, mark: marks.get(iso), today: d.toDateString() === now.toDateString(), past: d < now && d.toDateString() !== now.toDateString() }; });
   })();
 
+  const save = (text: string, name: string) => {
+    const blob = new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}-${now.toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  };
   const exportCsv = () => {
     const head = ['Reference', 'Request', 'With', 'Status', 'Last action'];
     const lines = v.items.map(r => [r.id, clean(r.title), holderOf(r), stLabel(reqGroup(r)), fmtAge(lastTouch(r), now, false)].map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(','));
-    const blob = new Blob(['\ufeff' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `open-requests-${now.toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
+    save([head.join(','), ...lines].join('\n'), 'open-requests');
   };
 
   const totalOpen = v.open.length;
@@ -259,14 +268,25 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
         <header className="h-head g-head">
           <div>
             <h1>{t('Fujairah Adventures today', 'الفجيرة للمغامرات اليوم')}</h1>
-            <p className="h-sub">{dateLine}{centre && <> · {t(`Updated ${clock}`, `آخر تحديث ${clock}`)} · <button type="button" className="h-link" onClick={refresh}>{t('Refresh', 'تحديث')}</button></>}</p>
+            <p className="h-sub">{dateLine}{centre && <> · {t(`Updated ${clock}`, `آخر تحديث ${clock}`)}</>}</p>
+          </div>
+          <div className="h-ctl" role="toolbar" aria-label={t('Dashboard actions', 'إجراءات لوحة المتابعة')}>
+            {centre && <HeadMenu icon="cal" text={t('Next 7 days', 'الأيام السبعة القادمة')}>{close => (
+              centre.week.length === 0 ? <p className="h-mute">{t('No date in the next 7 days.', 'لا مواعيد في الأيام السبعة القادمة.')}</p>
+                : <div className="h-get g-days">{centre.week.map(x => <button type="button" key={x.key} disabled={!x.go} onClick={() => { close(); go(x.go!); }}><b className={x.tone === 'red' ? 'h-red' : ''}>{ar ? x.title.ar : x.title.en}</b><em>{ar ? x.meta.ar : x.meta.en}</em></button>)}</div>
+            )}</HeadMenu>}
+            {centre && <HeadMenu icon="download" text={t('Download', 'تنزيل')}>{close => <div className="h-get">
+              <button type="button" onClick={() => { close(); save(centreCsv(centre, ar), 'fujairah-adventures-today'); }}><b>Excel</b><em>{t('All figures as a table', 'كل الأرقام في جدول')}</em></button>
+              <button type="button" onClick={() => { close(); window.print(); }}><b>PDF</b><em>{t('This page as you see it', 'هذه الصفحة كما تراها')}</em></button>
+            </div>}</HeadMenu>}
+            <button type="button" className="h-btn h-sq" aria-label={t('Refresh', 'تحديث')} title={t('Refresh', 'تحديث')} onClick={refresh}><PartIcon name="refresh" /></button>
           </div>
         </header>
       )}
       {head && !centre && <p className="h-mute" role="status">{t('Loading the departments…', 'جارٍ تحميل الوحدات…')}</p>}
       {top && centreError && <p className="h-err" role="alert">{t(`The figures could not be updated. These are from ${clock}.`, `تعذّر تحديث الأرقام. هذه من ${clock}.`)} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
       {top && work.error && <p className="h-err" role="alert">{work.error} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
-      {top && <CentreToday data={centre} ar={ar} go={go} waiting={known ? lines : null} said={answered} onAll={canOpen(currentUser, 'approvals-inbox') ? () => go('approvals-inbox') : undefined} />}
+      {top && <CentreToday data={centre} ar={ar} go={go} waiting={known ? lines : null} said={answered} quick={centreQuick} calendar={calendarGo && canOpen(currentUser, calendarGo) ? () => go(calendarGo) : undefined} onAll={canOpen(currentUser, 'approvals-inbox') ? () => go('approvals-inbox') : undefined} />}
       {top && (
         <article className="h-card h-bare"><header className="h-nh"><h2>{t('Requests, budget and orders', 'الطلبات والميزانية والأوامر')}</h2>
           {v.late.length > 0 && <span className="h-pill h-redp g-late">{t(`${v.late.length} overdue`, `${v.late.length} متأخر`)}</span>}

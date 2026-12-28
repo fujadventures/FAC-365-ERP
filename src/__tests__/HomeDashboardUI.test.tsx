@@ -64,9 +64,9 @@ describe('HomeDashboard', () => {
 
   describe('for the General Manager', () => {
     const L = (en: string) => ({ en, ar: en });
-    const unit = (id: string, state: string, pill: string) => ({ id, name: L(id), state, pill: L(pill), line: L(`${id} line`), go: `/${id}`, figures: [{ value: '3', label: L('Open') }], now: [], late: [{ key: 'l', tone: 'red', title: L('Late thing'), meta: L('26 Dec') }], lateCount: 7, next: [], waits: [], waitCount: 0, last: '2026-12-18' });
+    const unit = (id: string, state: string, pill: string) => ({ id, name: L(id), state, pill: L(pill), line: L(`${id} line`), go: `/${id}`, figures: [{ value: '3', label: L('Open') }], graph: { kind: 'none', add: L(`Enter ${id}`), go: `/${id}/add` }, panels: [], lastAt: '2026-12-18T08:00:00Z', now: [], late: [{ key: 'l', tone: 'red', title: L('Late thing'), meta: L('26 Dec') }], lateCount: 7, next: [], waits: [], waitCount: 0, last: '2026-12-18' });
     const centre = {
-      at: '2026-12-19T09:00:00Z', today: '2026-12-19', headline: L('5 of 6 sites are open.'), note: L('Note.'), main: null, field: [], week: Array.from({ length: 6 }, (_, i) => ({ key: `w${i}`, tone: 'gry', title: L(`Date ${i}`), meta: L('x') })),
+      at: '2026-12-19T09:00:00Z', today: '2026-12-19', headline: L('5 of 6 sites are open.'), chips: [{ key: 'visitors', value: null, label: L('visitors') }], kpis: {}, names: [], feed: [], deadlines: [], charts: Object.fromEntries(['visitors', 'bySite', 'heat', 'cash', 'budgets', 'projects', 'incidents'].map(key => [key, { kind: 'none', add: L(`Add ${key}`), go: '/finance' }])), week: Array.from({ length: 6 }, (_, i) => ({ key: `w${i}`, tone: 'gry', title: L(`Date ${i}`), meta: L('x') })),
       urgent: [{ key: 'u', tone: 'red', title: L('Medical'), meta: L('since 10:00'), go: '/destination/incidents' }], figures: [{ key: 'visitors', label: L('Visitors today'), value: null, meta: L('Not entered today'), color: '#005172', go: '/destination/sites' }],
       depts: [unit('it', 'act', 'Act now'), unit('hr', 'ok', 'On track')],
     };
@@ -77,7 +77,7 @@ describe('HomeDashboard', () => {
       await waitFor(() => expect(screen.getByText('5 of 6 sites are open.')).toBeTruthy());
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Fujairah Adventures today');
       expect(screen.getByText('Not entered today').closest('button')!.textContent).toContain('—');
-      await waitFor(() => expect(screen.getByText('3 open')).toBeTruthy());
+      await waitFor(() => expect(screen.getByText('2 open')).toBeTruthy());
       expect(screen.queryByText('Open work runway')).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Show' }));
       expect(screen.getByText('Open work runway')).toBeTruthy();
@@ -85,15 +85,22 @@ describe('HomeDashboard', () => {
     });
     it('filters the departments and opens one in place', async () => {
       render(<HomeDashboard canSeeCentre />);
-      const table = await screen.findByRole('table', { name: 'Departments today' });
-      fireEvent.click(within(table).getByRole('button', { name: 'More: it' }));
-      expect(within(table).getByText('Late (7)')).toBeTruthy();
-      expect(within(table).getByText('Last entry by the department: 18 Dec')).toBeTruthy();
+      const it = await screen.findByRole('button', { name: 'IT, Act now' });
+      fireEvent.click(it);
+      const box = screen.getByRole('region', { name: 'it' });
+      expect(within(box).getByText('Problem (7)')).toBeTruthy();
+      expect(within(box).getByText('Last entry 18 Dec')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'On track 1' }));
-      expect(within(table).queryByText('it line')).toBeNull();
-      expect(within(table).getByText('hr line')).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Show all 6' }));
+      expect(screen.queryByText('it line')).toBeNull();
+      expect(screen.getByRole('button', { name: 'People, On track' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Next 7 days' }));
       expect(screen.getByText('Date 5')).toBeTruthy();
+    });
+    it('a missing graph says what to enter and its button does not open the card', async () => {
+      render(<HomeDashboard canSeeCentre />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Open: Enter it' }));
+      expect(screen.queryByRole('region', { name: 'it' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Open: Add cash' })).toBeTruthy();
     });
   });
 });

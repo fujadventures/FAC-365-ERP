@@ -13,6 +13,9 @@ vi.mock('@/lib/user-auth', async load => ({ ...await load<object>(), listResolve
 import { GET } from '@/app/api/dashboard/centre/route';
 import { getDb } from '@/lib/db';
 import { centreOf, type CentreSource } from '@/lib/dept-dash/centre';
+import { missing, NO_ROWS } from '@/lib/dept-dash/centre-graphs';
+import { centreCsv } from '@/lib/dept-dash/centre-csv';
+import { layout } from '@/components/ui/CentreToday';
 import { L, type DeptData } from '@/lib/dept-dash/core';
 import { DEPT_DASHBOARDS } from '@/lib/dept-dash/registry';
 
@@ -21,7 +24,7 @@ const dept = (id: string, more: Partial<DeptData> = {}): DeptData => ({ dept: id
 const source = (more: Partial<CentreSource> = {}): CentreSource => ({
   today, now, depts: Object.fromEntries(Object.keys(DEPT_DASHBOARDS).map(id => [id, dept(id)])),
   destination: { sites: [], counts: [], warnings: [], incidents: [], shifts: [], inspections: [] },
-  missions: [], teams: [], fieldIncidents: [], events: [], permits: [], budget: { approved: 0, spent: 0 }, cash: { now: null, before: 0, banks: 0 }, lastEntry: {}, ...more,
+  missions: [], teams: [], fieldIncidents: [], events: [], permits: [], budget: { approved: 0, spent: 0 }, cash: { now: null, before: 0, banks: 0 }, lastEntry: {}, rows: NO_ROWS, log: [], ...more,
 });
 const figure = (data: ReturnType<typeof centreOf>, key: string) => data.figures.find(f => f.key === key)!;
 const line = (data: ReturnType<typeof centreOf>, id: string) => data.depts.find(d => d.id === id)!;
@@ -99,6 +102,95 @@ describe('the whole centre today', () => {
     const data = centreOf(source({ budget: { approved: 12e6, spent: 7.3e6 }, cash: { now: 1.84e6, before: 1.96e6, banks: 2 } }));
     expect(figure(data, 'budget')).toMatchObject({ value: '61%', meta: { en: 'AED 7.3M of 12.0M. 99% of the year has passed' } });
     expect(figure(data, 'cash')).toMatchObject({ value: '1.8M', change: { text: { en: '▼ AED 120K on a week ago' }, good: false } });
+  });
+});
+
+describe('the graphs of the centre', () => {
+  const graph = (data: ReturnType<typeof centreOf>, id: string) => line(data, id).graph as any;
+  it('says what to enter when there are no records, for every department and chart', () => {
+    const data = centreOf(source());
+    expect(data.depts.every(d => d.graph.kind === 'none' && d.graph.add.en && d.graph.add.ar && d.graph.go.startsWith('/'))).toBe(true);
+    expect(Object.values(data.charts).every(missing)).toBe(true);
+    expect(data.kpis).toEqual({});
+    expect(data.chips.every(c => c.value === null)).toBe(true);
+    expect(data.feed).toEqual([]);
+  });
+  it('adds the visitors up by the hour they were entered, and leaves a day without a count empty', () => {
+    const counts = [
+      { id: 'C1', destId: 'S2', date: today, in: 30, out: 0, at: '2026-12-28T05:10:00Z' }, { id: 'C2', destId: 'S3', date: today, in: 70, out: 0, at: '2026-12-28T10:10:00Z' },
+      { id: 'C3', destId: 'S2', date: '2026-12-21', in: 50, out: 0, at: '2026-12-21T06:00:00Z' }, { id: 'C4', destId: 'S2', date: '2025-12-29', in: 80, out: 0 },
+      // Written the next morning for the day before: it counts for the day, but its hour is not known.
+      { id: 'C5', destId: 'S2', date: '2026-12-27', in: 40, out: 0, at: '2026-12-28T05:00:00Z' },
+    ];
+    const data = centreOf(source({ destination: { sites, counts, warnings: [], incidents: [], shifts: [], inspections: [] } })), g = graph(data, 'destination');
+    // 08:00 to now (15:10): 30 after nine, 100 after two in the afternoon.
+    expect(g).toMatchObject({ kind: 'day', from: '08:00', to: '18:00', now: [0, 0, 30, 30, 30, 30, 30, 100, 100] });
+    expect(g.before.at(-1)).toBe(50);
+    const { visitors, bySite, heat } = data.charts as any;
+    expect(visitors.days.at(-1)).toMatchObject({ value: 100, before: 80 });
+    expect(visitors.days.at(-2).value).toBe(40);
+    expect(visitors.days.at(-3).value).toBeNull();
+    expect(visitors.hours.reduce((sum: number, h: any) => sum + h.value, 0)).toBe(100);
+    expect(bySite.map((p: any) => p.value)).toEqual([70, 30]);
+    expect(heat.rows[6].cells.every((v: number) => v === 0)).toBe(true);
+    expect(Math.max(...heat.rows[0].cells)).toBe(1);
+    expect(data.feed.map(f => [f.at, f.title.en])).toEqual([['14:10', '70 visitors came in, Beach'], ['09:10', '30 visitors came in, Via ferrata']]);
+  });
+  it('draws each department from its own records', () => {
+    const hr = dept('hr', { kpis: [{ key: 'emp', label: L('E', 'E'), value: 23, meta: L('', ''), color: '' }, { key: 'present', label: L('P', 'P'), value: 21, meta: L('', ''), color: '' }] });
+    const data = centreOf(source({
+      depts: { ...source().depts, hr },
+      events: [{ id: 'E1', title: 'Winter race', startDate: '2026-12-30' }], permits: [{ eventId: 'E1', permitType: 'Police', approvalStatus: 'Applied' }],
+      teams: [{ id: 'T1', status: 'Out', missionName: 'Cave survey', people: 5, checkEvery: 2, lastAt: '2026-12-28T10:10:00Z' }],
+      rows: { ...NO_ROWS,
+        milestones: [{ eventId: 'E1', title: 'Venue', dueDate: '2026-12-01', status: 'Completed' }, { eventId: 'E1', title: 'Kit', dueDate: '2026-12-20', status: 'Pending' }],
+        leads: [{ createdAt: '2026-05-01', status: 'New' }, { createdAt: '2026-05-01', status: 'Proposal' }, { createdAt: '2026-05-01', status: 'Closed Won' }, { createdAt: '2025-05-01', status: 'New' }],
+        checks: [{ date: '2026-12-02', status: 'Passed' }, { date: '2026-12-29', status: 'Scheduled' }],
+        sessions: [{ id: 'B1', courseName: 'Rope', startDate: '2027-01-05', capacity: 15, status: 'Planned' }], seats: [{ batchId: 'B1', status: 'Enrolled' }, { batchId: 'B1', status: 'Waitlisted' }],
+        projects: [{ id: 'P1', name: 'Trail signs', status: 'Active', startDate: '2026-12-18', endDate: '2027-01-07', progress: 10 }],
+        tickets: [{ createdDate: '2026-12-20', status: 'Open' }, { createdDate: '2026-12-01', status: 'Closed', closedDate: '2026-12-27' }, { createdDate: '2026-12-01', status: 'Closed' }],
+        letters: [{ date: '2026-12-05', status: 'Sent' }, { date: '2026-12-06', status: 'Received', direction: 'Incoming' }, { date: '2026-12-06', status: 'Draft' }],
+      },
+    }));
+    expect(graph(data, 'events').steps.map((s: any) => s.state)).toEqual(['done', 'late', 'late']);
+    expect(graph(data, 'exploration').rows[0]).toMatchObject({ at: 50, late: false, note: { en: 'Check-in 16:10' } });
+    expect(graph(data, 'marketing').rows.map((r: any) => r.value)).toEqual([3, 2, 2, 1]);
+    expect(graph(data, 'assets')).toMatchObject({ kind: 'gauge', pct: 50, tick: 90, tone: 'amb' });
+    expect(graph(data, 'hr')).toMatchObject({ kind: 'people', all: 23, on: 21 });
+    expect(graph(data, 'training')).toMatchObject({ kind: 'squares', all: 15, on: 1 });
+    // Half the time has passed and a tenth of the work is done.
+    expect(graph(data, 'projects').rows[0]).toMatchObject({ late: true, done: 10 });
+    expect(graph(data, 'it').values.slice(-3)).toEqual([2, 1, 1]);
+    expect(graph(data, 'administration').parts.map((p: any) => p.value)).toEqual([1, 1]);
+  });
+  it('shows money by month, and the budget beside the part of the year that has passed', () => {
+    const budget = { approved: 100, spent: 120, committed: 0, status: 'over', go: '/finance/budget' } as any;
+    const data = centreOf(source({ depts: { ...source().depts, events: dept('events', { budget }) }, cash: { now: 70, before: 100, banks: 1 }, rows: { ...NO_ROWS, opening: 50, moves: [{ date: '2026-11-03', in: 50, out: 0 }, { date: '2026-12-24', in: 0, out: 30 }] } }));
+    expect((data.charts.cash as any).slice(-2)).toMatchObject([{ in: 50, out: 0 }, { in: 0, out: 30 }]);
+    expect(data.kpis.cash!.at(0)).toBe(100);
+    expect(data.kpis.cash!.at(-1)).toBe(70);
+    expect(data.charts.budgets).toMatchObject({ passed: 99, rows: [{ id: 'events', pct: 120, tone: 'red' }] });
+  });
+  it('tells today from the log without names, details or system work, and groups the same work', () => {
+    const row = (id: string, module: string, action: string, date: string) => ({ id, module, action, date });
+    const data = centreOf(source({ log: [
+      row('1', 'hr', 'hr.leave.update', '2026-12-28T06:00:00Z'), row('2', 'HR', 'hr.leave.update', '2026-12-28T06:10:00Z'), row('3', 'auth.mfa', 'login', '2026-12-28T06:00:00Z'), row('4', 'destination-sites', 'count', '2026-12-28T06:00:00Z'),
+      row('5', 'projects-milestones', 'create', '2026-12-28T07:00:00Z'), row('6', 'it', 'approve', '2026-12-27T07:00:00Z'), row('7', 'services-permits', 'issue', '2026-12-27T21:00:00Z'),
+    ] }));
+    expect(data.feed.map(f => `${f.at} ${f.dept} ${f.title.en}`)).toEqual(['11:00 projects Milestones: added', '10:10 hr Leave: updated, 2 times', '01:00 services Permits: added']);
+  });
+  it('fills every row of cards, whatever the number in each state', () => {
+    for (let act = 0; act <= 13; act++) for (let watch = 0; watch <= 13 - act; watch++) {
+      const wide = layout(Array.from({ length: 13 }, (_, i) => ({ state: i < act ? 'act' : i < act + watch ? 'watch' : 'ok' })) as any);
+      let row = 0;
+      for (const w of wide) { row += w; expect(row).toBeLessThanOrEqual(12); if (row === 12) row = 0; }
+      expect([wide.length, row]).toEqual([13, 0]);
+    }
+  });
+  it('gives the page as a table that Excel opens safely', () => {
+    const text = centreCsv(centreOf(source({ rows: { ...NO_ROWS, projects: [{ id: 'P1', name: '=1+1', status: 'Active', startDate: '2026-12-18', endDate: '2027-01-07' }] } })), false);
+    expect(text.split('\n')[1]).toBe('"Centre figures","Visitors today","","Not entered today"');
+    expect(text).toContain(`"'=1+1"`);
   });
 });
 

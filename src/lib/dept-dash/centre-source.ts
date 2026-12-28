@@ -1,11 +1,11 @@
 import type { Database as SqlJsDatabase } from 'sql.js';
 import { destinationRows } from '@/lib/destination-server';
 import { accountList, expRecords, type Account } from '@/lib/exploration-server';
-import { cashBalance, cashPosition } from '@/lib/finance-cash';
+import { cashBalance, cashMoves, cashPosition } from '@/lib/finance-cash';
 import { tableRows } from '@/lib/marketing-server';
 import { approvedMoney } from './budget';
 import { centreOf, shift, type CentreData } from './centre';
-import { str, type DeptCtx, type DeptData } from './core';
+import { str, type DeptCtx, type DeptData, type Row } from './core';
 import { addSources, dubaiDay, fiscalYearOf, readerOf } from './daily';
 import { deptData } from './monthly';
 import { periodKey, periodOf } from './period';
@@ -14,7 +14,7 @@ import { inUnit } from './work';
 
 const NOT_LIVE = /cancel+ed|rejected|archived|completed?|closed/i;
 
-/** The last day somebody of each department changed a record, from the two change logs. A department without a trace is left out. */
+/** The last time somebody of each department changed a record, from the two change logs. A department without a trace is left out. */
 export function lastEntries(db: SqlJsDatabase, accounts: Account[]): Record<string, string> {
   const last: Record<string, string> = {};
   const read = (sql: string) => { try { return db.exec(sql)[0]?.values || []; } catch { return []; } };
@@ -23,10 +23,15 @@ export function lastEntries(db: SqlJsDatabase, accounts: Account[]): Record<stri
     const who = accounts.find(account => [account.username, account.name].some(name => str(name).trim().toLowerCase() === str(actor).trim().toLowerCase()));
     const when = Date.parse(str(at));
     if (!who || !Number.isFinite(when)) continue;
-    const day = dubaiDay(new Date(when));
-    for (const dept of Object.keys(DEPT_DASHBOARDS)) if (inUnit(who.dept, dept) && (last[dept] || '') < day) last[dept] = day;
+    const time = new Date(when).toISOString();
+    for (const dept of Object.keys(DEPT_DASHBOARDS)) if (inUnit(who.dept, dept) && (last[dept] || '') < time) last[dept] = time;
   }
   return last;
+}
+
+/** What the ERP's log kept since yesterday; the page cuts it to today in Dubai. */
+function todaysLog(db: SqlJsDatabase, today: string): Row[] {
+  try { return db.exec('SELECT id, action, module, date FROM admin_audit_logs WHERE date >= ? ORDER BY date DESC LIMIT 500', [shift(today, -1)])[0]?.values.map(([id, action, module, date]) => ({ id, action, module, date })) || []; } catch { return []; }
 }
 
 /** Reads every department once for the General Manager. One that fails is shown as not available; the others stay. */
@@ -41,6 +46,7 @@ export async function centreNow(db: SqlJsDatabase, user: DeptCtx['user'], at = n
   const whole = ctx();
   addSources(db, 'centre', whole);
   const { cash, banks } = cashPosition(db, today);
+  const { opening, moves } = cashMoves(db);
   return centreOf({
     today, now: at.getTime(), depts,
     destination: destinationRows(db),
@@ -48,6 +54,10 @@ export async function centreNow(db: SqlJsDatabase, user: DeptCtx['user'], at = n
     events: tableRows(db, 'events').filter(event => !Number(event.softDeleted || 0) && !NOT_LIVE.test(str(event.status))), permits: tableRows(db, 'event_permits'),
     budget: approvedMoney(readerOf(db), whole, 'all'),
     cash: { now: cash, before: cash === null ? 0 : cashBalance(db, shift(today, -7)), banks },
-    lastEntry: lastEntries(db, await accountList()),
+    lastEntry: lastEntries(db, await accountList()), log: todaysLog(db, today),
+    rows: {
+      milestones: tableRows(db, 'event_milestones'), leads: tableRows(db, 'crm_leads'), checks: tableRows(db, 'asset_inspections'), sessions: tableRows(db, 'training_batches'), seats: tableRows(db, 'training_enrollments'),
+      licences: tableRows(db, 'permits'), projects: tableRows(db, 'projects'), tickets: tableRows(db, 'tickets'), letters: tableRows(db, 'admin_letters'), opening, moves,
+    },
   });
 }

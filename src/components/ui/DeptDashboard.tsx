@@ -375,7 +375,7 @@ const Two = ({ long, short }: { long: string; short: string }) => <><span classN
 type Opener = (to?: string) => (() => void) | undefined;
 const pagePath = (to: string) => (to.startsWith('/') ? to : modulePath(to as ModuleId));
 
-function PanelCard({ p, ar, go, opener }: { p: DeptPanel; ar: boolean; go: (to: string) => void; opener: Opener }) {
+export function PanelCard({ p, ar, go, opener }: { p: DeptPanel; ar: boolean; go: (to: string) => void; opener: Opener }) {
   const either = (x: string | L) => typeof x === 'string' ? x : ar ? x.ar : x.en;
   const tl = (x: L | null | undefined) => (x ? (ar ? x.ar : x.en) : '');
   const t = (en: string, a: string) => (ar ? a : en);

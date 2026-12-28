@@ -15,7 +15,8 @@ export type TvPanel =
   | { key: string; kind: 'list'; title: Words; empty: Words; items: { title: Words; meta: Words; color: string }[] };
 export interface TvData { dept: string; title: Words; at?: string; alert: Words | null; pages: { cards: TvCard[]; panels: TvPanel[] }[]; /** Names that the dashboard no longer has. */ missing: string[] }
 
-const SHOWN: Record<string, { cards: string[]; panels: string[] }> = {
+/** The cards and graphs of each department that name no person and no money. */
+export const SHOWN: Record<string, { cards: string[]; panels: string[] }> = {
   administration: { cards: ['letters', 'sign', 'meet', 'actions'], panels: ['letters-month', 'letter-status'] },
   assets: { cards: ['total', 'service', 'repair', 'store', 'util', 'wo'], panels: ['status', 'activity', 'count'] },
   destination: { cards: ['wo', 'warn'], panels: ['severity', 'visitors-month'] },
