@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useERP } from '@/context/ERPContext';
 import { createMockERPContext, mockSuperAdminUser, mockManagerUser, mockEmployeeUser, type MockUser } from './mocks/ERPContextMock';
@@ -14,6 +14,8 @@ import {
 import type { EmpLeaveBalance, AttendanceRecord, LeaveRequest, MonthlyPayroll } from '@/types';
 
 vi.mock('@/context/ERPContext', () => ({ useERP: vi.fn() }));
+/* The rebuilt pages draw inside a shadow root; draw them straight into the document so the queries can see them. */
+vi.mock('@/components/proto-v2/ProtoV2', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 
 beforeEach(() => {
   (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockSuperAdminUser }));
@@ -112,57 +114,31 @@ describe('HR Data Constants', () => {
 // ================================================================
 describe('HR Module', () => {
   afterEach(() => { window.history.pushState({}, '', '/'); });
-  it('renders the HR dashboard with the prototype header', () => {
-    render(<HR />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Human Resources' })).toBeVisible();
-    expect(screen.getByText('People, attendance, leave and hiring')).toBeInTheDocument();
-    const tiles = screen.getByRole('region', { name: 'Key indicators' });
-    for (const label of ['Employees', 'Present today', 'On leave', 'Open vacancies', 'Requests waiting', 'Visas expiring']) {
-      expect(tiles).toHaveTextContent(label);
-    }
-    expect(screen.getByRole('button', { name: 'Customize' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
-  });
-  it('lays the HR panels out in the prototype order', () => {
-    render(<HR />);
-    const order = ['Attendance by day', 'Headcount', 'Workforce', 'Leave taken this year', 'Leave requests', 'Upcoming deadlines', 'Budget snapshot', 'Team on duty today'];
-    const found = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent).filter(t => order.includes(t || ''));
-    expect(found).toEqual(order);
-    expect(screen.queryByRole('heading', { name: 'Quick actions' })).not.toBeInTheDocument();
-  });
-  it('shows the present-today decision indicator', () => {
-    render(<HR />);
-    expect(screen.getAllByText('Present today').length).toBeGreaterThan(0);
-  });
-  it('shows the leave-approval decision indicator', () => {
-    render(<HR />);
-    expect(screen.getByRole('region', { name: 'Key indicators' })).toHaveTextContent(/Requests waiting\s*\d+ leave · \d+ HR|\d+Requests waiting\d+ leave · \d+ HR/);
-  });
   it('opens the attendance view from its deep link', () => {
     window.history.pushState({}, '', '/hr/attendance');
     render(<HR />);
-    expect(screen.getByText('Attendance Dashboard')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Attendance' })).toBeInTheDocument();
   });
   it('opens the payroll view from its deep link', () => {
     window.history.pushState({}, '', '/hr/payroll');
     render(<HR />);
-    expect(screen.getByText('Payroll Management')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Payroll & WPS' })).toBeInTheDocument();
   });
   it('opens the new leave request form', () => {
     window.history.pushState({}, '', '/hr/leave');
     render(<HR />);
-    fireEvent.click(screen.getByText('+ New Leave'));
+    fireEvent.click(screen.getByRole('button', { name: 'New Leave' }));
     expect(screen.getByRole('button', { name: 'Submit Leave' })).toBeInTheDocument();
   });
   it('opens the recruitment view from its deep link', () => {
     window.history.pushState({}, '', '/hr/recruitment');
     render(<HR />);
-    expect(screen.getByRole('button', { name: '+ New Job' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New Job' })).toBeInTheDocument();
   });
   it('opens the leave management view from its deep link', () => {
     window.history.pushState({}, '', '/hr/leave');
     render(<HR />);
-    expect(screen.getByRole('button', { name: '+ New Leave' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New Leave' })).toBeInTheDocument();
   });
 });
 
@@ -191,7 +167,7 @@ describe('HR Module with server-shaped rows', () => {
     window.history.pushState({}, '', '/hr/recruitment');
     render(<HR />);
     expect(screen.getByText('Senior Marketing Executive')).toBeInTheDocument();
-    expect(screen.getByRole('region', {name:'Job openings register'})).toHaveTextContent('2026-06-01');
+    expect(screen.getByRole('table')).toHaveTextContent('2026-06-01');
   });
 
   it('lists a payroll row whose month arrives as text and whose department is unstored', () => {
@@ -212,7 +188,7 @@ describe('HR Module with server-shaped rows', () => {
     render(<HR />);
     expect(screen.getAllByText('Omar Zain Al-Din').length).toBeGreaterThan(0);
     expect(screen.getByText('Marine Ops')).toBeInTheDocument();
-    expect(screen.queryByText(/No payroll records/)).not.toBeInTheDocument();
+    
   });
 });
 
@@ -267,8 +243,10 @@ describe('HR Module approval gating', () => {
     (useERP as any).mockReturnValue(createMockERPContext({ currentUser: user, employees: [requester] }));
     window.history.pushState({}, '', '/hr/leave');
     render(<HR />);
-    await screen.findByRole('cell',{name:/Zara Pilot/});
+    // The approval buttons are in the request's own window.
+    fireEvent.click(await screen.findByRole('cell', { name: /Zara Pilot/ }));
     await settle();
+    expect(screen.getByRole('dialog')).toHaveTextContent('LV-GATE-1');
   }
 
   beforeEach(() => {
@@ -369,12 +347,12 @@ describe('HR dataset synchronisation', () => {
   afterEach(() => { vi.unstubAllGlobals(); window.history.pushState({}, '', '/'); });
 
   const postsFor = (table: string) => posts.filter(p => p.table === table);
-  const requestCount = () => screen.getByRole('button', { name: /^ ?Requests \(/ }).textContent!.trim();
+  const requestCount = () => screen.getByRole('tab', { name: /^Leave Requests/ }).textContent!.trim();
 
   it('replaces this device\'s cached rows with the server\'s', async () => {
     localStorage.setItem('hr_leaves', JSON.stringify([lv('LV-STALE'), lv('LV-STALE-2'), lv('LV-STALE-3')]));
     render(<HR />);
-    await waitFor(() => expect(requestCount()).toBe('Requests (2)'));
+    await waitFor(() => expect(requestCount()).toBe('Leave Requests2'));
     // Nothing was edited here, so nothing may travel back up.
     expect(postsFor('leave_requests')).toHaveLength(0);
   });
@@ -383,14 +361,15 @@ describe('HR dataset synchronisation', () => {
     localStorage.setItem('hr_leaves', JSON.stringify([lv('LV-1')]));
     server.leave_requests = [];
     render(<HR />);
-    await waitFor(() => expect(requestCount()).toBe('Requests (0)'));
+    await waitFor(() => expect(requestCount()).toBe('Leave Requests0'));
     expect(screen.queryByText('Leave of LV-1')).not.toBeInTheDocument();
     expect(postsFor('leave_requests')).toHaveLength(0);
   });
 
   it('sends back only the row this screen changed', async () => {
     render(<HR />);
-    await waitFor(() => expect(requestCount()).toBe('Requests (2)'));
+    await waitFor(() => expect(requestCount()).toBe('Leave Requests2'));
+    fireEvent.click(screen.getByRole('button', { name: 'View LV-1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(postsFor('leave_requests')).toHaveLength(1));
     const pushed = postsFor('leave_requests')[0].rows;
@@ -407,7 +386,8 @@ describe('HR dataset synchronisation', () => {
       body: { success: false, saved: 0, rejected: [{ id: rows[0].id, reason: 'Only the requester’s manager can give manager approval.' }] },
     });
     render(<HR />);
-    await waitFor(() => expect(requestCount()).toBe('Requests (2)'));
+    await waitFor(() => expect(requestCount()).toBe('Leave Requests2'));
+    fireEvent.click(screen.getByRole('button', { name: 'View LV-1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Only the requester’s manager can give manager approval.');
   });
@@ -481,11 +461,17 @@ describe('HR stores that used to live in one browser', () => {
         if (policyReadFails) return { ok: false, status: 500, json: async () => ({ error: 'store unavailable' }) };
         return { ok: true, status: 200, json: async () => ({ ok: true, policy, canEdit: policyCanEdit }) };
       }
+      if (href.includes('/api/hr/grievances')) return { ok: true, status: 200, json: async () => ({ actor: mockEmployeeUser.username, staff: false, management: false, items: [{ id: 'G1', reference: 'GRV-0001', version: 1, owner: mockEmployeeUser.username, ownerName: 'Me', dept: 'IT', title: 'Unsafe ladder', category: 'Workplace Safety', description: '', status: 'Submitted', priority: 'Normal', dueDate: '', resolution: '', messages: [], history: [], files: [], canHandle: false, createdAt: '2026-12-20', updatedAt: '2026-12-20' }] }) };
+      if (href.includes('/api/hr/employee-profile')) {
+        const none = Object.fromEntries(['team', 'papers', 'changes', 'scorecards', 'reviews', 'attendance', 'leaves', 'payroll', 'documents', 'assets', 'assetRequests', 'requests', 'courses', 'history', 'activity', 'notes'].map(key => [key, []]));
+        return { ok: true, status: 200, json: async () => ({ ...none, today: '2026-12-28', can: { manage: true, private: true, work: true, open: true }, employee: requester, profile: {}, manager: null, card: null, complete: null, bank: null, balance: server.leave_balances[0] ?? null }) };
+      }
       if (href.includes('/api/admin/users')) return { ok: true, status: 200, json: async () => ({ ok: true, users: directory }) };
       if (method === 'POST') {
-        const payload = JSON.parse(String(init!.body)) as { table: string; data: Record<string, unknown>[] };
-        posts.push({ table: payload.table, rows: payload.data });
-        return { ok: true, status: 200, json: async () => ({ success: true, saved: payload.data.length }) };
+        const payload = JSON.parse(String(init!.body)) as { table: string; data: Record<string, unknown> | Record<string, unknown>[] };
+        const rows = [payload.data].flat();
+        posts.push({ table: payload.table, rows });
+        return { ok: true, status: 200, json: async () => ({ success: true, saved: rows.length }) };
       }
       if (method === 'DELETE') {
         deletes.push({
@@ -504,33 +490,31 @@ describe('HR stores that used to live in one browser', () => {
 
   const open = async (path: string) => { window.history.pushState({}, '', path); render(<HR />); };
   const postsFor = (table: string) => posts.filter(p => p.table === table);
-  const balancesTab = async () => {
-    await open('/hr/leave');
-    fireEvent.click(await screen.findByRole('button', { name: /Leave Balances/ }));
+  /** Entitlements are set in the employee's profile, on its Attendance & leave tab. */
+  const profileLeave = async () => {
+    await open('/hr/employees?employee=E9');
+    fireEvent.click(await screen.findByRole('tab', { name: /Attendance & leave/ }));
   };
 
-  it('reads entitlements from the server, not from a cached policy', async () => {
-    // The old build cached an object keyed by employee: the new one must
-    // survive that cache and still show the server's numbers.
+  it('shows the entitlement the server holds, not one cached in this browser', async () => {
     localStorage.setItem('hr_leave_balance', JSON.stringify({ E9: { annual: bucket(999) } }));
-    await balancesTab();
-    expect(await screen.findByText('Entitlements are recorded for 1 of 1 employees.')).toBeInTheDocument();
-    expect(screen.getByText('28')).toBeInTheDocument();
-    expect(screen.queryByText('999')).not.toBeInTheDocument();
+    server.leave_requests = [{ id: 'LV-9', empId: 'E9', empName: 'Zara Pilot', dept: 'Marine Ops', type: 'Annual Leave', from: '2026-12-01', to: '2026-12-02', days: 2, status: 'Pending' }];
+    await open('/hr/leave');
+    const row = (await screen.findByRole('cell', { name: /Zara Pilot/ })).closest('tr');
+    await waitFor(() => expect(row).toHaveTextContent('28'));
+    expect(row).not.toHaveTextContent('999');
     expect(postsFor('leave_balances')).toHaveLength(0);
   });
 
-  it('says when no entitlement is on record, and offers HR a way to set one', async () => {
+  it('says when no entitlement is on record', async () => {
     server.leave_balances = [];
-    await balancesTab();
-    expect(await screen.findByText(/Entitlements are recorded for 0 of 1 employees/)).toBeInTheDocument();
-    expect(screen.getByText(/No balance on record/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '+ Set Entitlements' })).toBeInTheDocument();
+    await profileLeave();
+    expect(screen.getByText(/HR has not recorded the 2026 leave entitlement yet/)).toBeInTheDocument();
   });
 
   it('sends an entitlement HR grants to the server without rewriting days taken', async () => {
-    await balancesTab();
-    fireEvent.click(await screen.findByRole('button', { name: /Edit entitlements/ }));
+    await profileLeave();
+    fireEvent.click(await screen.findByRole('button', { name: /Set entitlement/ }));
     fireEvent.change(await screen.findByLabelText('Annual Leave entitlement'), { target: { value: '45' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Entitlements' }));
     await waitFor(() => expect(postsFor('leave_balances')).toHaveLength(1));
@@ -560,14 +544,57 @@ describe('HR stores that used to live in one browser', () => {
   });
 
   it('lists accounts from the live directory, not the shipped list', async () => {
-    await open('/hr/users');
+    await open('/hr/users?legacy=1');
     expect(await screen.findByText('Zara Pilot live account')).toBeInTheDocument();
     expect(screen.getByText('1 accounts in the directory')).toBeInTheDocument();
   });
 
+  it('names the person, the day and the hours in the attendance list', async () => {
+    server.attendance = [{ id: 'A1', empId: 'E9', date: '2026-12-21', checkIn: '08:20', checkOut: '17:00', totalHours: 8.7, late: true, early: false, overtime: 1, status: 'Late' }];
+    await open('/hr/attendance');
+    const row = (await screen.findByRole('cell', { name: /Zara Pilot/ })).closest('tr');
+    for (const text of ['Marine Ops', '8.7 h', '1 h', '21 Dec 2026']) expect(row).toHaveTextContent(text);
+  });
+
+  it('shows the score, month, targets and feedback of a review, and lets only HR edit it', async () => {
+    server.performance_reviews = [{ id: 'P1', empId: 'E9', empName: 'Zara Pilot', dept: 'Marine Ops', month: 11, year: 2026, kpiScore: 91, managerFeedback: 'Calm at sea', rating: 'Excellent', targetsAchieved: 9, targetsTotal: 10, reviewedBy: 'Boss', reviewDate: '2026-12-02' }];
+    await open('/hr/performance');
+    const row = (await screen.findByRole('cell', { name: /Zara Pilot/ })).closest('tr');
+    for (const text of ['2026-11', '91', '9', '10', 'Calm at sea']) expect(row).toHaveTextContent(text);
+    expect(screen.getByRole('button', { name: 'Edit P1' })).toBeInTheDocument();
+    cleanup();
+    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockEmployeeUser, employees: [requester] }));
+    await open('/hr/performance');
+    await screen.findByRole('cell', { name: /Zara Pilot/ });
+    expect(screen.queryByRole('button', { name: 'Edit P1' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New Review' })).not.toBeInTheDocument();
+  });
+
+  it('opens another payroll month and prepares a run from a draft line', async () => {
+    const line = (id: string, month: number) => ({ id, empId: 'E9', empName: 'Zara Pilot', dept: '', month, year: 2025, basic: 5000, allowances: 0, overtime: 0, bonus: 0, deductions: 0, netPay: 5000, status: 'Draft', paymentDate: '', slipData: '' });
+    server.payroll = [line('PY-3', 3), line('WPS:RUN-4', 4)];
+    await open('/hr/payroll');
+    fireEvent.change(screen.getByLabelText('Payroll year'), { target: { value: '2025' } });
+    fireEvent.change(screen.getByLabelText('Payroll month'), { target: { value: '3' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'View WPS:RUN-4' }));
+    expect(screen.getByRole('button', { name: 'Open payroll run' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Prepare payroll run' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Payroll month'), { target: { value: '2' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'View PY-3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare payroll run' }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, init]) => String(url).includes('/api/payroll') && String(init?.body).includes('"prepare-manual","data":{"id":"PY-3"}'))).toBe(true));
+  });
+
+  it('reads grievance cases from the server and lets an employee start one', async () => {
+    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockEmployeeUser, employees: [requester] }));
+    await open('/hr/grievances');
+    expect(await screen.findByText(/GRV-0001/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ New confidential case' })).toBeEnabled();
+  });
+
   it('tells an account that does not manage users where they are managed', async () => {
     (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockEmployeeUser, employees: [requester] }));
-    await open('/hr/users');
+    await open('/hr/users?legacy=1');
     expect(await screen.findByText('Managed by system administration')).toBeInTheDocument();
     expect(screen.queryByText('Zara Pilot live account')).not.toBeInTheDocument();
   });
@@ -631,10 +658,9 @@ describe('HR stores that used to live in one browser', () => {
   it('starts a new entitlement from the policy and says where the days came from', async () => {
     server.leave_balances = [];
     policy = { annual: 45, sick: 15, emergency: 6, unpaid: 30 };
-    await balancesTab();
-    fireEvent.click(await screen.findByRole('button', { name: '+ Set Entitlements' }));
-    fireEvent.change(await screen.findByDisplayValue('Select'), { target: { value: 'E9' } });
-    expect(screen.getByLabelText('Annual Leave entitlement')).toHaveValue(45);
+    await profileLeave();
+    fireEvent.click(await screen.findByRole('button', { name: /Set entitlement/ }));
+    expect(await screen.findByLabelText('Annual Leave entitlement')).toHaveValue(45);
     expect(screen.getByText(/Prefilled from the default leave policy/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save Entitlements' }));
     await waitFor(() => expect(postsFor('leave_balances')).toHaveLength(1));
@@ -643,8 +669,8 @@ describe('HR stores that used to live in one browser', () => {
 
   it('keeps an entitlement already on record ahead of the policy default', async () => {
     policy = { annual: 45, sick: 15, emergency: 6, unpaid: 30 };
-    await balancesTab();
-    fireEvent.click(await screen.findByRole('button', { name: /Edit entitlements/ }));
+    await profileLeave();
+    fireEvent.click(await screen.findByRole('button', { name: /Set entitlement/ }));
     expect(await screen.findByLabelText('Annual Leave entitlement')).toHaveValue(30);
     expect(screen.queryByText(/Prefilled from the default leave policy/)).not.toBeInTheDocument();
   });

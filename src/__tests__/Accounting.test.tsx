@@ -1806,7 +1806,8 @@ describe('Accounting Component', () => {
     render(<Accounting />);
     await screen.findByText('Chart of Accounts (15)');
     fireEvent.click(screen.getByText('Fiscal Periods'));
-    expect(screen.getByText(/FY 2026/)).toBeInTheDocument();
+    // The summary names the current year too.
+    expect(screen.getAllByText(/FY 2026/).length).toBeGreaterThan(0);
     expect(screen.getByText(/2026-12-31 · Open/)).toBeInTheDocument();
   });
   it('finance user can open the shared Period Close screen', async () => {

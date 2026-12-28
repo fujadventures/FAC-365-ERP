@@ -3,13 +3,19 @@ import { useMemo } from 'react';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
+import type { MonthlyPayroll } from '@/types';
 
-type Row = any;
-const TONE: Record<string, Tone> = { Paid: 'ok', Processed: 'in', Pending: 'at', Draft: 'nu', Failed: 'cr' };
+type Row = MonthlyPayroll;
+/** Lines that came from a payroll run carry its reference; they are changed there, not here. */
+const fromRun = (r: Row) => String(r.id).startsWith('WPS:');
+const TONE: Record<string, Tone> = { Paid: 'ok', Processed: 'in', Draft: 'nu' };
 
-export default function HrPayrollV2({ rows, monthLabel, onNew }: { rows: any[]; monthLabel: string; onNew: () => void }) {
-  const data = useMemo(() => (rows || []) as Row[], [rows]);
-  const total = data.reduce((s, r) => s + Number(r.netPay || r.net || r.total || 0), 0);
+export default function HrPayrollV2({ rows, monthLabel, deptOf, onNew, onRuns, onPrepare, onSlip }: {
+  rows: MonthlyPayroll[]; monthLabel: string; deptOf: (row: MonthlyPayroll) => string; onNew?: () => void;
+  onRuns?: () => void; onPrepare?: (row: MonthlyPayroll) => unknown; onSlip: (row: MonthlyPayroll) => void;
+}) {
+  const data = useMemo(() => rows || [], [rows]);
+  const total = data.reduce((s, r) => s + Number(r.netPay || 0), 0);
   const config: PageConfig<Row> = {
     title: 'Payroll & WPS',
     purpose: 'Monthly payroll, WPS and end of service.',
@@ -19,21 +25,20 @@ export default function HrPayrollV2({ rows, monthLabel, onNew }: { rows: any[]; 
     listTitle: 'Monthly Payroll',
     listSub: 'Click a row to open it',
     columns: [
-      { key: 'empName', label: 'Employee', kind: 'person', value: r => String(r.empName || r.employeeName || '—') },
-      { key: 'dept', label: 'Department', value: r => String(r.dept || r.department || '—') },
+      { key: 'empName', label: 'Employee', kind: 'person', value: r => r.empName || '—' },
+      { key: 'dept', label: 'Department', value: r => deptOf(r) || '—' },
       { key: 'basic', label: 'Basic', kind: 'money', value: r => String(Number(r.basic || 0)) },
       { key: 'allowances', label: 'Allowances', kind: 'money', value: r => String(Number(r.allowances || 0)) },
       { key: 'overtime', label: 'Overtime', kind: 'money', value: r => String(Number(r.overtime || 0)) },
       { key: 'bonus', label: 'Bonus', kind: 'money', value: r => String(Number(r.bonus || 0)) },
       { key: 'deductions', label: 'Deductions', kind: 'money', value: r => String(Number(r.deductions || 0)) },
-      { key: 'netPay', label: 'Net Pay', kind: 'money', value: r => String(Number(r.netPay || r.net || 0)) },
-      { key: 'status', label: 'Status', kind: 'status', value: r => String(r.status || 'Pending') },
-      { key: 'paymentDate', label: 'Payment Date', kind: 'date', value: r => String(r.paymentDate || r.paidDate || '') },
+      { key: 'netPay', label: 'Net Pay', kind: 'money', value: r => String(Number(r.netPay || 0)) },
+      { key: 'status', label: 'Status', kind: 'status', value: r => r.status || 'Draft' },
+      { key: 'paymentDate', label: 'Payment Date', kind: 'date', value: r => r.paymentDate || '' },
     ],
     statusTone: TONE,
     kpis: () => [
       { label: `${monthLabel} Total`, value: `AED ${Math.round(total).toLocaleString('en-US')}`, note: 'Net payroll', tone: 'ok' as const, icon: 'wallet' as const },
-      { label: 'Problems', value: String(data.filter(r=>r.status==='Failed').length), note: 'Need attention', tone: 'cr' as const, icon: 'alert' as const },
       { label: 'Changes to Check', value: '0', note: 'Review changes', tone: 'at' as const, icon: 'clock' as const },
       { label: 'Gratuity Owed', value: '—', note: 'Not calculated', tone: 'nu' as const, icon: 'wallet' as const },
       { label: 'Total Payroll', value: `AED ${Math.round(total).toLocaleString('en-US')}`, note: 'This period', tone: 'in' as const, icon: 'wallet' as const },
@@ -60,11 +65,19 @@ export default function HrPayrollV2({ rows, monthLabel, onNew }: { rows: any[]; 
       <article key="pen" className="pn"><header className="ph"><span className="pic"><svg className="i" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 2v20"/></svg></span><div><h3>December pension contributions</h3><p>GPSSA</p></div></header><div style={{fontSize:13,color:'#6b6464'}}>Not tracked</div></article>,
       <article key="eos" className="pn"><header className="ph"><span className="pic"><svg className="i" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/></svg></span><div><h3>End-of-service settlements</h3><p>EOS</p></div></header><div style={{fontSize:13,color:'#6b6464'}}>Not tracked</div></article>,
     ],
+    // The payment date is empty until the money is paid; the payroll month is always there.
+    dateOf: r => `${r.year}-${String(r.month).padStart(2, '0')}-01`,
+    extraButtons: onRuns ? [{ label: 'Payroll Runs & Payments', icon: 'wallet', run: onRuns }] : [],
+    actions: [
+      { label: 'Prepare payroll run', tone: 'primary', show: r => !!onPrepare && r.status === 'Draft' && !fromRun(r), run: r => onPrepare?.(r) },
+      { label: 'Open payroll run', tone: 'primary', show: r => !!onRuns && fromRun(r), run: () => onRuns?.() },
+      { label: 'Salary slip', tone: 'secondary', run: r => onSlip(r) },
+    ],
     onCreate: onNew,
     createLabel: 'Add Payroll',
-    idOf: r => String(r.id || Math.random()),
-    statusOf: r => String(r.status || 'Pending'),
-    searchText: r => [r.empName,r.dept,r.status].filter(Boolean).join(' '),
+    idOf: r => String(r.id),
+    statusOf: r => r.status || 'Draft',
+    searchText: r => [r.empName, deptOf(r), r.status].filter(Boolean).join(' '),
   };
   return <ProtoV2 label="Payroll & WPS"><PageV2 config={config} rows={data} /></ProtoV2>;
 }

@@ -32,7 +32,6 @@ import HrRequestsV2 from '@/components/modules/hr/HrRequestsV2';
 import HrApprovalsV2 from '@/components/modules/hr/HrApprovalsV2';
 import HrPerformanceV2 from '@/components/modules/hr/HrPerformanceV2';
 import HrRecruitmentV2 from '@/components/modules/hr/HrRecruitmentV2';
-import HrRelationsV2 from '@/components/modules/hr/HrRelationsV2';
 import HrSettingsV2 from '@/components/modules/hr/HrSettingsV2';
 import HrBudgetV2 from '@/components/modules/hr/HrBudgetV2';
 import HrWorkforceV2 from '@/components/modules/hr/HrWorkforceV2';
@@ -656,6 +655,39 @@ export default function HR() {
   const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   /* Rows saved before the payroll table grew a dept column carry none. */
   const payrollDept = (p: MonthlyPayroll) => p.dept || hrEmployees.find(e => e.id === p.empId)?.dept || '';
+  const payrollMonthPicker = <>
+    <select className="form-select" aria-label="Payroll month" style={{ width: 80, fontSize: 12, padding: '4px 6px' }} value={payrollMonth} onChange={e => setPayrollMonth(Number(e.target.value))}>
+      {monthNames.map((m, i) => <option key={i} value={i}>{m}</option>)}
+    </select>
+    <select className="form-select" aria-label="Payroll year" style={{ width: 80, fontSize: 12, padding: '4px 6px' }} value={payrollYear} onChange={e => setPayrollYear(Number(e.target.value))}>
+      {[...new Set([2025, 2026, 2027, payrollYear])].sort().map(y => <option key={y} value={y}>{y}</option>)}
+    </select>
+  </>;
+  /** Turns a draft line into a payroll run; the money is then approved and paid on Payroll & WPS. */
+  const preparePayrollRun = async (p: MonthlyPayroll) => {
+    try {
+      await apiJson('/api/payroll', { method: 'POST', body: JSON.stringify({ action: 'prepare-manual', data: { id: p.id } }) });
+      window.dispatchEvent(new Event('hr-records-changed'));
+      setView('wps');
+    } catch (e) { alert(e instanceof Error ? e.message : 'Could not prepare payroll run.'); }
+  };
+  const printSlip = (p: MonthlyPayroll) => {
+          printContent('Salary Slip', `<div style="border:2px solid #005172;padding:24px;max-width:600px;margin:0 auto;">
+            <h1 style="text-align:center;font-size:20px;border-bottom:2px solid #005172;padding-bottom:10px">Fujairah Adventures Centre</h1>
+            <h2 style="text-align:center;font-size:14px;margin:10px 0">Salary Slip — ${monthNames[p.month - 1]} ${p.year}</h2>
+            <table style="margin:16px 0"><tr><td style="font-weight:700">Employee:</td><td>${p.empName}</td><td style="font-weight:700">Department:</td><td>${payrollDept(p)}</td></tr></table>
+            <table style="margin:16px 0">
+              <tr><th style="background:#f6f4ef;color:#333;padding:6px 10px;border-bottom:2px solid #005172">Component</th><th style="background:#f6f4ef;color:#333;padding:6px 10px;border-bottom:2px solid #A85622">Amount</th></tr>
+              <tr><td>Basic Salary</td><td style="text-align:right">${formatCurrency(p.basic)}</td></tr>
+              <tr><td>Allowances</td><td style="text-align:right">${formatCurrency(p.allowances)}</td></tr>
+              <tr><td>Overtime</td><td style="text-align:right">${formatCurrency(p.overtime)}</td></tr>
+              <tr><td>Bonus</td><td style="text-align:right">${formatCurrency(p.bonus)}</td></tr>
+              <tr><td style="color:#A32A22">Deductions</td><td style="text-align:right;color:#A32A22">-${formatCurrency(p.deductions)}</td></tr>
+              <tr style="border-top:2px solid #005172"><td style="font-weight:700;font-size:14px">Net Pay</td><td style="text-align:right;font-weight:700;font-size:14px;color:#005172">${formatCurrency(p.netPay)}</td></tr>
+            </table>
+            <p style="font-size:12px;color:#888;text-align:center;margin-top:16px">Payment Date: ${p.paymentDate || 'Pending'} · Status: ${p.status}</p>
+          </div>`);
+  };
 
   const hrStats = [
     { icon: <Users size={18}/>, val: hrEmployees.length, lbl: 'Total Employees', color: '#005172' },
@@ -843,19 +875,20 @@ export default function HR() {
           {view === 'payroll' && (() => {
             if (!(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1')) {
               const monthRecs = payrolls.filter(p => Number(p.month) === payrollMonth + 1 && p.year === payrollYear);
-              return <HrPayrollV2 rows={monthRecs} monthLabel={monthNames[payrollMonth]} onNew={() => { setEditId(null); setShowForm('payroll'); }} />;
+              return <>
+                <div className="hr-compact-page-tools"><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{payrollMonthPicker}</div></div>
+                <HrPayrollV2 rows={monthRecs} monthLabel={`${monthNames[payrollMonth]} ${payrollYear}`} deptOf={payrollDept}
+                  onNew={isHRAdmin ? () => { setEditId(null); setShowForm('payroll'); } : undefined}
+                  onRuns={isPayrollViewer ? () => setView('wps') : undefined}
+                  onPrepare={isHRAdmin ? preparePayrollRun : undefined} onSlip={printSlip} />
+              </>;
             }
             return (
             <>
               <div className="hr-compact-page-tools">
                 <div className="section-label" style={{ margin: 0 }}> Payroll Management</div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <select className="form-select" style={{ width: 80, fontSize: 12, padding: '4px 6px' }} value={payrollMonth} onChange={e => setPayrollMonth(Number(e.target.value))}>
-                    {monthNames.map((m, i) => <option key={i} value={i}>{m}</option>)}
-                  </select>
-                  <select className="form-select" style={{ width: 70, fontSize: 12, padding: '4px 6px' }} value={payrollYear} onChange={e => setPayrollYear(Number(e.target.value))}>
-                    {[2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
-                  </select>
+                  {payrollMonthPicker}
                   <Button size="sm" onClick={() => {
                     const recs = payrolls.filter(p => Number(p.month) === payrollMonth + 1 && p.year === payrollYear);
                     printContent(`Payroll — ${monthNames[payrollMonth]} ${payrollYear}`, `<table><thead><tr><th>Employee</th><th>Basic</th><th>Allowances</th><th>Overtime</th><th>Bonus</th><th>Deductions</th><th>Net Pay</th><th>Status</th></tr></thead>
@@ -887,24 +920,8 @@ export default function HR() {
               <DataTable<MonthlyPayroll> title="Monthly Payroll" ariaLabel="Monthly payroll register" exportName="HR Monthly Payroll" exportSection="HR" ownDownloads defaultDense rows={payrolls.filter(p=>Number(p.month)===payrollMonth+1&&p.year===payrollYear)} columns={[
                 {key:'empName',label:'Employee'}, {key:'dept',label:'Department',render:(_,p)=>payrollDept(p)},
                 ...(['basic','allowances','overtime','bonus','deductions','netPay'] as const).map(key=>({key,label:({basic:'Basic',allowances:'Allowances',overtime:'Overtime',bonus:'Bonus',deductions:'Deductions',netPay:'Net Pay'})[key],render:(v:unknown)=>formatCurrency(Number(v)||0)})),
-                {key:'status',label:'Status',render:v=>statusBadge(String(v))}, {key:'paymentDate',label:'Payment Date',hidden:true}, {key:'actions',label:'Actions',sortable:false,render:(_,p)=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}>                        <Button size="sm" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => {
-                          printContent('Salary Slip', `<div style="border:2px solid #005172;padding:24px;max-width:600px;margin:0 auto;">
-                            <h1 style="text-align:center;font-size:20px;border-bottom:2px solid #005172;padding-bottom:10px">Fujairah Adventures Centre</h1>
-                            <h2 style="text-align:center;font-size:14px;margin:10px 0">Salary Slip — ${monthNames[p.month - 1]} ${p.year}</h2>
-                            <table style="margin:16px 0"><tr><td style="font-weight:700">Employee:</td><td>${p.empName}</td><td style="font-weight:700">Department:</td><td>${payrollDept(p)}</td></tr></table>
-                            <table style="margin:16px 0">
-                              <tr><th style="background:#f6f4ef;color:#333;padding:6px 10px;border-bottom:2px solid #005172">Component</th><th style="background:#f6f4ef;color:#333;padding:6px 10px;border-bottom:2px solid #A85622">Amount</th></tr>
-                              <tr><td>Basic Salary</td><td style="text-align:right">${formatCurrency(p.basic)}</td></tr>
-                              <tr><td>Allowances</td><td style="text-align:right">${formatCurrency(p.allowances)}</td></tr>
-                              <tr><td>Overtime</td><td style="text-align:right">${formatCurrency(p.overtime)}</td></tr>
-                              <tr><td>Bonus</td><td style="text-align:right">${formatCurrency(p.bonus)}</td></tr>
-                              <tr><td style="color:#A32A22">Deductions</td><td style="text-align:right;color:#A32A22">-${formatCurrency(p.deductions)}</td></tr>
-                              <tr style="border-top:2px solid #005172"><td style="font-weight:700;font-size:14px">Net Pay</td><td style="text-align:right;font-weight:700;font-size:14px;color:#005172">${formatCurrency(p.netPay)}</td></tr>
-                            </table>
-                            <p style="font-size:12px;color:#888;text-align:center;margin-top:16px">Payment Date: ${p.paymentDate || 'Pending'} · Status: ${p.status}</p>
-                          </div>`);
-                        }}> Slip</Button>
-                        {isHRAdmin&&!p.id.startsWith('WPS:')&&p.status==='Draft'&&<Button size="sm" variant="outline-premium" onClick={async()=>{try{await apiJson('/api/payroll',{method:'POST',body:JSON.stringify({action:'prepare-manual',data:{id:p.id}})});window.dispatchEvent(new Event('hr-records-changed'));setView('wps');}catch(e){alert(e instanceof Error?e.message:'Could not prepare payroll run.')}}}>Prepare Payroll Run</Button>}
+                {key:'status',label:'Status',render:v=>statusBadge(String(v))}, {key:'paymentDate',label:'Payment Date',hidden:true}, {key:'actions',label:'Actions',sortable:false,render:(_,p)=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}>                        <Button size="sm" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => printSlip(p)}> Slip</Button>
+                        {isHRAdmin&&!p.id.startsWith('WPS:')&&p.status==='Draft'&&<Button size="sm" variant="outline-premium" onClick={()=>preparePayrollRun(p)}>Prepare Payroll Run</Button>}
                         {p.id.startsWith('WPS:')&&isPayrollViewer&&<Button size="sm" variant="outline-premium" onClick={()=>setView('wps')}>Open Payroll Run</Button>}</div>},
               ]}/>
 
@@ -914,7 +931,9 @@ export default function HR() {
           {/* ─── PERFORMANCE ─── */}
           {view === 'performance' && (() => {
             if (!(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1')) {
-              return <HrPerformanceV2 rows={performances} onNew={() => { setEditId(null); setShowForm('performance'); }} />;
+              return <HrPerformanceV2 rows={performances}
+                onNew={isHRAdmin ? () => { setEditId(null); setShowForm('performance'); } : undefined}
+                onEdit={isHRAdmin ? review => { setEditId(review.id); setShowForm('performance'); } : undefined} />;
             }
             return (
             <>
@@ -1303,9 +1322,7 @@ export default function HR() {
           {view === 'wps' && <PayrollWPS embedded />}
 
           {/* ─── SETTINGS ─── */}
-          {view === 'grievances' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
-            ? <HrEmployeeRelations kind="grievances" />
-            : <HrRelationsV2 rows={[]} />)}
+          {view === 'grievances' && <HrEmployeeRelations kind="grievances" />}
           {view === 'announcements' && <HrEmployeeRelations kind="announcements" />}
           {view === 'settings' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
             ? <HRSettingsView
@@ -1314,7 +1331,14 @@ export default function HR() {
               onPolicyRetry={() => setPolicyReloadKey(k => k + 1)}
               onPolicySaved={p => { setLeavePolicy(p); setCanEditPolicy(true); }}
             />
-            : <HrSettingsV2 departments={(DEPARTMENTS || []).map((d: any) => ({ name: d }))} requestTypes={HR_REQ_TYPES.map((t: any) => t.label || t.name || String(t))} leavePolicy={leavePolicy} />
+            : <>
+              <HrSettingsV2 departments={(DEPARTMENTS || []).map((d: any) => ({ name: d }))} requestTypes={HR_REQ_TYPES.map((t: any) => t.label || t.name || String(t))} leavePolicy={leavePolicy} />
+              <LeavePolicyPanel
+                policy={leavePolicy} canEdit={canEditPolicy} error={policyError}
+                onRetry={() => setPolicyReloadKey(k => k + 1)}
+                onSaved={p => { setLeavePolicy(p); setCanEditPolicy(true); }}
+              />
+            </>
           )}
 
       </div>
@@ -2153,7 +2177,7 @@ function LeavePolicyPanel({ policy, canEdit, error, onRetry, onSaved }: {
               <span style={{ fontWeight: 600 }}>Unpaid:</span><span className="td-mono">{policy.unpaid} days</span>
             </div>
             <div style={{ color: 'var(--text-sub)', marginTop: 8 }}>
-              A new entitlement starts from these days. The days each employee actually holds are granted in Leave Management → Leave Balances.
+              A new entitlement starts from these days. The days each employee actually holds are set in the employee's profile, under Leave balance.
             </div>
           </>
         )}

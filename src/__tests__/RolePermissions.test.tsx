@@ -1,3 +1,4 @@
+import { openDepartments } from './helpers/menuLinks';
 import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -664,8 +665,9 @@ describe('Sidebar — Navigation Clicks', () => {
     window.history.pushState({}, '', '/'); /* Home: the department grid is open */
     (useERP as any).mockReturnValue(createMockERPContext({currentUser:{...mockManagerUser,dept:'Management'}}));render(<Sidebar/>);
     fireEvent.click(screen.getByRole('button',{name:'Finance & Accounts workspace'}));
-    expect(screen.getByRole('link',{name:'Banking'})).toHaveAttribute('href','/finance/banking');
-    expect(screen.getByRole('link',{name:'Purchase Requests'})).toHaveAttribute('href','/finance/purchase-requests');
+    expect(screen.getByRole('link',{name:'Banking & Cash'})).toHaveAttribute('href','/finance/banking');
+    expect(screen.getByRole('link',{name:'Suppliers'})).toHaveAttribute('href','/finance/suppliers');
+    openDepartments(); /* the department card holds the Home button */
     fireEvent.click(screen.getByRole('button',{name:'Home workspace'}));
     expect(screen.getByRole('link',{name:'Finance & Accounts'})).toHaveAttribute('href','/finance');
   });

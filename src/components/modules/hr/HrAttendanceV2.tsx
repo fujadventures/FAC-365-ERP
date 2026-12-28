@@ -3,18 +3,25 @@ import { useMemo } from 'react';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
+import type { AttendanceRecord, Employee } from '@/types';
 
-type Row = any;
+/** An attendance row holds only the employee's number; the name comes from the register. */
+type Row = AttendanceRecord & { person?: Employee };
 const TONE: Record<string, Tone> = { Present: 'ok', Late: 'at', Absent: 'cr', 'On Leave': 'in', 'Half Day': 'at', Pending: 'nu' };
 
-export default function HrAttendanceV2({ rows, employees, onNew }: { rows: any[]; employees: any[]; onNew: () => void }) {
-  const data = useMemo(() => (rows || []) as Row[], [rows]);
+const hours = (n: number) => (Number(n) > 0 ? `${Number(n)} h` : '—');
+
+export default function HrAttendanceV2({ rows, employees, onNew }: { rows: AttendanceRecord[]; employees: Employee[]; onNew?: () => void }) {
+  const data = useMemo<Row[]>(() => {
+    const people = new Map((employees || []).map(e => [e.id, e]));
+    return (rows || []).map(r => ({ ...r, person: people.get(r.empId) }));
+  }, [rows, employees]);
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayRows = data.filter(r => String(r.date || '') === todayStr);
   const present = todayRows.filter(r => r.status === 'Present').length;
   const late = todayRows.filter(r => r.status === 'Late').length;
   const absent = todayRows.filter(r => r.status === 'Absent').length;
-  const onLeave = todayRows.filter(r => r.status === 'On Leave').length;
+  const onLeave = todayRows.filter(r => String(r.status) === 'On Leave').length;
   const half = todayRows.filter(r => r.status === 'Half Day').length;
 
   const config: PageConfig<Row> = {
@@ -26,15 +33,15 @@ export default function HrAttendanceV2({ rows, employees, onNew }: { rows: any[]
     listTitle: 'Daily Attendance',
     listSub: 'Click a row to open it',
     columns: [
-      { key: 'empName', label: 'Employee', kind: 'person', value: r => String(r.empName || r.employeeName || '—') },
-      { key: 'empId', label: 'ID', value: r => String(r.empId || r.employeeId || '—') },
-      { key: 'dept', label: 'Department', value: r => String(r.dept || r.department || '—') },
-      { key: 'designation', label: 'Designation', value: r => String(r.designation || r.role || '—') },
-      { key: 'checkIn', label: 'Check-in', value: r => String(r.checkIn || r.in || '—') },
-      { key: 'checkOut', label: 'Check-out', value: r => String(r.checkOut || r.out || '—') },
-      { key: 'worked', label: 'Worked', value: r => String(r.worked || r.hours || '—') },
-      { key: 'overtime', label: 'Overtime', value: r => String(r.overtime || r.ot || '—') },
-      { key: 'break', label: 'Break', value: r => String(r.break || '—') },
+      { key: 'empName', label: 'Employee', kind: 'person', value: r => r.person?.name || r.empId },
+      { key: 'date', label: 'Date', kind: 'date' },
+      { key: 'empId', label: 'ID' },
+      { key: 'dept', label: 'Department', value: r => r.person?.dept || '—' },
+      { key: 'designation', label: 'Designation', value: r => r.person?.role || '—' },
+      { key: 'checkIn', label: 'Check-in', value: r => r.checkIn || '—' },
+      { key: 'checkOut', label: 'Check-out', value: r => r.checkOut || '—' },
+      { key: 'worked', label: 'Worked', value: r => hours(r.totalHours) },
+      { key: 'overtime', label: 'Overtime', value: r => hours(r.overtime) },
       { key: 'status', label: 'Status', kind: 'status', value: r => String(r.status || '—') },
     ],
     statusTone: TONE,
@@ -73,9 +80,9 @@ export default function HrAttendanceV2({ rows, employees, onNew }: { rows: any[]
     ],
     onCreate: onNew,
     createLabel: 'Add Record',
-    idOf: r => String(r.id || Math.random()),
+    idOf: r => String(r.id),
     statusOf: r => String(r.status || '—'),
-    searchText: r => [r.empName,r.empId,r.dept,r.status,r.date].filter(Boolean).join(' '),
+    searchText: r => [r.person?.name, r.empId, r.person?.dept, r.status, r.date].filter(Boolean).join(' '),
   };
   return <ProtoV2 label="Attendance"><PageV2 config={config} rows={data} /></ProtoV2>;
 }
