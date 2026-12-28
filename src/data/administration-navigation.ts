@@ -1,16 +1,44 @@
-export type AdministrationView = 'dashboard' | 'outgoing' | 'incoming' | 'meetings' | 'documents' | 'records' | 'facfiles' | 'approvals' | 'reports' | 'calendar' | 'fac-official' | 'outgoing-letters' | 'official' | 'letters' | 'my-budget';
+import type { IconName } from '@/components/proto-v2/icons';
 
-export const ADMINISTRATION_VIEWS: { id: AdministrationView; label: string; icon: string }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>' },
-  { id: 'outgoing-letters', label: 'Outgoing Letters', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 17l14-7L3 3l3 7-3 7z"/><path d="M6 10h8"/></svg>' },
-  { id: 'incoming', label: 'Incoming Letters', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 13h4l1 2h4l1-2h4"/><path d="M3 13V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9"/><path d="M10 3v7M7 7l3 3 3-3"/></svg>' },
-  { id: 'fac-official', label: 'FAC Official Letter', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 7h5l1-2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z"/></svg>' },
-  { id: 'approvals', label: 'Pending Approvals', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="7"/><path d="M6 10l3 3 5-5"/></svg>' },
-  { id: 'meetings', label: 'Meetings', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v3M13 2v3"/></svg>' },
+export type AdministrationView = 'dashboard' | 'desk' | 'approvals' | 'my-directives'
+  | 'letters' | 'incoming' | 'outgoing-letters' | 'fac-official' | 'write' | 'templates' | 'codes'
+  | 'meetings' | 'meeting-record' | 'actions' | 'committees' | 'rooms'
+  | 'directives' | 'decisions' | 'circulars' | 'by-department'
+  | 'calendar' | 'visitors' | 'room-plan' | 'travel'
+  | 'documents' | 'contracts' | 'records' | 'reports'
+  | 'my-budget' | 'budget-requests' | 'transfers' | 'budget-plan'
+  /* Older addresses, kept so that saved links still open. */
+  | 'outgoing' | 'official' | 'facfiles';
 
-  { id: 'documents', label: 'Documents', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 3v5h5M7 9h6M7 12h4"/></svg>' },
-  { id: 'records', label: 'Records & Retention', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><ellipse cx="10" cy="5" rx="6" ry="2.5"/><path d="M4 5v10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5"/><path d="M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/></svg>' },
-  { id: 'reports', label: 'Search & Reports', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M4 16V8M9 16V4M14 16v-5M19 16H2"/></svg>' },
-  { id: 'calendar', label: 'Calendar', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v3M13 2v3"/></svg>' },
-  { id: 'my-budget', label: 'My Budget', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="5" width="16" height="11" rx="2"/><path d="M2 9h16"/></svg>' },
+export interface AdministrationTab { id: AdministrationView; label: string; icon: IconName }
+export interface AdministrationPage { id: AdministrationView; label: string; icon: string; tabs: AdministrationTab[] }
+
+/** The seven pages of the menu. The tabs are addresses of their own; the Dashboard is the front page of the department. */
+export const ADMINISTRATION_PAGES: AdministrationPage[] = [
+  { id: 'desk', label: 'Manager\'s desk', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2.5" y="6" width="15" height="10.5" rx="2"/><path d="M7 6V4.5A1.5 1.5 0 0 1 8.5 3h3A1.5 1.5 0 0 1 13 4.5V6M2.5 11h15"/></svg>', tabs: [
+    { id: 'desk', label: 'Today', icon: 'sun' }, { id: 'approvals', label: 'Approvals', icon: 'checks' }, { id: 'my-directives', label: 'My directives', icon: 'flag' }, { id: 'dashboard', label: 'Dashboard', icon: 'chart' },
+  ] },
+  { id: 'letters', label: 'Letters', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 13h4l1 2h4l1-2h4"/><path d="M3 13V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9"/><path d="M10 3v7M7 7l3 3 3-3"/></svg>', tabs: [
+    { id: 'letters', label: 'All letters', icon: 'layers' }, { id: 'incoming', label: 'Incoming', icon: 'inbox' }, { id: 'outgoing-letters', label: 'Outgoing', icon: 'send' }, { id: 'fac-official', label: 'FAC official', icon: 'award' },
+    { id: 'write', label: 'Write a letter', icon: 'edit' }, { id: 'templates', label: 'Templates and contacts', icon: 'file' }, { id: 'codes', label: 'Codes and automation', icon: 'qr' },
+  ] },
+  { id: 'meetings', label: 'Meetings & committees', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v3M13 2v3"/></svg>', tabs: [
+    { id: 'meetings', label: 'Meetings', icon: 'cal' }, { id: 'meeting-record', label: 'Meeting record', icon: 'file' }, { id: 'actions', label: 'Actions', icon: 'checks' }, { id: 'committees', label: 'Committees', icon: 'users' }, { id: 'rooms', label: 'Rooms', icon: 'grid' },
+  ] },
+  { id: 'directives', label: 'Directives & decisions', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="7"/><path d="M6 10l3 3 5-5"/></svg>', tabs: [
+    { id: 'directives', label: 'Follow-up', icon: 'target' }, { id: 'decisions', label: 'Decisions', icon: 'shield' }, { id: 'circulars', label: 'Circulars', icon: 'mega' }, { id: 'by-department', label: 'By department', icon: 'bars' },
+  ] },
+  { id: 'calendar', label: 'Calendar & visitors', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v3M13 2v3"/></svg>', tabs: [
+    { id: 'calendar', label: 'Calendar', icon: 'cal' }, { id: 'visitors', label: 'Appointments and visitors', icon: 'users' }, { id: 'room-plan', label: 'Rooms', icon: 'grid' }, { id: 'travel', label: 'Travel and invitations', icon: 'globe' },
+  ] },
+  { id: 'documents', label: 'Documents & records', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 3v5h5M7 9h6M7 12h4"/></svg>', tabs: [
+    { id: 'documents', label: 'Library', icon: 'folder' }, { id: 'contracts', label: 'Contracts and licences', icon: 'brief' }, { id: 'records', label: 'Records and retention', icon: 'db' }, { id: 'reports', label: 'Search and reports', icon: 'search' },
+  ] },
+  { id: 'my-budget', label: 'Budget', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="5" width="16" height="11" rx="2"/><path d="M2 9h16"/></svg>', tabs: [
+    { id: 'my-budget', label: 'Overview', icon: 'wallet' }, { id: 'budget-requests', label: 'Requests', icon: 'inbox' }, { id: 'transfers', label: 'Transfers', icon: 'refresh' }, { id: 'budget-plan', label: 'Next year', icon: 'chart' },
+  ] },
 ];
+/** Every address of the department. */
+export const ADMINISTRATION_VIEWS: AdministrationTab[] = ADMINISTRATION_PAGES.flatMap(page => page.tabs);
+export const administrationHref = (view: AdministrationView) => '/administration' + (view === 'dashboard' ? '' : '/' + (view === 'outgoing-letters' ? 'outgoing' : view));
+export const pageOfView = (view: AdministrationView) => ADMINISTRATION_PAGES.find(page => page.tabs.some(tab => tab.id === view));

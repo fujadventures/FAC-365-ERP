@@ -255,7 +255,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const [panel, setPanel] = useState(false);
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(desk ? 10 : 25);
   const [selected, setSelected] = useState<string[]>([]);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [confirmDel, setConfirmDel] = useState<T[] | null>(null);
@@ -540,7 +540,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     {fileButtons}
   </>;
   const listCard = (
-      <article className={`pn tp${desk?.aside ? ' s9' : ''}`}>
+      <article className="pn tp">
         <header className="ph">
           <span className="pic"><Icon name={config.icon} size={19} /></span>
           <div>
@@ -755,7 +755,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                           const n = Number(cellText(col, row).replace(/[^\d.]/g, '')) || 0;
                           return <td key={col.key}><span className="pgb"><i style={{ width: `${n}%` }} /></span><span className="pgv">{n}%</span></td>;
                         }
-                        return <td key={col.key}>{cellText(col, row)}</td>;
+                        return <td key={col.key} className={/^\d{1,2} \p{L}+ \d{4}|^\d{4}-\d\d-\d\d$/u.test(cellText(col, row)) ? 'dt' : undefined}>{cellText(col, row)}</td>;
                       })}
                       <td className="ra acts" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                         <button className="rbtn" title="View" aria-label={`View ${refOf(row)}`} onClick={() => openRow(row)}><Icon name="eye" size={16} /></button>
@@ -789,7 +789,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
           <span data-count>{filtered.length ? `Showing ${safePage * pageSize + 1}–${Math.min(filtered.length, (safePage + 1) * pageSize)} of ${filtered.length}` : 'Showing 0'}{filtered.length !== rows.length - hiddenIds.length ? ` · ${rows.length - hiddenIds.length} in total` : ''}</span>
           <div className="pgs">
             <label>Rows <select aria-label="Rows per page" value={pageSize} onChange={e => setPageSize(Number(e.target.value))}>
-              {[25, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}
+              {(desk ? [10, 25, 50, 100] : [25, 50, 100]).map(n => <option key={n} value={n}>{n}</option>)}
             </select></label>
             <button className="btn btn-secondary btn-xs" aria-label="Previous page" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}><Icon name="left" size={15} /></button>
             <b aria-live="polite">{safePage + 1} / {pageCount}</b>
@@ -886,7 +886,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
       {desk?.panels}
       {config.panels && !desk ? <section className="rgrid" style={{ '--c': config.panelColumns ?? 2 } as CSSProperties}>{config.panels(rows)}</section> : null}
 
-      {desk?.aside ? <div className="dk-g">{listCard}{desk.aside}</div> : listCard}
+      {desk?.aside}
+      {listCard}
 
       {open ? (
         <div className="ov dr" onClick={e => { if (e.target === e.currentTarget) setOpenId(null); }}>

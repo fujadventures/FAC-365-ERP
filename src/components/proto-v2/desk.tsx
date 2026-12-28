@@ -20,7 +20,7 @@ export interface DeskSetup {
   strip?: ReactNode;
   /** Above the list. Replaces the page's own panels. */
   panels?: ReactNode;
-  /** Beside the list. */
+  /** Cards about one record, between the panels and the list. */
   aside?: ReactNode;
   /** Small trends and shares for the KPI cards, by label. */
   trend?: Record<string, { spark?: number[]; share?: number }>;

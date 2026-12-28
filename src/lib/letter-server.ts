@@ -14,7 +14,7 @@ import { departmentOf } from '@/lib/org-rules';
 import { ruleOn } from '@/lib/office-rules';
 import { countAuto, officeRecords } from '@/lib/office-store';
 import { addWorkDays, workPolicy } from '@/lib/services-server';
-import { getUsers } from '@/lib/user-store';
+import { accountList } from '@/lib/exploration-server';
 import { fillPay } from '@/lib/letter-print';
 import type { AdvancedLetter } from '@/types';
 
@@ -42,7 +42,7 @@ export async function readableLetters(rows: Row[], who: Reader, closed: boolean)
 
 /** Tells the people a new or changed incoming letter is for. The words of a confidential letter stay out of the bell. */
 async function tellReceivers(before: AdvancedLetter | null, letter: AdvancedLetter, by: Reader) {
-  const users = (await getUsers()).filter(user => String(user.status || 'Active') === 'Active');
+  const users = await accountList();
   const units = (one: AdvancedLetter | null) => [one?.respDept, ...(one?.copyTo ?? [])].filter(Boolean).map(unit => departmentOf(unit)?.module || unit);
   const asked = !!letter.instruction && letter.instruction !== before?.instruction;
   const fresh = asked ? units(letter) : units(letter).filter(unit => !units(before).includes(unit));
@@ -51,7 +51,7 @@ async function tellReceivers(before: AdvancedLetter | null, letter: AdvancedLett
     user.username === by.username ? null : addNotification({ user: user.username, title: 'Incoming letter', message, link, type: 'letters', requestId: letter.id, dedupeKey: `letter-in:${letter.id}:${letter.rev}:${user.username}` }, by.username);
   for (const user of users) {
     const own = [user.username, user.name].includes(letter.assignTo || '') && (asked || letter.assignTo !== before?.assignTo);
-    if (own || (user.role === 'Manager' && fresh.includes(departmentOf(user.dept)?.module || user.dept)))
+    if (own || (user.role === 'Manager' && fresh.includes(departmentOf(user.dept || '')?.module || user.dept || '')))
       await tell(user, `${letter.letterNo}: ${name}${letter.instruction && !letter.isConfidential ? ` · ${letter.instruction}` : ''}`, '/approvals-inbox');
     else if (!before && isGeneralManager(user)) await tell(user, `${letter.letterNo}: ${name} was received and waits for your instruction.`, `/administration/incoming?open=${encodeURIComponent(letter.id)}`);
   }
@@ -96,7 +96,7 @@ export async function saveLetters(list: Row[], who: Reader) {
       // Every letter waits for the General Manager, whoever the writer's page named.
       const named = letter.managerAssignedTo ? await findProfile(letter.managerAssignedTo) : null;
       if (!named || !mayDecideLetter(letter, named)) {
-        const top = (await getUsers()).find(user => isGeneralManager(user) && String(user.status || 'Active') === 'Active');
+        const top = (await accountList()).find(user => isGeneralManager(user));
         if (!top) { refuse('There is no General Manager account yet. Add it in the user accounts first.', 409); continue; }
         letter.managerAssignedTo = top.username;
       }

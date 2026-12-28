@@ -5,6 +5,7 @@ import { ADMINISTRATION_VIEWS as VIEWS, type AdministrationView as View } from '
 import { ADMINISTRATION_VIEWS as VIEW_MAP_OBJ } from '@/data/administration-navigation';
 const VIEW_MAP: Record<string, View> = Object.fromEntries(VIEW_MAP_OBJ.map(v => [v.id, v.id]));
 import { useModuleView } from '@/lib/use-module-view';
+import { navigateTo } from '@/lib/erp-routes';
 
 import { useState, useEffect, useMemo, Fragment } from 'react';
 import { useERP } from '@/context/ERPContext';
@@ -66,6 +67,29 @@ import AdminDocumentsV2 from './administration/AdminDocumentsV2';
 import AdminSearchV2 from './administration/AdminSearchV2';
 import AdminCalendarV2 from './administration/AdminCalendarV2';
 import AdminRecordsV2 from './administration/AdminRecordsV2';
+import { AdminProvider, type AdminData } from './administration/desk/shared';
+import { OfficeProvider } from './administration/desk/useOffice';
+import { ApprovalsTab, DashboardTab, TodayTab } from './administration/desk/Desk';
+import { AllLetters, IncomingLetters, OfficialFacLetters, OutgoingLetters } from './administration/desk/Letters';
+import { LetterPage } from './administration/desk/LetterPage';
+import { CodesAutomation, TemplatesContacts } from './administration/desk/LetterSetup';
+import { ActionsTab, CommitteesTab, MeetingRecord, MeetingsTab, RoomsTab } from './administration/desk/Meetings';
+import { ByDepartment, FollowUp, MyDirectives, PapersTab } from './administration/desk/Directives';
+import { CalendarTab, TravelTab, VisitorsTab } from './administration/desk/Calendar';
+import { ContractsTab, LibraryTab, RecordsTab, SearchTab } from './administration/desk/Documents';
+import { BudgetOverview, BudgetPlanTab, BudgetRequests, BudgetTransfers } from './administration/desk/Budget';
+
+/** The tabs of the seven pages. The page before this one is still there under ?legacy=1. */
+const DESK: Record<View, () => React.ReactNode> = {
+  desk: () => <TodayTab />, approvals: () => <ApprovalsTab />, 'my-directives': () => <MyDirectives />, dashboard: () => <DashboardTab />,
+  letters: () => <AllLetters />, incoming: () => <IncomingLetters />, 'outgoing-letters': () => <OutgoingLetters />, 'fac-official': () => <OfficialFacLetters />, write: () => <LetterPage />, templates: () => <TemplatesContacts />, codes: () => <CodesAutomation />,
+  meetings: () => <MeetingsTab />, 'meeting-record': () => <MeetingRecord />, actions: () => <ActionsTab />, committees: () => <CommitteesTab />, rooms: () => <RoomsTab view="rooms" />,
+  directives: () => <FollowUp />, decisions: () => <PapersTab kind="decisions" />, circulars: () => <PapersTab kind="circulars" />, 'by-department': () => <ByDepartment />,
+  calendar: () => <CalendarTab />, visitors: () => <VisitorsTab />, 'room-plan': () => <RoomsTab view="room-plan" />, travel: () => <TravelTab />,
+  documents: () => <LibraryTab />, contracts: () => <ContractsTab />, records: () => <RecordsTab />, reports: () => <SearchTab />,
+  'my-budget': () => <BudgetOverview />, 'budget-requests': () => <BudgetRequests />, transfers: () => <BudgetTransfers />, 'budget-plan': () => <BudgetPlanTab />,
+  outgoing: () => <OutgoingLetters />, official: () => <OfficialFacLetters />, facfiles: () => <OfficialFacLetters />,
+};
 
 
 /* Views grouped under one sidebar entry become tabs above the content. */
@@ -77,7 +101,7 @@ const VIEW_TABS: Partial<Record<View, { id: View; label: string }[]>> = {
 
 };
 
-const ROUTABLE_VIEWS: { id: View }[] = [...VIEWS, { id: 'letters' }, { id: 'official' }];
+const ROUTABLE_VIEWS: { id: View }[] = [...VIEWS, { id: 'official' }, { id: 'facfiles' }];
 
 const VIEW_PARENT: Partial<Record<View, View>> = {
   calendar: 'dashboard',
@@ -159,8 +183,9 @@ export default function Administration() {
 
   useEffect(() => {
     if (focusRequestId && (focusRequestId.startsWith('ADV-') || focusRequestId.startsWith('INC-'))) {
-      try { localStorage.setItem('adv_tab', focusRequestId.startsWith('INC-') ? 'incoming' : 'fac'); } catch {}
-      setView('outgoing-letters');
+      if (focusRequestId.startsWith('INC-')) navigateTo('/administration/incoming?open=' + encodeURIComponent(focusRequestId));
+      else navigateTo('/administration/write?letter=' + encodeURIComponent(focusRequestId));
+      setFocusRequestId('');
     }
   }, [focusRequestId]);
   const letterSeed = useMemo(() => seedAdvancedLetters(), []);
@@ -168,13 +193,13 @@ export default function Administration() {
   const [facEditor, setFacEditor] = useState<string | null>(null);
   /* The letter editor keeps its own copy: this list waits while it is open, and is read again when it closes. */
   const { rows: allLetters, setRows: setLetters, syncError: letterError, clearSyncError: clearLetterError } = useServerDataset<AdvancedLetter>(
-    ADMIN_TABLES.LETTERS, ADMIN_LS.LETTERS, letterSeed, adminLetterCodec, { live: outgoingEditor === null && facEditor === null });
+    ADMIN_TABLES.LETTERS, ADMIN_LS.LETTERS, letterSeed, adminLetterCodec, { live: view !== 'write' && outgoingEditor === null && facEditor === null });
   const covering = useCoveringFor(currentUser?.username);
   /* The server already leaves out confidential letters; this also covers a copy this browser still holds. */
   const letters = useMemo(() => allLetters.filter(letter => mayReadLetter(letter, currentUser) || decidesLetter(letter, currentUser, covering)), [allLetters, currentUser, covering]);
-  const { rows: meetings, setRows: setMeetings } = useServerDataset<AdminMeeting>(
+  const { rows: meetings, setRows: setMeetings, syncError: meetingError, clearSyncError: clearMeetingError } = useServerDataset<AdminMeeting>(
     ADMIN_TABLES.MEETINGS, ADMIN_LS.MEETINGS, INITIAL_MEETINGS, adminMeetingCodec);
-  const { rows: docs, setRows: setDocs, syncError: documentSyncError } = useServerDataset<AdminDocument>(
+  const { rows: docs, setRows: setDocs, syncError: documentSyncError, clearSyncError: clearDocumentError } = useServerDataset<AdminDocument>(
     ADMIN_TABLES.DOCUMENTS, ADMIN_LS.DOCUMENTS, INITIAL_DOCUMENTS, adminDocumentCodec);
   const [documentError, setDocumentError] = useState('');
   const [reportError, setReportError] = useState('');
@@ -461,6 +486,45 @@ export default function Administration() {
 
   const groupTabs = VIEW_TABS[view] ?? VIEW_TABS[VIEW_PARENT[view] ?? 'dashboard'] ?? [];
   const navView: View = VIEW_PARENT[view] ?? view;
+
+  /* The existing editor of the minutes, kept as it was. */
+  const minutesEditor = minutesId ? (() => {
+        const meeting = meetings.find(m => m.id === minutesId);
+        if (!meeting) return null;
+        return (
+          <MinutesOfMeeting
+            meeting={meeting}
+            allMeetings={meetings}
+            allActionItems={actionItems}
+            onSave={(next, actionsForThisMeeting) => {
+              handleSaveMoM(next, actionsForThisMeeting);
+              setMinutesId(null);
+            }}
+            onClose={() => setMinutesId(null)}
+          />
+        );
+      })() : null;
+
+  if (!isLegacyView()) {
+    const data: AdminData = {
+      letters, setLetters, letterError, meetings, setMeetings, actions: actionItems, setActions: setActionItems, documents: docs, setDocuments: setDocs, classes: recordClasses, setClasses: setRecordClasses,
+      currentUser, isManager, isAdmin, covering, onMinutes: setMinutesId, onReport: title => void exportReport(title),
+    };
+    const refused = letterError ? letterErrorText(letterError, isArMain) : meetingError || documentError || reportError;
+    return (
+      <OfficeProvider><AdminProvider value={data}>
+        {refused ? (
+          <div role="alert" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', marginBottom: 12, borderRadius: 14, border: '1px solid var(--fac-danger)', background: 'var(--card)', color: 'var(--text-main)' }}>
+            <span><strong>{isArMain ? 'لم يُحفظ التغيير: ' : 'Not saved: '}</strong>{refused}</span>
+            <Button variant="secondary" size="sm" onClick={() => { clearLetterError(); clearMeetingError(); clearDocumentError(); setDocumentError(''); setReportError(''); }}>{isArMain ? 'إغلاق' : 'Close'}</Button>
+          </div>
+        ) : null}
+        {/* A key for each tab: filters and open windows of one page never stay on the next. */}
+        <Fragment key={view}>{DESK[view]()}</Fragment>
+        {minutesEditor}
+      </AdminProvider></OfficeProvider>
+    );
+  }
 
   return (
     <div>
@@ -925,23 +989,7 @@ export default function Administration() {
         </div>
       </div>
 
-      {/* MINUTES OF MEETING — the existing editor, kept as it was */}
-      {minutesId ? (() => {
-        const meeting = meetings.find(m => m.id === minutesId);
-        if (!meeting) return null;
-        return (
-          <MinutesOfMeeting
-            meeting={meeting}
-            allMeetings={meetings}
-            allActionItems={actionItems}
-            onSave={(next, actionsForThisMeeting) => {
-              handleSaveMoM(next, actionsForThisMeeting);
-              setMinutesId(null);
-            }}
-            onClose={() => setMinutesId(null)}
-          />
-        );
-      })() : null}
+      {minutesEditor}
 
       {/* FORMS */}
       {showForm === 'letter' && (

@@ -22,7 +22,7 @@ import { IT_SIDEBAR_VIEWS } from '@/components/modules/it/shared';
 import { isItStaff } from '@/lib/it-workflow';
 import { TRAINING_SIDEBAR_VIEWS, trainingSidebarSection } from '@/data/training-navigation';
 import { ASSET_VIEWS, assetViewHref } from '@/data/asset-navigation';
-import { ADMINISTRATION_VIEWS } from '@/data/administration-navigation';
+import { ADMINISTRATION_PAGES, administrationHref, pageOfView, type AdministrationView } from '@/data/administration-navigation';
 import { WORKSPACE_SIDEBAR_VIEWS, workspaceModule } from '@/data/workspace-navigation';
 import { ORGANIZATION_SIDEBAR_VIEWS } from '@/data/organization-navigation';
 import { Home, Search, Send, Mail, PanelsTopLeft, ListTodo, Target, ChevronLeft, ChevronRight, Sparkles, Banknote, Building2, Calculator, Clock3, Inbox, Landmark, LayoutDashboard, Receipt, ScrollText, Settings2, ShoppingCart, TrendingUp, UserRound, Users, Wallet } from 'lucide-react';
@@ -62,6 +62,8 @@ interface SidebarLink {
   /** Set on a heading row: it groups links instead of opening a page. */
   groupIcon?: keyof typeof GROUP_ICONS;
   children: SidebarLink[];
+  /** Other addresses of the same page. */
+  also?: string[];
 }
 
 const getLocation = () => (window.location.pathname.replace(/\/$/, '') || '/') + window.location.search;
@@ -102,7 +104,7 @@ const hrefMatches = (href: string, pathname: string): boolean => {
 
 /** Does this link, or anything below it, own the current URL? */
 const routeMatches = (link: SidebarLink, pathname: string): boolean =>
-  hrefMatches(link.href, pathname)
+  [link.href, ...(link.also ?? [])].some(href => hrefMatches(href, pathname))
   || link.children.some(child => routeMatches(child, pathname));
 
 /** Modules hidden from the module registry drop out of the tree, and a heading
@@ -127,7 +129,7 @@ interface NodeProps {
 }
 
 function ModuleLink({ link, pathname, activeModule, compact, onNavigate }: NodeProps) {
-  const current = hrefMatches(link.href, pathname) || (pathname === '/' && activeModule === link.moduleId);
+  const current = [link.href, ...(link.also ?? [])].some(href => hrefMatches(href, pathname)) || (pathname === '/' && activeModule === link.moduleId);
   const childActive = link.children.some(child => routeMatches(child, pathname));
   const [expanded, setExpanded] = useState<boolean>();
   const hasChildren = !compact && link.children.length > 0;
@@ -270,16 +272,11 @@ export const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
     href: assetViewHref(view.id),
     children: [],
   })),
-  administration: ADMINISTRATION_VIEWS.filter(view => view.id !== 'dashboard').map(view => {
-    /* Every Administration page lives under /administration (Outgoing keeps its short slug). */
-    const href = '/administration/' + (view.id === 'outgoing-letters' ? 'outgoing' : view.id);
-    return {
-      ...view,
-      id: 'administration-' + view.id,
-      href,
-      children: [],
-    };
-  }),
+  /* Seven pages; the tabs inside each page are addresses of their own and light the same row. */
+  administration: ADMINISTRATION_PAGES.map(page => ({
+    id: 'administration-' + page.id, label: page.label, icon: page.icon, href: administrationHref(page.id), children: [],
+    also: page.tabs.map(tab => administrationHref(tab.id)),
+  })),
 };
 
 /** Tools & Services is grouped exactly like Finance: one collapsible heading
@@ -474,12 +471,13 @@ export function Sidebar() {
       (financeMenuOrder.get(a.id) ?? financeMenuOrder.size) - (financeMenuOrder.get(b.id) ?? financeMenuOrder.size));
   }
   const panelLinks=unique(currentDepartment
-    ? [...(staffHomeDepartment&&home?[{...toLink(home),label:lang==='ar'?'الرئيسية':'Home'}]:[]),{...currentDepartment,label:departmentDashboardLabel,children:[]},...departmentLinksInPanel]
+    ? [...(staffHomeDepartment&&home?[{...toLink(home),label:lang==='ar'?'الرئيسية':'Home'}]:[]),{...currentDepartment,label:departmentDashboardLabel,children:[]},...departmentLinksInPanel].filter(link=>currentDepartment.id!=='administration'||link.id!=='administration')
     : chosenTool?flatten(chosenTool.children):selected==='departments'?departments.map(d=>({...d,children:[]})):selected==='tools'?flatten(otherTools):[...(home?[toLink(home)]:[]),...orgPages,...departments.map(d=>({...d,children:[]}))]);
   /* Each department's official KPIs (from the approved role cards) are a page
      of its menu; the Director's are under Home for organisation users. */
   const officialKpiLink=(moduleId:string,href:string):SidebarLink=>({id:moduleId+'-official-kpis',label:'Official KPIs',href,icon:OFFICIAL_KPI_ICON,children:[]});
-  if(currentDepartment&&departmentForModule(currentDepartment.id))panelLinks.push(officialKpiLink(currentDepartment.id,modulePath(currentDepartment.id as ModuleId)+'/official-kpis'));
+  /* Administration has seven pages: its dashboard and official KPIs open from the Manager's desk. */
+  if(currentDepartment&&currentDepartment.id!=='administration'&&departmentForModule(currentDepartment.id))panelLinks.push(officialKpiLink(currentDepartment.id,modulePath(currentDepartment.id as ModuleId)+'/official-kpis'));
   else if(selected==='home'&&currentUser&&hasOrganizationAccess(currentUser))panelLinks.push(officialKpiLink('dashboard','/official-kpis'));
   const shown = panelLinks.filter(link =>
     (link.id !== 'projects-workflow' || currentUser?.role === 'Super Admin') &&
@@ -489,7 +487,7 @@ export function Sidebar() {
   /* Daily work / Requests / Manage switch: the department's pages are split in
      three so the list never needs scrolling. The dashboard and Home stay on top. */
   const pinnedLink = (link: SidebarLink) => link.id === currentDepartment?.id || (!!home && link.id === home.id);
-  const segmentOn = Boolean(currentDepartment) && !menuQuery.trim();
+  const segmentOn = Boolean(currentDepartment) && currentDepartment?.id !== 'administration' && !menuQuery.trim();
   const segmentCounts: Partial<Record<PageSegment, number>> = {};
   if (segmentOn) for (const link of shown) if (!pinnedLink(link)) { const sg = pageSegment(link.label, link.href); segmentCounts[sg] = (segmentCounts[sg] ?? 0) + 1; }
   const segments = (['work', 'requests', 'manage'] as PageSegment[]).filter(sg => (segmentCounts[sg] ?? 0) > 0);
@@ -522,7 +520,10 @@ export function Sidebar() {
   const explorationActive = explorationSection === 'dashboard' ? 'exploration' : 'exploration-' + explorationSection;
   const serviceSection = pathname.split('/')[1] === 'services' ? serviceSidebarSection(pathname.split('/')[2] || 'dashboard') : null;
   const serviceActive = serviceSection === 'dashboard' ? 'services' : 'services-' + serviceSection;
-  const active = serviceSection && panelLinks.some(link => link.id === serviceActive) ? serviceActive : strategySection && panelLinks.some(link => link.id === strategyActive) ? strategyActive : explorationSection && panelLinks.some(link => link.id === explorationActive) ? explorationActive : trainingSection && panelLinks.some(link => link.id === trainingActive) ? trainingActive : destinationSection && panelLinks.some(link => link.id === destinationActive) ? destinationActive : projectSection && panelLinks.some(link => link.id === projectActive) ? projectActive : itSection && panelLinks.some(link => link.id === itActive) ? itActive : eventSection && panelLinks.some(link => link.id === eventActive) ? eventActive : panelLinks.filter(link=>hrefMatches(link.href,pathname)).sort((a,b)=>(b.href.length+(b.href.includes('?')?1000:0))-(a.href.length+(a.href.includes('?')?1000:0)))[0]?.id;
+  /* A tab lights the page it belongs to; the dashboard and the official KPIs belong to the Manager's desk. */
+  const administrationTab = pathname.split('/')[1] === 'administration' ? pathname.split('?')[0].split('/')[2] || 'dashboard' : null;
+  const administrationActive = administrationTab ? 'administration-' + (pageOfView((administrationTab === 'outgoing' ? 'outgoing-letters' : administrationTab) as AdministrationView)?.id ?? 'desk') : '';
+  const active = administrationActive && panelLinks.some(link => link.id === administrationActive) ? administrationActive : serviceSection && panelLinks.some(link => link.id === serviceActive) ? serviceActive : strategySection && panelLinks.some(link => link.id === strategyActive) ? strategyActive : explorationSection && panelLinks.some(link => link.id === explorationActive) ? explorationActive : trainingSection && panelLinks.some(link => link.id === trainingActive) ? trainingActive : destinationSection && panelLinks.some(link => link.id === destinationActive) ? destinationActive : projectSection && panelLinks.some(link => link.id === projectActive) ? projectActive : itSection && panelLinks.some(link => link.id === itActive) ? itActive : eventSection && panelLinks.some(link => link.id === eventActive) ? eventActive : panelLinks.filter(link=>hrefMatches(link.href,pathname)).sort((a,b)=>(b.href.length+(b.href.includes('?')?1000:0))-(a.href.length+(a.href.includes('?')?1000:0)))[0]?.id;
   const activeLink = panelLinks.find(link => link.id === active);
   const autoSegment: PageSegment = activeLink && !pinnedLink(activeLink) ? pageSegment(activeLink.label, activeLink.href) : 'work';
   const segmentKey = selected + '|' + pathname;
