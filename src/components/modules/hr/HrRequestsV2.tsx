@@ -76,8 +76,8 @@ export default function HrRequestsV2({ requests, onNew, onApproveManager, onHrPr
     actions: [
       { label: 'Open the profile', tone: 'primary', show: r => r.type === 'Data Update' && isHRAdmin && !['Completed', 'Rejected'].includes(String(r.status)), run: r => navigateTo('/hr/employees?employee=' + encodeURIComponent(String(r.empId))) },
       { label: 'Approve (Manager)', tone: 'primary', show: r => r.status === 'Pending' && !!r.requiresManager && canManagerSign(String(r.empId || '')), run: r => onApproveManager(r) },
-      { label: 'HR Process', tone: 'secondary', show: r => (r.status === 'Pending' || r.status === 'Manager Approved') && isHRAdmin, run: r => onHrProcess(r) },
-      { label: 'Complete', tone: 'primary', show: r => (r.status === 'Pending' || r.status === 'Manager Approved' || r.status === 'HR Processing') && isHRAdmin, run: r => onComplete(r) },
+      { label: 'HR Process', tone: 'secondary', show: r => ((r.status === 'Pending' && !r.requiresManager) || r.status === 'Manager Approved') && isHRAdmin, run: r => onHrProcess(r) },
+      { label: 'Complete', tone: 'primary', show: r => ((r.status === 'Pending' && !r.requiresManager) || r.status === 'Manager Approved' || r.status === 'HR Processing') && isHRAdmin, run: r => onComplete(r) },
       { label: 'Reject', tone: 'danger', show: r => r.status === 'Pending' && canManagerSign(String(r.empId || '')), run: r => onReject(r) },
     ],
     history: r => {

@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
     coverHrAdmin: !scope.isHrAdmin && covers.some(c => c.scope.isHrAdmin),
     gmDecides: asGm(''),
     gmDecidesFor: [...new Set(scope.gmOwners ?? [])].filter(id => id && !own.has(id) && asGm(id)),
+    coveringNames: covers.map(c => c.scope.actor.name || c.name),
     coveringFor: covers.map(c => c.name),
   }, { headers: { 'cache-control': 'no-store' } });
 }

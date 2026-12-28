@@ -586,7 +586,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         </div>
       </div>
 
-      <section className="row k6row" style={{ '--n': kpis.length, '--kc': kpis.length <= 6 ? kpis.length : Math.ceil(kpis.length / 2) } as CSSProperties} aria-label="Key indicators">
+      {kpis.length ? <section className="row k6row" style={{ '--n': kpis.length, '--kc': kpis.length <= 6 ? kpis.length : Math.ceil(kpis.length / 2) } as CSSProperties} aria-label="Key indicators">
         {kpis.map(kpi => {
           const tone = kpi.tone || 'ok';
           return (
@@ -609,7 +609,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             </div>
           );
         })}
-      </section>
+      </section> : null}
 
       {config.note ? <p className="rnote in"><Icon name="info" /><span>{config.note}</span></p> : null}
       {(config.notes ?? []).map((n, i) => <p key={i} className={`rnote ${n.tone || 'in'}`}><Icon name="info" /><span>{n.text}</span></p>)}

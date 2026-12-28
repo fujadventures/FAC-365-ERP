@@ -80,8 +80,8 @@ export function hrPage(snapshot: Rec, withdrawn: string): HrPage {
       lines: ([['Reason', text(row.reason)], ['Answer', back ? '' : text(last.note)], ['Back at work', dayAfter(text(row.to))]] as [string, string][]).filter(([, value]) => value),
       steps: [{ title: 'Asked', by: text(row.submittedBy), at: text(row.submittedDate) },
         ...(manager.by ? [{ title: back ? 'Withdrawn' : status === 'Rejected' && !hr.by ? 'Rejected' : 'Manager approved', by: text(manager.by), at: text(manager.date) }] : []),
-        ...(hr.by ? [{ title: status === 'Rejected' ? 'Rejected' : 'HR approved', by: text(hr.by), at: text(hr.date) }] : []),
-        ...(gm.by ? [{ title: 'General Manager approved', by: text(gm.by), at: text(gm.date) }] : [])],
+        ...(hr.by ? [{ title: status === 'Rejected' && !gm.by ? 'Rejected' : 'HR approved', by: text(hr.by), at: text(hr.date) }] : []),
+        ...(gm.by ? [{ title: status === 'Rejected' ? 'Rejected' : 'General Manager approved', by: text(gm.by), at: text(gm.date) }] : [])],
     });
   }
 

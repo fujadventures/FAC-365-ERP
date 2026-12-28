@@ -151,6 +151,11 @@ describe('HR write transition enforcement', () => {
       expect(move(own, 'Approved', admin)).toBeNull();
       expect(move(at('HR Reviewed'), 'Approved', { ...admin, gmOwners: [] })).toBeNull();
     });
+    it('keeps the reason of the General Manager’s refusal', () => {
+      const no: Record<string, unknown> = { ...at('Rejected'), gmApproval: { by: 'Somebody', date: 'x', note: 'Busy week' } };
+      stampGmApproval(no, at('HR Reviewed'), 'Omar', '2026-12-28');
+      expect(JSON.parse(String(no.gmApproval))).toEqual({ by: 'Omar', date: '2026-12-28', note: 'Busy week' });
+    });
     it('takes the signature from the server, never from the screen', () => {
       const sent: Record<string, unknown> = { ...at('HR Reviewed'), gmApproval: { by: 'Somebody', date: '2026-01-01' } };
       stampGmApproval(sent, at('Manager Approved'), 'Hala', '2026-12-28');

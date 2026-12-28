@@ -25,7 +25,7 @@ const daysOf = (r: LeaveRequest): string[] => {
 };
 
 /** "3 from Exploration away 24 Dec – 26 Dec (limit 2)", or OK. */
-function clashCheck(r: LeaveRequest, all: LeaveRequest[]): string {
+export function clashCheck(r: LeaveRequest, all: LeaveRequest[]): string {
   if (!live(r)) return '—';
   if (!r.dept) return 'OK';
   const team = all.filter(x => x.empId !== r.empId && x.dept === r.dept && live(x) && x.from <= r.to && x.to >= r.from);
@@ -185,7 +185,7 @@ export default function HrLeaveV2({ requests, balances, employees = [], events =
       const h = [{ title: 'Request submitted', meta: `${r.submittedBy || ''} · ${r.submittedDate || ''}`.trim() }];
       if (r.managerApproval) h.push({ title: 'Manager approved', meta: `${r.managerApproval.by} · ${r.managerApproval.date}` });
       if (r.hrReview) h.push({ title: 'HR reviewed', meta: `${r.hrReview.by} · ${r.hrReview.date}` });
-      if (r.gmApproval) h.push({ title: 'General Manager approved', meta: `${r.gmApproval.by} · ${r.gmApproval.date}` });
+      if (r.gmApproval && r.status === 'Approved') h.push({ title: 'General Manager approved', meta: `${r.gmApproval.by} · ${r.gmApproval.date}` });
       if (r.status === 'Rejected') h.push({ title: 'Rejected', meta: '' });
       return h;
     },

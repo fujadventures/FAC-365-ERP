@@ -22,7 +22,7 @@ import EmployeeProfileV2, { type ProfileForm } from './hr/EmployeeProfileV2';
 import { isHrAdmin, isPayrollStaff } from '@/lib/hr-roles';
 import {
   LEAVE_BUCKET_KEYS, LEAVE_BUCKET_LABELS, LEAVE_POLICY_MAX_DAYS, type LeavePolicy,
-  isPeakLeave, PEAK_SEASON,
+  isPeakLeave, PEAK_SEASON, waitsForGm,
 } from '@/lib/leave-policy';
 
 import HrAnalyticsDashboard from '@/components/modules/hr/HrAnalyticsDashboard';
@@ -468,11 +468,11 @@ export default function HR() {
   /* Who this account actually manages, as the server reads the directory.
      "Manager" in a job title is not a team, and the bridge refuses approvals
      from anyone outside the requester's reporting line. */
-  const [managedScope, setManagedScope] = useState<{ isManager: boolean; ownEmpIds?: string[]; teamEmpIds: string[]; coverHrAdmin?: boolean; gmDecides?: boolean; gmDecidesFor?: string[] } | null>(null);
+  const [managedScope, setManagedScope] = useState<{ isManager: boolean; ownEmpIds?: string[]; teamEmpIds: string[]; coverHrAdmin?: boolean; gmDecides?: boolean; gmDecidesFor?: string[]; coveringNames?: string[] } | null>(null);
   useEffect(() => {
     let live = true;
     setManagedScope(null);
-    apiJson<{ isManager: boolean; ownEmpIds?: string[]; teamEmpIds: string[]; coverHrAdmin?: boolean; gmDecides?: boolean; gmDecidesFor?: string[] }>('/api/hr/scope')
+    apiJson<{ isManager: boolean; ownEmpIds?: string[]; teamEmpIds: string[]; coverHrAdmin?: boolean; gmDecides?: boolean; gmDecidesFor?: string[]; coveringNames?: string[] }>('/api/hr/scope')
       .then(s => { if (live) setManagedScope(s); })
       .catch(() => { /* fail closed: only HR administration keeps approval buttons */ });
     return () => { live = false; };
@@ -540,6 +540,41 @@ export default function HR() {
   const approveLeaveAsGm = (r: LeaveRequest) => {
     setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Approved', gmApproval: { by: currentUser?.name || '', date: today() } } : x));
     addActivity('Leave', `Leave approved by the General Manager: ${r.empName} (${r.type})`, currentUser?.name || '', r.id);
+  };
+  /* One place for every decision, whichever page it is given on. */
+  const signature = (note = '') => ({ by: currentUser?.name || '', date: today(), ...(note ? { note } : {}) });
+  const approveLeaveAsManager = (r: LeaveRequest) => {
+    setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Manager Approved', managerApproval: signature() } : x));
+    addActivity('Leave', `Manager approved: ${r.empName} (${r.type})`, currentUser?.name || '', r.id);
+  };
+  const rejectLeave = (r: LeaveRequest, reason: string) => {
+    const at = r.status === 'Pending' ? 'managerApproval' : waitsForGm(r) ? 'gmApproval' : 'hrReview';
+    setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected', [at]: signature(reason) } : x));
+    addActivity('Leave', `Leave rejected: ${r.empName} (${r.type})`, currentUser?.name || '', r.id);
+  };
+  const approveServiceAsManager = (r: HRServiceRequest) => {
+    setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Manager Approved', managerApproval: signature() } : x));
+    addActivity('Request', `Manager approved: ${r.empName} (${r.type})`, currentUser?.name || '', r.id);
+  };
+  const processService = (r: HRServiceRequest) => {
+    setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'HR Processing', hrApproval: signature() } : x));
+    addActivity('Request', `HR processing: ${r.empName} (${r.type})`, currentUser?.name || '', r.id);
+  };
+  const completeService = (r: HRServiceRequest) => {
+    setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Completed', hrApproval: signature(), completedDate: today() } : x));
+    addActivity('Document', `Request completed: ${r.empName} (${r.type})`, currentUser?.name || '', r.id);
+  };
+  const rejectService = (r: HRServiceRequest, reason: string) => {
+    const at = r.status === 'Pending' && r.requiresManager ? 'managerApproval' : 'hrApproval';
+    // The employee reads the answer from the HR signature, whoever gave it.
+    setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected', hrApproval: signature(reason), ...(at === 'managerApproval' ? { managerApproval: signature(reason) } : {}) } : x));
+    addActivity('Request', `Request rejected: ${r.empName} (${r.type})`, currentUser?.name || '', r.id);
+  };
+  const reviewDocument = (r: HRDocRequest) => {
+    setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: r.status === 'Submitted' ? 'HR Review' : 'Approved', hrReview: { by: currentUser?.name || '', date: today(), comment: 'Reviewed' } } : x));
+  };
+  const rejectDocument = (r: HRDocRequest, reason: string) => {
+    setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected', rejectionReason: reason, hrReview: { by: currentUser?.name || '', date: today(), comment: reason } } : x));
   };
   const canManagerSign = (empId: string) => isHRAdmin || (!!managedScope && managedScope.isManager && managedScope.teamEmpIds.includes(empId));
   /** HR administration sees everyone; other people themselves and their team, as the server answers. */
@@ -736,7 +771,7 @@ export default function HR() {
           <ProtoV2 label="Add employee"><EmployeeFormV2 onClose={() => setShowForm(null)} onSaved={saved => { employeeSaved(saved); setShowForm(null); openProfile(saved.id); }} /></ProtoV2>
         </div>
       )}
-      {view !== 'dashboard' && view !== 'employees' && view !== 'attendance' && view !== 'leave' && view !== 'users' && view !== 'workforce' && view !== 'recruitment' && view !== 'job-descriptions' && view !== 'my-job' && <ModuleHeader moduleId="hr" title={HR_VIEWS.find(v => v.id === view)?.label} />}
+      {view !== 'dashboard' && view !== 'employees' && view !== 'attendance' && view !== 'leave' && view !== 'users' && view !== 'workforce' && view !== 'recruitment' && view !== 'approvals' && view !== 'job-descriptions' && view !== 'my-job' && <ModuleHeader moduleId="hr" title={HR_VIEWS.find(v => v.id === view)?.label} />}
       {view==='hr-dashboard'&&<nav aria-label="Human Resources dashboard tabs" style={{display:'flex',gap:8,margin:'14px 0 20px'}}><Button variant={(view as string)==='dashboard'?'primary':'outline-premium'} size="sm" aria-current={(view as string)==='dashboard'?'page':undefined} onClick={()=>setView('dashboard')}>Human Resources</Button><Button variant={view==='hr-dashboard'?'primary':'outline-premium'} size="sm" aria-current={view==='hr-dashboard'?'page':undefined} onClick={()=>setView('hr-dashboard')}>HR Analytics</Button></nav>}
       {hireCandidate&&<HireCandidateForm candidateId={hireCandidate.id} name={hireCandidate.name} department={jobs.find(j=>j.id===hireCandidate.jobId)?.department||''} title={jobs.find(j=>j.id===hireCandidate.jobId)?.title||''} onClose={()=>setHireCandidate(null)} onSaved={()=>{window.location.reload()}}/>}
 
@@ -793,7 +828,7 @@ export default function HR() {
             : <HrLeaveV2 requests={leaveRequests} balances={leaveBalances} employees={visiblePeople} events={calendarEvents} policy={leavePolicy}
                 isHRAdmin={canHrReviewLeave} ownEmpIds={managedScope?.ownEmpIds} canManagerSign={canManagerSign}
                 onSetBalance={isHRAdmin ? id => { setEditId(id); setShowForm('entitlement'); } : undefined} onReconcile={isHRAdmin ? () => setShowReconciliation(true) : undefined}
-                onApprove={(r)=>{ setLeaveRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:'Manager Approved',managerApproval:{by:currentUser?.name||'',date:today()}}:x)); addActivity('Leave',`Manager approved: ${r.empName} (${r.type})`,currentUser?.name||'',`${r.id}`); }}
+                onApprove={approveLeaveAsManager}
                 onHrReview={reviewLeaveAsHr} canGmSign={canGmSign} onGmApprove={approveLeaveAsGm}
                 onReject={(r)=>{ setLeaveRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:'Rejected'}:x)); }}
                 onNew={()=>{ setEditId(null); setShowForm('leave'); }} />)}
@@ -843,7 +878,7 @@ export default function HR() {
                         {(sr.status === 'Pending' || sr.status === 'Manager Approved') && isHRAdmin && (
                           <>
                             <Button size="sm" variant="primary" style={{ fontSize: 12 }} onClick={() => {
-                              setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: sr.requiresManager ? 'Manager Approved' : 'HR Processing', hrApproval: sr.requiresManager ? null : { by: currentUser?.name || '', date: today() }, managerApproval: sr.requiresManager ? { by: '', date: '' } : null } : x));
+                              processService(sr);
                               addActivity('Request', `HR processing: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
                             }}> HR Process</Button>
                             <Button size="sm" variant="success" style={{ fontSize: 12 }} onClick={() => {
@@ -1059,9 +1094,9 @@ export default function HR() {
               return <HrRequestsV2
                 requests={serviceRequests}
                 onNew={() => { setEditId(null); setShowForm('service'); }}
-                onApproveManager={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x)); addActivity('Request', `Manager approved: ${r.empName} (${r.type})`, currentUser?.name || '', r.id); }}
-                onHrProcess={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: r.requiresManager ? 'Manager Approved' : 'HR Processing', hrApproval: r.requiresManager ? null : { by: currentUser?.name || '', date: today() }, managerApproval: r.requiresManager ? { by: '', date: '' } : null } : x)); addActivity('Request', `HR processing: ${r.empName} (${r.type})`, currentUser?.name || '', r.id); }}
-                onComplete={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Completed', hrApproval: { by: currentUser?.name || '', date: today() }, completedDate: today() } : x)); addActivity('Document', `Request completed: ${r.empName} (${r.type})`, currentUser?.name || '', r.id); }}
+                onApproveManager={approveServiceAsManager}
+                onHrProcess={processService}
+                onComplete={completeService}
                 onReject={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' } : x)); }}
                 canManagerSign={canManagerSign}
                 isHRAdmin={isHRAdmin}
@@ -1310,20 +1345,12 @@ export default function HR() {
 
           {/* ─── APPROVALS (unified queue) ─── */}
           {view === 'approvals' && <HrApprovalsV2
-            leave={leaveRequests}
-            service={serviceRequests}
-            docs={hrRequests}
-            isHRAdmin={isHRAdmin}
-            canManagerSign={canManagerSign}
-            onLeaveApprove={(r) => { setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x)); addActivity('Leave', `Manager approved: ${r.empName} (${r.type})`, currentUser?.name || '', `${r.id}`); }}
-            onLeaveHr={reviewLeaveAsHr} canGmSign={canGmSign} onLeaveGm={approveLeaveAsGm}
-            onLeaveReject={(r) => { setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' } : x)); }}
-            onSvcManager={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x)); addActivity('Request', `Manager approved: ${r.empName} (${r.type})`, currentUser?.name || '', r.id); }}
-            onSvcHr={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: r.requiresManager ? 'Manager Approved' : 'HR Processing', hrApproval: r.requiresManager ? null : { by: currentUser?.name || '', date: today() }, managerApproval: r.requiresManager ? { by: '', date: '' } : null } : x)); }}
-            onSvcComplete={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Completed', hrApproval: { by: currentUser?.name || '', date: today() }, completedDate: today() } : x)); }}
-            onSvcReject={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' } : x)); }}
-            onDocReview={(r) => { setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: r.status === 'Submitted' ? 'HR Review' as HRReqStatus : 'Approved' as HRReqStatus, hrReview: { by: currentUser?.name || '', date: today(), comment: 'Reviewed' } } : x)); }}
-            onDocReject={(r) => { setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' as HRReqStatus, rejectionReason: 'Rejected' } : x)); }}
+            leave={leaveRequests} service={serviceRequests} docs={hrRequests}
+            isHRAdmin={isHRAdmin} canReviewLeave={canHrReviewLeave} canManagerSign={canManagerSign} canGmSign={canGmSign}
+            own={[...(managedScope?.ownEmpIds || []), currentUser?.username || ''].filter(Boolean)} coveringFor={managedScope?.coveringNames}
+            onLeaveApprove={approveLeaveAsManager} onLeaveHr={reviewLeaveAsHr} onLeaveGm={approveLeaveAsGm} onLeaveReject={rejectLeave}
+            onSvcManager={approveServiceAsManager} onSvcHr={processService} onSvcComplete={completeService} onSvcReject={rejectService}
+            onDocReview={reviewDocument} onDocReject={rejectDocument}
           />}
           
 

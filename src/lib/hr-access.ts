@@ -137,8 +137,18 @@ export function decidesAsGm(scope: HrScope, empId: unknown): boolean {
 
 /** The General Manager's signature is the server's to write: a screen can neither send one nor change it. */
 export function stampGmApproval(row: Record<string, unknown>, existing: Record<string, unknown> | null, by: string, date: string, note = '') {
+  const words = note || stampNote(row.gmApproval);
   delete row.gmApproval;
-  if (existing && waitsForGm(existing) && row.status === 'Approved') row.gmApproval = JSON.stringify({ by, date, ...(note ? { note } : {}) });
+  if (existing && waitsForGm(existing) && ['Approved', 'Rejected'].includes(String(row.status))) row.gmApproval = JSON.stringify({ by, date, ...(words ? { note: words } : {}) });
+}
+
+/** The words in a { by, date, note } signature, as a screen (object) or a route (JSON text) sends it. */
+function stampNote(value: unknown): string {
+  let stamp = value;
+  if (typeof stamp === 'string') { try { stamp = JSON.parse(stamp); } catch { return ''; } }
+  if (!stamp || typeof stamp !== 'object') return '';
+  const { comment, note } = stamp as { comment?: unknown; note?: unknown };
+  return String(comment || note || '').slice(0, 1000);
 }
 
 /* ───────────────────────────── table policy ───────────────────────────── */
@@ -415,7 +425,8 @@ export async function logHrWrite(
   const to = String(incoming.status ?? '');
   if (action === 'update' && existing && from === to) return;
   const reason = String(
-    incoming.rejectionReason ?? hrComment(incoming.hrReview) ?? hrComment(incoming.managerApproval) ?? hrComment(incoming.hrApproval) ?? '',
+    // Screens send the whole row back, so only a signature given with this change speaks for it.
+    incoming.rejectionReason || ['gmApproval', 'hrReview', 'managerApproval', 'hrApproval'].map(key => stampNote(incoming[key]) === stampNote(existing?.[key]) ? '' : stampNote(incoming[key])).find(Boolean) || '',
   ).slice(0, 300);
   const summary = action === 'delete'
     ? `record removed${from ? ` while in ${from}` : ''}`
@@ -431,9 +442,6 @@ export async function logHrWrite(
   });
 }
 
-function hrComment(value: unknown): string {
-  return value && typeof value === 'object' ? String((value as { comment?: string }).comment ?? '') : '';
-}
 
 
 /* ─────────────────────── out of office (B4b) ─────────────────────── */
