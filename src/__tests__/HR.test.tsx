@@ -585,11 +585,31 @@ describe('HR stores that used to live in one browser', () => {
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, init]) => String(url).includes('/api/payroll') && String(init?.body).includes('"prepare-manual","data":{"id":"PY-3"}'))).toBe(true));
   });
 
-  it('reads grievance cases from the server and lets an employee start one', async () => {
+  it('counts payroll lines with a problem and pay that changed since last month', async () => {
+    const line = (id: string, empId: string, month: number, netPay: number) => ({ id, empId, empName: `Person ${empId}`, dept: '', month, year: 2025, basic: 5000, allowances: 0, overtime: 0, bonus: 0, deductions: 0, netPay, status: 'Draft', paymentDate: '', slipData: '' });
+    server.payroll = [line('A1', 'E1', 3, 5000), line('A2', 'E1', 4, 5500), line('B1', 'E2', 3, 5000), line('B2', 'E2', 4, 5000), line('C2', 'E3', 4, 0)];
+    await open('/hr/payroll');
+    fireEvent.change(screen.getByLabelText('Payroll year'), { target: { value: '2025' } });
+    fireEvent.change(screen.getByLabelText('Payroll month'), { target: { value: '3' } });
+    await screen.findByRole('cell', { name: /Person E3/ });
+    expect(screen.getByText('Fix before paying').parentElement).toHaveTextContent('Problems1');
+    expect(screen.getByText('Pay differs from last month').parentElement).toHaveTextContent('1');
+    expect(screen.getByText(/Person E3: check/)).toBeInTheDocument();
+  });
+
+  it('shows grievance cases in the approved page and sends a new concern', async () => {
     (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockEmployeeUser, employees: [requester] }));
     await open('/hr/grievances');
-    expect(await screen.findByText(/GRV-0001/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '+ New confidential case' })).toBeEnabled();
+    expect((await screen.findAllByRole('cell', { name: /GRV-0001/ })).length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: 'Employee Relations' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Announcement' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Raise a concern' }));
+    fireEvent.change(screen.getByLabelText(/^Subject/), { target: { value: 'Late pay' } });
+    fireEvent.change(screen.getByLabelText(/^Details, dates/), { target: { value: 'Two months late' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    const sent = () => vi.mocked(fetch).mock.calls.filter(([url, init]) => String(url).includes('/api/hr/grievances') && init?.method === 'POST').map(([, init]) => JSON.parse(String(init!.body)));
+    await waitFor(() => expect(sent().map(b => b.action)).toEqual(['create', 'submit']));
+    expect(sent()[0].data).toMatchObject({ title: 'Late pay', description: 'Two months late', category: 'Workplace Conduct', priority: 'Normal' });
   });
 
   it('tells an account that does not manage users where they are managed', async () => {

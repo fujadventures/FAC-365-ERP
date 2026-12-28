@@ -32,6 +32,7 @@ import HrRequestsV2 from '@/components/modules/hr/HrRequestsV2';
 import HrApprovalsV2 from '@/components/modules/hr/HrApprovalsV2';
 import HrPerformanceV2 from '@/components/modules/hr/HrPerformanceV2';
 import HrRecruitmentV2 from '@/components/modules/hr/HrRecruitmentV2';
+import HrRelationsV2 from '@/components/modules/hr/HrRelationsV2';
 import HrSettingsV2 from '@/components/modules/hr/HrSettingsV2';
 import HrBudgetV2 from '@/components/modules/hr/HrBudgetV2';
 import HrWorkforceV2 from '@/components/modules/hr/HrWorkforceV2';
@@ -877,7 +878,7 @@ export default function HR() {
               const monthRecs = payrolls.filter(p => Number(p.month) === payrollMonth + 1 && p.year === payrollYear);
               return <>
                 <div className="hr-compact-page-tools"><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{payrollMonthPicker}</div></div>
-                <HrPayrollV2 rows={monthRecs} monthLabel={`${monthNames[payrollMonth]} ${payrollYear}`} deptOf={payrollDept}
+                <HrPayrollV2 rows={monthRecs} previous={payrolls.filter(p => Number(p.month) === (payrollMonth || 12) && p.year === (payrollMonth ? payrollYear : payrollYear - 1))} monthLabel={`${monthNames[payrollMonth]} ${payrollYear}`} deptOf={payrollDept}
                   onNew={isHRAdmin ? () => { setEditId(null); setShowForm('payroll'); } : undefined}
                   onRuns={isPayrollViewer ? () => setView('wps') : undefined}
                   onPrepare={isHRAdmin ? preparePayrollRun : undefined} onSlip={printSlip} />
@@ -1322,7 +1323,9 @@ export default function HR() {
           {view === 'wps' && <PayrollWPS embedded />}
 
           {/* ─── SETTINGS ─── */}
-          {view === 'grievances' && <HrEmployeeRelations kind="grievances" />}
+          {view === 'grievances' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
+            ? <HrEmployeeRelations kind="grievances" />
+            : <HrRelationsV2 onAnnouncements={() => setView('announcements')} />)}
           {view === 'announcements' && <HrEmployeeRelations kind="announcements" />}
           {view === 'settings' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
             ? <HRSettingsView

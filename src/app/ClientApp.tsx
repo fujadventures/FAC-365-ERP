@@ -11,6 +11,7 @@ import ArabicShell from '@/components/layout/ArabicShell';
 import NativeTableExports from '@/components/ui/NativeTableExports';
 
 import HrEmployeeRelations from '@/components/modules/hr/HrEmployeeRelations';
+import HrRelationsV2 from '@/components/modules/hr/HrRelationsV2';
 
 import {hasOrganizationAccess} from '@/lib/access-policy';
 
@@ -402,7 +403,7 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'finance': return <Finance />;
 
-    case 'employee-grievances': return <HrEmployeeRelations kind="grievances" />;
+    case 'employee-grievances': return <HrRelationsV2 onAnnouncements={() => setActiveModule('hr-announcements')} />;
 
     case 'hr-announcements': return <HrEmployeeRelations kind="announcements" />;
 
