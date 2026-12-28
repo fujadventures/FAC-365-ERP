@@ -131,6 +131,17 @@ export function seedAdvancedLetters(): AdvancedLetter[] {
   return merged;
 }
 
+/**
+ * Incoming letters used to be given OUT numbers. The letter shows the number it was registered with,
+ * and the wrong one stays beside it as `issuedNo`; the stored column is not changed.
+ */
+const GIVEN_OUT = /^FAC-LTR-OUT-/;
+function registeredNo(id: string, column: string, saved: Partial<AdvancedLetter>): Pick<AdvancedLetter, 'letterNo' | 'issuedNo'> {
+  if (saved.direction !== 'Incoming' || !GIVEN_OUT.test(column)) return { letterNo: column || saved.letterNo || '', issuedNo: saved.issuedNo };
+  const own = [saved.letterNo, INITIAL_LETTERS.find(letter => letter.id === id)?.letterNo].find(no => no && !GIVEN_OUT.test(no));
+  return own ? { letterNo: own, issuedNo: column } : { letterNo: column, issuedNo: undefined };
+}
+
 export const adminLetterCodec: DatasetCodec<AdvancedLetter> = {
   idOf: letter => letter.id,
   toRow: letter => ({
@@ -172,6 +183,7 @@ export const adminLetterCodec: DatasetCodec<AdvancedLetter> = {
       ...(saved as unknown as AdvancedLetter),
       ...base,
       body: str(raw.body, saved.body ?? saved.description ?? ''),
+      ...registeredNo(base.id, str(raw.letterNo), saved),
     });
   },
 };

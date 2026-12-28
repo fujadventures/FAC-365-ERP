@@ -21,6 +21,8 @@ import {
   ADMIN_STAFF, ORG_DEPARTMENTS as STATIC_ORG_DEPARTMENTS, generateLetterNo,
 } from '@/data/administration';
 import { useServerDataset } from '@/lib/use-server-dataset';
+import { useCoveringFor } from '@/hooks/useCoveringFor';
+import { decidesLetter, letterErrorText, mayReadLetter } from '@/lib/letter-rules';
 import {
   ADMIN_TABLES, ADMIN_LS,
   adminLetterCodec, adminMeetingCodec, adminDocumentCodec,
@@ -162,8 +164,14 @@ export default function Administration() {
     }
   }, [focusRequestId]);
   const letterSeed = useMemo(() => seedAdvancedLetters(), []);
-  const { rows: letters, setRows: setLetters } = useServerDataset<AdvancedLetter>(
-    ADMIN_TABLES.LETTERS, ADMIN_LS.LETTERS, letterSeed, adminLetterCodec);
+  const [outgoingEditor, setOutgoingEditor] = useState<string | null>(null);
+  const [facEditor, setFacEditor] = useState<string | null>(null);
+  /* The letter editor keeps its own copy: this list waits while it is open, and is read again when it closes. */
+  const { rows: allLetters, setRows: setLetters, syncError: letterError, clearSyncError: clearLetterError } = useServerDataset<AdvancedLetter>(
+    ADMIN_TABLES.LETTERS, ADMIN_LS.LETTERS, letterSeed, adminLetterCodec, { live: outgoingEditor === null && facEditor === null });
+  const covering = useCoveringFor(currentUser?.username);
+  /* The server already leaves out confidential letters; this also covers a copy this browser still holds. */
+  const letters = useMemo(() => allLetters.filter(letter => mayReadLetter(letter, currentUser) || decidesLetter(letter, currentUser, covering)), [allLetters, currentUser, covering]);
   const { rows: meetings, setRows: setMeetings } = useServerDataset<AdminMeeting>(
     ADMIN_TABLES.MEETINGS, ADMIN_LS.MEETINGS, INITIAL_MEETINGS, adminMeetingCodec);
   const { rows: docs, setRows: setDocs, syncError: documentSyncError } = useServerDataset<AdminDocument>(
@@ -183,8 +191,6 @@ export default function Administration() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState('');
   const [meetingSubView, setMeetingSubView] = useState<'calendar' | 'history' | 'actions'>('calendar');
-  const [outgoingEditor, setOutgoingEditor] = useState<string | null>(null);
-  const [facEditor, setFacEditor] = useState<string | null>(null);
   const [minutesId, setMinutesId] = useState<string | null>(null);
 
   useEffect(() => { savePersisted(LS.TASKS, tasks); }, [tasks]);
@@ -194,9 +200,9 @@ export default function Administration() {
   const isManager = canViewConfidential(currentUser?.role);
   const isAdmin = currentUser?.dept === 'Administration' || currentUser?.role === 'Super Admin';
 
-  const visibleLetters = letters.filter(letter => isManager || !letter.isConfidential);
+  const visibleLetters = letters;
   const pendingApprovals = visibleLetters.filter(letter =>
-    letter.status === 'Pending Manager Approval' || letter.status === 'Resubmitted'
+    (letter.status === 'Pending Manager Approval' || letter.status === 'Resubmitted') && decidesLetter(letter, currentUser, covering)
   );
   const myLetters = isAdmin ? visibleLetters : visibleLetters.filter(l => l.createdBy === currentUser?.username);
   const upcomMeetings = meetings.filter(m => m.status === 'Scheduled' || m.status === 'Confirmed' || m.status === 'In Progress');
@@ -206,7 +212,6 @@ export default function Administration() {
     ? new Map<string, AdvancedLetter>(visibleLetters.map(letter => [letter.id, letter]))
     : null;
   const correspondence = Array.from(dashboardLetters?.values() ?? [])
-    .filter(letter => isManager || !letter.isConfidential)
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const activeLetters = correspondence.filter(letter =>
     !letter.archivedAt && !['Archived', 'Sent', 'Completed', 'Rejected'].includes(letter.status)
@@ -268,10 +273,13 @@ export default function Administration() {
     if (editingId) {
       // Merge over the stored record so the rich body/signatures/audit trail
       // written by the letter editor are not dropped by this lighter form.
-      setLetters(prev => prev.map(l => l.id === editingId ? { ...l, ...letter } : l));
+      setLetters(prev => prev.map(l => l.id !== editingId ? l : l.direction === 'Incoming'
+        // The incoming form knows only these fields; the date received, stage, comments and scans stay as they are.
+        ? { ...l, subject: letter.subject, senderName: letter.senderName, referenceNo: letter.referenceNo, assignTo: letter.assignTo, priority: letter.priority, description: letter.description, attachments: [...l.attachments, ...letter.attachments] }
+        : { ...l, ...letter }));
       addAuditNotif('letter', `Letter "${letter.subject}" updated`);
     } else {
-      setLetters(prev => [{ ...toAdvancedLetter(letter), id: `L-${String(prev.length + 1).padStart(3, '0')}` }, ...prev]);
+      setLetters(prev => [{ ...toAdvancedLetter(letter), id: (letter.direction === 'Incoming' ? 'INC-' : 'ADV-') + crypto.randomUUID(), letterNo: '' }, ...prev]);
       addAuditNotif('letter', `New letter "${letter.subject}" created`);
     }
     setShowForm(null); setEditingId(null);
@@ -466,6 +474,12 @@ export default function Administration() {
         {/* Main */}
         <div style={{ flex: 1, minWidth: 0 }}>
           
+          {letterError && ['outgoing-letters', 'incoming', 'fac-official', 'approvals'].includes(view) && (
+            <div role="alert" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', marginBottom: 12, borderRadius: 8, border: '1px solid var(--fac-danger)', background: 'var(--card)', color: 'var(--text-main)', fontSize: 13 }}>
+              <span><strong>{isArMain ? 'لم يُحفظ التغيير: ' : 'Not saved: '}</strong>{letterErrorText(letterError, isArMain)}</span>
+              <Button variant="secondary" size="sm" onClick={clearLetterError}>{isArMain ? 'إغلاق' : 'Close'}</Button>
+            </div>
+          )}
           {/* DASHBOARD — the approved design (15-Administration.html), filled
               with real letters, users, audit rows, deadlines and budget. */}
           {view === 'dashboard' && !isLegacyView() && <DeptHome id="administration" />}
@@ -487,6 +501,7 @@ export default function Administration() {
                 currentUser={currentUser}
                 isManager={isManager}
                 isAdmin={isAdmin}
+                covering={covering}
                 onNew={() => {
                   setEditingId(null);
                   try { localStorage.setItem('adv_tab', 'compose'); } catch {}
@@ -518,6 +533,7 @@ export default function Administration() {
                 currentUser={currentUser}
                 isManager={isManager}
                 isAdmin={isAdmin}
+                covering={covering}
                 onNew={() => {
                   /* New goes straight to the letter creating page (Compose), as the old ERP did. */
                   try { localStorage.setItem('adv_tab', 'compose'); } catch {}
@@ -617,6 +633,7 @@ export default function Administration() {
               currentUser={currentUser}
               isManager={isManager}
               isAdmin={isAdmin}
+              covering={covering}
               onOpenLetter={(id) => { setOutgoingEditor(id); setView('outgoing-letters'); }}
               onOpenDocument={(id) => { setEditingId(id); setShowForm('document'); }}
             />
@@ -1545,8 +1562,8 @@ function IncomingLetterForm({ editLetter, onSave, onClose }: { editLetter?: Admi
     onSave({
       id: editLetter?.id || '', letterNo: editLetter?.letterNo || generateLetterNo('Incoming'),
       date: today(), subject, type: 'External', recipient: 'Fujairah Adventures Centre',
-      description: desc, priority, status: 'Pending Manager Approval',
-      createdBy: 'system', createdByName: 'System', attachments: [...files, ...filesB, ...filesC], comments: [],
+      description: desc, priority, status: 'New',
+      createdBy: '', createdByName: '', attachments: [...files, ...filesB, ...filesC], comments: [],
       direction: 'Incoming', senderName, assignTo, referenceNo: refNo,
     });
   };

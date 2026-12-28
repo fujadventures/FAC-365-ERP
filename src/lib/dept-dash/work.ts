@@ -9,6 +9,8 @@ import { isPerson, same } from '@/lib/org-records';
 import { departmentOf, requestDoneOn, requestDue, requestOwner, requestStage } from '@/lib/org-rules';
 import { answeredOn, feedbackStage, permitStage, requestStage as governmentStage } from '@/lib/services-rules';
 import { UPDATE_OPEN, type Update } from '@/lib/strategy-rules';
+import { mayReadLetter } from '@/lib/letter-rules';
+import type { AdvancedLetter } from '@/types';
 import { CLOSED, day, daysBetween, is, isDate, L, live, openAt, str, type Row } from './core';
 import { DEPT_DASHBOARDS } from './registry';
 
@@ -204,7 +206,7 @@ export function deptJobs(dept: string, from: JobSource): Job[] {
   if (dept === 'administration') {
     for (const t of rows('admin_tasks')) if (live(t) && !cancelled(t.status)) put({ key: `task:${t.id}`, title: str(t.title), kind: L('Task', 'مهمة'), priority: str(t.priority), due: day(t.dueDate), owner: t.assignee, go: '/administration', state: done(t.status) ? 'done' : busy(t.status) ? 'doing' : 'todo', doneOn: dubai(t.completedAt || t.updatedAt) });
     for (const a of rows('admin_action_items')) if (live(a) && !cancelled(a.status)) put({ key: `action:${a.id}`, title: str(a.description), kind: L('Meeting action', 'إجراء اجتماع'), priority: str(a.priority), due: day(a.dueDate), owner: a.assignee, go: openAt('/administration/meetings', a.meetingId), state: done(a.status) ? 'done' : busy(a.status) ? 'doing' : 'todo', doneOn: dubai(a.completedAt || a.updatedAt) });
-    for (const l of rows('admin_letters')) if (live(l) && l.direction === 'Incoming' && !l.archivedAt && !is(l.status, /^(archived|rejected|sent|completed)$/i)) put({ key: `letter:${l.id}`, title: str(l.subject) || str(l.letterNo), kind: L('Incoming letter', 'خطاب وارد'), priority: str(l.priority), due: day(l.dueDate), since: dubai(l.date), owner: l.assignTo, go: openAt('/administration/incoming', l.id), state: l.assignTo && is(l.status, /^(approved|in progress)$/i) ? 'doing' : 'todo' });
+    for (const l of rows('admin_letters')) if (live(l) && l.direction === 'Incoming' && !l.archivedAt && !is(l.status, /^(archived|rejected|sent|completed)$/i)) put({ key: `letter:${l.id}`, title: mayReadLetter(l as Partial<AdvancedLetter>, me) ? str(l.subject) || str(l.letterNo) : 'Confidential letter', kind: L('Incoming letter', 'خطاب وارد'), priority: str(l.priority), due: day(l.dueDate), since: dubai(l.date), owner: l.assignTo, go: openAt('/administration/incoming', l.id), state: l.assignTo && is(l.status, /^(approved|in progress)$/i) ? 'doing' : 'todo' });
   }
   if (dept === 'strategy') {
     const soon = (due: string) => isDate(due) && daysBetween(today, due) <= 7;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, type Dispatch, type SetStateAction } from 'react';
+import { isGeneralManager } from '@/lib/access-policy';
 import { openOutOfOffice } from '@/lib/approval-ui';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2 from '@/components/proto-v2/PageV2';
@@ -8,9 +9,10 @@ import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import type { AdminComment, AdvancedLetter, DigitalSignature } from '@/types';
 import { hoursWaiting, stageOf, waitingOn, type AdminOutgoingUser } from './AdminOutgoingPage';
 import { USERS } from '@/data/users';
+import { canApproveLetters, decidesLetter, handlesLetters, letterStage, wroteLetter, type LetterPerson } from '@/lib/letter-rules';
 
-/** The people a letter can be sent to for approval (same list the full letter editor uses). */
-const APPROVERS = USERS.filter(u => u.role === 'Manager' || u.role === 'admin' || u.role === 'Super Admin');
+/** The people a letter can be sent to for approval: they can open the letter and may approve it (same list the full letter editor uses). */
+const APPROVERS = USERS.filter(canApproveLetters);
 
 /*
  * Administration · Outgoing Letters in the approved prototype layout
@@ -47,13 +49,15 @@ const today = () => new Date().toISOString().slice(0, 10);
 const stamp = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 
 export default function AdminOutgoingV2({
-  letters, setLetters, currentUser, isManager, isAdmin, onNew, onEdit, onNotify,
+  letters, setLetters, currentUser, isManager, isAdmin, covering, onNew, onEdit, onNotify,
 }: {
   letters: AdvancedLetter[];
   setLetters: Dispatch<SetStateAction<AdvancedLetter[]>>;
   currentUser: AdminOutgoingUser | null;
   isManager: boolean;
   isAdmin: boolean;
+  /** The approvers this person covers for today. */
+  covering?: LetterPerson[];
   onNew: () => void;
   onEdit: (id: string) => void;
   onNotify?: (type: string, message: string) => void;
@@ -61,11 +65,13 @@ export default function AdminOutgoingV2({
   const me = currentUser?.name || currentUser?.username || '';
   const outgoing = useMemo(() => letters.filter(l => l.direction === 'Outgoing' && !l.archivedAt), [letters]);
 
-  /** Same rule as before: managers and Administration act on letters in review, signature and dispatch; authors fix returned ones. */
+  const handles = isAdmin || handlesLetters(currentUser);
+  /** The approver decides and signs, Administration sends, the author fixes a returned letter. The server checks the same rule. */
   const waitingOnMe = (l: AdvancedLetter) => {
     const s = stageOf(l);
     if (s === 'returned') return isAdmin || (l.createdByName || l.createdBy) === me;
-    return ['review', 'sign', 'ready'].includes(s) && (isManager || isAdmin);
+    if (s === 'ready') return handles;
+    return ['review', 'sign'].includes(s) && decidesLetter(l, currentUser, covering);
   };
 
   const update = (l: AdvancedLetter, patch: Partial<AdvancedLetter>, action: string, details: string) => {
@@ -130,19 +136,20 @@ export default function AdminOutgoingV2({
     ],
     flow: ['Draft', 'Review', 'Signature', 'Dispatch', 'Sent'],
     actions: [
-      { label: 'Send for approval', tone: 'primary', show: l => ['draft', 'returned'].includes(stageOf(l)),
+      { label: 'Send for approval', tone: 'primary', show: l => handles && ['draft', 'returned'].includes(letterStage(l)),
         run: l => update(l, { status: 'Pending Manager Approval', submittedAt: stamp() }, 'Submitted', 'Sent for manager approval') },
-      { label: 'Approve', tone: 'primary', show: l => stageOf(l) === 'review' && (isManager || isAdmin),
+      { label: 'Approve', tone: 'primary', show: l => stageOf(l) === 'review' && decidesLetter(l, currentUser, covering),
         run: l => update(l, { status: 'Approved', approvedBy: currentUser?.name, approvalDate: today() }, 'Approved', 'Approved; waiting for signature') },
-      { label: 'Sign', tone: 'primary', show: l => stageOf(l) === 'sign' && (isManager || isAdmin),
+      { label: 'Sign', tone: 'primary', show: l => stageOf(l) === 'sign' && decidesLetter(l, currentUser, covering),
         run: l => {
           const sig: DigitalSignature = { id: uid(), userId: currentUser?.username || '', userName: currentUser?.name || '', userRole: currentUser?.role || '', dataUrl: '', signedAt: stamp() };
           update(l, { status: 'Approved', signatures: [...(l.signatures ?? []), sig] }, 'Signed', 'Signed digitally');
         } },
-      { label: 'Mark as sent', tone: 'primary', show: l => stageOf(l) === 'ready' && (isManager || isAdmin),
+      { label: 'Mark as sent', tone: 'primary', show: l => stageOf(l) === 'ready' && handles,
         run: l => update(l, { status: 'Sent', sentDate: today() }, 'Sent', 'Marked as sent') },
-      { label: 'Return', show: l => ['review', 'sign'].includes(stageOf(l)) && (isManager || isAdmin),
+      { label: 'Return', show: l => ['review', 'sign'].includes(stageOf(l)) && decidesLetter(l, currentUser, covering),
         run: l => update(l, { status: 'Returned for Correction' }, 'Returned', 'Returned for correction') },
+      { label: 'Open and print', show: l => !['draft', 'returned', 'review'].includes(letterStage(l)), run: l => onEdit(l.id) },
     ],
     onEdit: l => onEdit(l.id),
     comments: l => (l.comments ?? []).map(c => ({ who: c.userName || c.user || '—', when: c.date, text: c.text })),
@@ -167,7 +174,7 @@ export default function AdminOutgoingV2({
     ],
     listTitle: 'Letters',
     listSub: 'Click a row to open it',
-    canEdit: l => ['draft', 'returned', 'review'].includes(stageOf(l)) || isAdmin,
+    canEdit: l => ['draft', 'returned', 'review'].includes(letterStage(l)),
     canDelete: l => {
       if (!['draft', 'returned'].includes(stageOf(l))) return 'Letters in approval, signed or sent are official records and stay on file';
       return isAdmin || [currentUser?.username, currentUser?.name].includes(l.createdBy) || l.createdByName === currentUser?.name
@@ -188,7 +195,7 @@ export default function AdminOutgoingV2({
           { name: 'priority', label: 'Priority', kind: 'select', options: ['Low', 'Medium', 'High', 'Urgent'] },
           { name: 'replyTo', label: 'Reply to incoming letter', kind: 'select', options: ['—', ...letters.filter(x => x.direction === 'Incoming').slice(0, 30).map(x => x.letterNo)] },
           { name: 'letterDate', label: 'Letter date', kind: 'date', required: true },
-          { name: 'manager', label: 'Send for approval to', kind: 'select', options: APPROVERS.map(u => `${u.name} (${u.username})`), required: true },
+          { name: 'manager', label: 'Send for approval to', kind: 'select', options: APPROVERS.filter(u => !wroteLetter({ createdBy: currentUser?.username }, u) || isGeneralManager(u)).map(u => `${u.name} (${u.username})`), required: true },
           { name: 'signatoryName', label: 'Signed by (name)' },
           { name: 'signatoryPosition', label: 'Signatory position' },
           { name: 'body', label: 'Body', kind: 'textarea', required: true, wide: true },
@@ -199,11 +206,11 @@ export default function AdminOutgoingV2({
       submit: 'Send for review',
       flowNote: 'Review → Signature → Dispatch. Letterhead layout and field positions: open the letter and choose Edit.',
       onSubmit: v => {
-        const seq = letters.filter(x => x.direction === 'Outgoing').length + 1;
         const id = 'ADV-' + uid();
         const replyTo = v.replyTo && v.replyTo !== '—' ? v.replyTo : '';
         const row = {
-          id, letterNo: `FAC/LTR/${new Date().getFullYear()}/${String(seq).padStart(3, '0')}`, date: v.letterDate || today(),
+          /* The server gives the number when it saves the letter. */
+          id, letterNo: '', date: v.letterDate || today(),
           managerAssignedTo: /\(([^)]+)\)$/.exec(v.manager || '')?.[1] || '',
           signatoryName: v.signatoryName?.trim() || undefined, signatoryPosition: v.signatoryPosition?.trim() || undefined, closing: v.closing?.trim() || undefined,
           subject: v.subject?.trim() || '', recipient: v.recipient?.trim() || '', description: v.subject?.trim() || '',
@@ -219,7 +226,7 @@ export default function AdminOutgoingV2({
         setLetters(prev => [row, ...prev]);
       },
     },
-  }), [currentUser, isAdmin, isManager, letters, me, onEdit, onNew, onNotify]);
+  }), [covering, currentUser, handles, isAdmin, isManager, letters, me, onEdit, onNew, onNotify]);
 
   return (
     <ProtoV2 label="Outgoing letters">

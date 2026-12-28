@@ -6,6 +6,7 @@ import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import type { AdminDocument, AdvancedLetter } from '@/types';
+import { decidesLetter, type LetterPerson } from '@/lib/letter-rules';
 import { hoursWaiting, type AdminOutgoingUser } from './AdminOutgoingPage';
 
 /*
@@ -35,7 +36,7 @@ const waitings = (l: AdvancedLetter) => ['Pending Manager Approval', 'Resubmitte
 const LIMIT_H = 120;
 
 export default function AdminApprovalsV2({
-  letters, setLetters, documents, setDocuments, currentUser, isManager, isAdmin, onOpenLetter, onOpenDocument,
+  letters, setLetters, documents, setDocuments, currentUser, isManager, isAdmin, covering, onOpenLetter, onOpenDocument,
 }: {
   letters: AdvancedLetter[];
   setLetters: Dispatch<SetStateAction<AdvancedLetter[]>>;
@@ -44,6 +45,8 @@ export default function AdminApprovalsV2({
   currentUser: AdminOutgoingUser | null;
   isManager: boolean;
   isAdmin: boolean;
+  /** The approvers this person covers for today. */
+  covering?: LetterPerson[];
   onOpenLetter: (id: string) => void;
   onOpenDocument: (id: string) => void;
 }) {
@@ -51,7 +54,8 @@ export default function AdminApprovalsV2({
     const list: Row[] = [];
     for (const l of letters) {
       if (l.archivedAt) continue;
-      if (l.isConfidential && !isManager) continue;
+      /* An accepted incoming letter is "Approved" too, but nobody approves it: it is handled on Incoming Letters. */
+      if (l.direction === 'Incoming') continue;
       /* Waiting for a decision, or decided (approved / rejected / returned) so the tabs have their history. */
       if (!['Pending Manager Approval', 'Resubmitted', 'Approved', 'Rejected', 'Returned for Correction'].includes(l.status)) continue;
       list.push({ kind: 'letter', record: l });
@@ -60,7 +64,7 @@ export default function AdminApprovalsV2({
       if ((d.status || '') === 'Pending' || (d.status || '') === 'Review') list.push({ kind: 'document', record: d });
     }
     return list;
-  }, [documents, letters, isManager]);
+  }, [documents, letters]);
 
   const idOf = (r: Row) => `${r.kind}:${r.record.id}`;
   const statusOf = (r: Row) => (r.kind === 'letter'
@@ -77,8 +81,8 @@ export default function AdminApprovalsV2({
     return 'OK';
   };
   const hasWarning = (r: Row) => statusOf(r) === 'Waiting' && checkOf(r) !== 'OK';
-  const me = [currentUser?.username, currentUser?.name].filter(Boolean);
-  const canDecide = isManager || isAdmin;
+  /** The named approver decides a letter (the server checks the same rule); a manager decides a document. */
+  const decides = (r: Row) => statusOf(r) === 'Waiting' && (r.kind === 'letter' ? decidesLetter(r.record, currentUser, covering) : isManager);
 
   const decideLetter = (l: AdvancedLetter, status: 'Approved' | 'Returned for Correction' | 'Rejected', action: string) => {
     const entry = {
@@ -132,7 +136,7 @@ export default function AdminApprovalsV2({
     ],
     kpis: list => {
       const waiting = list.filter(r => statusOf(r) === 'Waiting');
-      const mine = waiting.filter(r => r.kind === 'document' ? canDecide : (me.includes(r.record.managerAssignedTo || '') || (!r.record.managerAssignedTo && canDecide)));
+      const mine = waiting.filter(decides);
       const escalated = waiting.filter(r => r.kind === 'letter' && hoursWaiting(r.record) >= LIMIT_H);
       const weekAgo = Date.now() - 7 * 86_400_000;
       const decided = letters.flatMap(l => l.auditTrail ?? []).filter(t => ['Approved', 'Rejected', 'Returned'].includes(t.action) && Date.parse(t.date) >= weekAgo);
@@ -161,7 +165,7 @@ export default function AdminApprovalsV2({
     actions: [
       {
         label: 'Approve', tone: 'primary',
-        show: r => isManager && statusOf(r) === 'Waiting',
+        show: decides,
         run: r => {
           if (r.kind === 'letter') decideLetter(r.record, 'Approved', 'Approved');
           else decideDocument(r.record, 'Approved', 'Approved and published');
@@ -169,7 +173,7 @@ export default function AdminApprovalsV2({
       },
       {
         label: 'Return',
-        show: r => isManager && statusOf(r) === 'Waiting',
+        show: decides,
         run: r => {
           if (r.kind === 'letter') decideLetter(r.record, 'Returned for Correction', 'Returned for correction');
           else decideDocument(r.record, 'Pending', 'Returned for correction');
@@ -177,7 +181,7 @@ export default function AdminApprovalsV2({
       },
       {
         label: 'Reject', tone: 'danger',
-        show: r => isManager && statusOf(r) === 'Waiting',
+        show: decides,
         run: r => {
           if (r.kind === 'letter') decideLetter(r.record, 'Rejected', 'Rejected');
           else decideDocument(r.record, 'Archived', 'Rejected and archived');
@@ -215,10 +219,10 @@ export default function AdminApprovalsV2({
         ['Status', r.record.status || '—'],
       ]),
     extraButtons: [
-      { label: 'Approve all without warnings', icon: 'checks', disabledReason: canDecide ? undefined : 'Only managers and Administration can approve',
+      { label: 'Approve all without warnings', icon: 'checks', disabledReason: rows.some(r => decides(r) && !hasWarning(r)) ? undefined : 'Nothing without a warning waits for you',
         run: () => {
           for (const r of rows) {
-            if (statusOf(r) !== 'Waiting' || hasWarning(r)) continue;
+            if (!decides(r) || hasWarning(r)) continue;
             if (r.kind === 'letter') decideLetter(r.record, 'Approved', 'Approved (approve all)');
             else decideDocument(r.record, 'Approved', 'Approved and published (approve all)');
           }
@@ -229,7 +233,7 @@ export default function AdminApprovalsV2({
     listTitle: 'Waiting for a decision',
     listSub: 'Click a row to open it',
     emptyText: 'Nothing is waiting for you',
-  }), [currentUser, isAdmin, isManager, onOpenDocument, onOpenLetter, rows]);
+  }), [covering, currentUser, isAdmin, isManager, onOpenDocument, onOpenLetter, rows]);
 
   return (
     <ProtoV2 label="Pending approvals">

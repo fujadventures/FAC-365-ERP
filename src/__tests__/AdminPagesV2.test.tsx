@@ -15,6 +15,7 @@ import AdminCalendarV2 from '@/components/modules/administration/AdminCalendarV2
 import AdminRecordsV2 from '@/components/modules/administration/AdminRecordsV2';
 
 const user = { name: 'Halima', username: 'halima', role: 'Manager', dept: 'Administration' };
+const staff = { name: 'Rashid', username: 'rashid.s', role: 'Employee', dept: 'Administration' };
 
 const letter = (over: Partial<AdvancedLetter>): AdvancedLetter => ({
   id: 'L1', letterNo: 'IN-1', date: '2026-12-10', subject: 'Site permit', type: 'External',
@@ -64,7 +65,7 @@ describe('Administration · Incoming Letters (approved layout)', () => {
   it('staff cannot accept; Edit asks for the editor', () => {
     const onEdit = vi.fn();
     render(<AdminIncomingV2 letters={[letter({ subject: 'Incoming one' })]} setLetters={vi.fn()}
-      currentUser={user} isManager={false} isAdmin={false} onNew={vi.fn()} onEdit={onEdit} />);
+      currentUser={staff} isManager={false} isAdmin={false} onNew={vi.fn()} onEdit={onEdit} />);
     fireEvent.click(screen.getByText('Incoming one'));
     expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
@@ -84,7 +85,7 @@ describe('Administration · FAC Official Letters (approved layout)', () => {
 
   it('a manager signs an approved FAC letter and a signature is stored', () => {
     const setLetters = vi.fn();
-    render(<AdminFacLettersV2 letters={[letter({ id: 'F1', subject: 'Salary certificate', tags: ['FAC'], status: 'Approved', signatures: [] })]}
+    render(<AdminFacLettersV2 letters={[letter({ id: 'F1', direction: 'Outgoing', subject: 'Salary certificate', tags: ['FAC'], status: 'Approved', signatures: [] })]}
       setLetters={setLetters} currentUser={user} isManager isAdmin={false} onNew={vi.fn()} onEdit={vi.fn()} />);
     fireEvent.click(screen.getByText('Salary certificate'));
     fireEvent.click(screen.getByRole('button', { name: 'Sign' }));
@@ -94,8 +95,8 @@ describe('Administration · FAC Official Letters (approved layout)', () => {
   });
 
   it('staff cannot sign', () => {
-    render(<AdminFacLettersV2 letters={[letter({ id: 'F1', subject: 'Salary certificate', tags: ['FAC'], status: 'Approved' })]}
-      setLetters={vi.fn()} currentUser={user} isManager={false} isAdmin={false} onNew={vi.fn()} onEdit={vi.fn()} />);
+    render(<AdminFacLettersV2 letters={[letter({ id: 'F1', direction: 'Outgoing', subject: 'Salary certificate', tags: ['FAC'], status: 'Approved' })]}
+      setLetters={vi.fn()} currentUser={staff} isManager={false} isAdmin={false} onNew={vi.fn()} onEdit={vi.fn()} />);
     fireEvent.click(screen.getByText('Salary certificate'));
     expect(screen.queryByRole('button', { name: 'Sign' })).toBeNull();
   });
@@ -127,7 +128,7 @@ describe('Administration · Pending Approvals (approved layout)', () => {
 
   it('staff see no decision buttons', () => {
     render(<AdminApprovalsV2 letters={[pending]} setLetters={vi.fn()} documents={[]} setDocuments={vi.fn()}
-      currentUser={user} isManager={false} isAdmin={false} onOpenLetter={vi.fn()} onOpenDocument={vi.fn()} />);
+      currentUser={staff} isManager={false} isAdmin={false} onOpenLetter={vi.fn()} onOpenDocument={vi.fn()} />);
     fireEvent.click(screen.getByText('Letter for review'));
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
@@ -183,7 +184,7 @@ describe('Administration · Documents (approved layout)', () => {
   });
 
   it('staff cannot publish', () => {
-    render(<AdminDocumentsV2 documents={[doc({})]} setDocuments={vi.fn()} currentUser={user} isManager={false} isAdmin={false} onNew={vi.fn()} />);
+    render(<AdminDocumentsV2 documents={[doc({})]} setDocuments={vi.fn()} currentUser={staff} isManager={false} isAdmin={false} onNew={vi.fn()} />);
     fireEvent.click(screen.getAllByText('Trade licence 2026').find(el => el.closest('tr'))!);
     expect(screen.queryByRole('button', { name: 'Approve and publish' })).toBeNull();
   });

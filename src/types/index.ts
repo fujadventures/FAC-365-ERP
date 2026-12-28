@@ -1064,6 +1064,10 @@ export interface AdvancedLetter extends AdminLetter {
   requestedBy?: string;
   managerAssignedTo?: string;
   internalName?: string;
+  /** Counts the saves; the server refuses a save made on an older copy. */
+  rev?: number;
+  /** The OUT number an old incoming letter was given by mistake, shown beside its own number. */
+  issuedNo?: string;
 }
 
 export interface AdminMeeting {

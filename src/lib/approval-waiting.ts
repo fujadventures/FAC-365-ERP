@@ -2,7 +2,9 @@ import { getDb, queryAll } from '@/lib/db';
 import { getUsers } from '@/lib/user-store';
 import { USERS } from '@/data/users';
 import { DEPT_TO_MODULE } from '@/data/constants';
-import { normalizeAccess } from '@/lib/access-policy';
+import { isGeneralManager, normalizeAccess } from '@/lib/access-policy';
+import { mayDecideLetter, wroteLetter } from '@/lib/letter-rules';
+import { unpack } from '@/lib/marketing-server';
 import { gmFor } from '@/lib/leave-gm';
 import { waitsForGm } from '@/lib/leave-policy';
 import { departmentName } from '@/lib/org-rules';
@@ -11,6 +13,7 @@ import { reportRef } from '@/lib/it-plan-server';
 import { waitingReports } from '@/lib/it-plan-report-server';
 import { getAllRequests } from '@/app/api/sync/store';
 import type { WaitingItem } from '@/lib/approval-engine';
+import type { AdvancedLetter } from '@/types';
 
 /**
  * Everything currently waiting on one person's decision, for the reminder job.
@@ -80,17 +83,21 @@ export async function collectWaitingItems(): Promise<WaitingItem[]> {
      (or the Administration managers when none is named); a returned letter waits on its author.
      Signature stays with the signing authority and is not chased here. */
   const userOf = (handle: unknown) => people.find(u => [u.username, u.name].map(normalizeAccess).includes(normalizeAccess(handle)));
-  for (const l of queryAll(db, 'admin_letters')) {
+  for (const stored of queryAll(db, 'admin_letters')) {
+    // Direction, named approver and history travel in `data`; the columns alone made every incoming letter look like an outgoing one.
+    const l = unpack(stored);
     if (String(l.direction || '') === 'Incoming' || l.archivedAt) continue;
     const status = String(l.status || '');
     const trail = (() => { try { return Array.isArray(l.auditTrail) ? l.auditTrail as { date?: string }[] : JSON.parse(String(l.auditTrail || '[]')); } catch { return []; } })();
     const since = String(trail?.[0]?.date || l.date || '');
-    const title = `Letter ${String(l.refNumber || l.id)}: ${String(l.subject || '').slice(0, 80)}`;
+    const title = `Letter ${String(l.letterNo || l.id)}: ${String(l.subject || '').slice(0, 80)}`;
     if (['Pending Manager Approval', 'Resubmitted', 'New'].includes(status)) {
       const named = userOf(l.managerAssignedTo);
-      const holders = named ? [named] : managersOf('administration');
-      for (const h of holders) {
-        if (normalizeAccess(h.username) === normalizeAccess(l.createdBy)) continue;
+      const letter = l as unknown as AdvancedLetter;
+      const may = (list: typeof people) => list.filter(p => !wroteLetter(letter, p) && mayDecideLetter(letter, p));
+      const chosen = may(named ? [named] : managersOf('administration'));
+      // Nobody there who may decide: the letter waits for the General Manager.
+      for (const h of chosen.length ? chosen : may(people.filter(isGeneralManager))) {
         items.push({ key: `letter:${l.id}:review:${h.username}`, escalationKey: `letter:${l.id}:review`, title, holder: h.username, since, priority: String(l.priority || ''), link: '/administration/outgoing' });
       }
     } else if (status === 'Returned for Correction') {

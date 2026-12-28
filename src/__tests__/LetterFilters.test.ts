@@ -505,7 +505,7 @@ describe('full pipeline matches the table behaviour', () => {
 });
 
 describe('official letter approval permissions', () => {
-  const pending = mk({ status: 'Pending Manager Approval' });
+  const pending = mk({ status: 'Pending Manager Approval', createdBy: 'writer', createdByName: 'Writer' });
 
   it('blocks employees even when the letter has no assigned manager', () => {
     expect(canReviewOfficialLetter(pending, { role: 'Employee', username: 'employee' })).toBe(false);
@@ -516,6 +516,7 @@ describe('official letter approval permissions', () => {
     expect(canReviewOfficialLetter(assigned, { role: 'Manager', username: 'other' })).toBe(false);
     expect(canReviewOfficialLetter(assigned, { role: 'Manager', username: 'reviewer' })).toBe(true);
     expect(canReviewOfficialLetter(assigned, { role: 'Super Admin', username: 'admin' })).toBe(true);
+    expect(canReviewOfficialLetter({ ...assigned, createdBy: 'reviewer' }, { role: 'Manager', username: 'reviewer' })).toBe(false);
   });
 
   it('excludes archived and already decided letters', () => {

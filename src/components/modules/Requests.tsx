@@ -1,6 +1,9 @@
 'use client';
 
-import { canReviewOfficialLetter, canViewConfidential } from '@/lib/letter-filters';
+import { canReviewOfficialLetter } from '@/lib/letter-filters';
+import { readLetter, saveLetter } from '@/lib/letter-client';
+import { letterErrorText } from '@/lib/letter-rules';
+import type { AdvancedLetter } from '@/types';
 import { useState, useMemo, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { USERS, getManager, getDeptHead } from '@/data/users';
@@ -107,18 +110,14 @@ export default function Requests() {
   const [letterChangeComment, setLetterChangeComment] = useState('');
 
   // Load linked letter for Letter Approval requests
+  const linkedLetterId = viewReq?.category === 'Letter Approval' ? viewReq.notes?.replace('LINKED_LETTER:', '') || '' : '';
   useEffect(() => {
-    if (viewReq?.category === 'Letter Approval') {
-      const letterId = viewReq.notes?.replace('LINKED_LETTER:', '');
-      if (letterId) {
-        try {
-          const letters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
-          const found = letters.find((l: any) => l.id === letterId);
-          setLinkedLetter(found && (!found.isConfidential || canViewConfidential(currentUser?.role)) ? found : null);
-        } catch { setLinkedLetter(null); }
-      } else setLinkedLetter(null);
-    } else setLinkedLetter(null);
-  }, [viewReq, currentUser?.role]);
+    setLinkedLetter(null);
+    if (!linkedLetterId) return;
+    let live = true;
+    readLetter(linkedLetterId).then(found => { if (live) setLinkedLetter(found); }).catch(() => {});
+    return () => { live = false; };
+  }, [linkedLetterId]);
   useEffect(() => {
     const cached = (() => { try { return localStorage.getItem('adv_letterhead_logo') || ''; } catch { return ''; } })();
     if (cached) { setLetterheadLogo(cached); return; }
@@ -363,55 +362,20 @@ export default function Requests() {
   };
 
   // ─── Letter Approval handlers ───
-  const approveLinkedLetter = (req: ERPRequest) => {
-    const letterId = req.notes?.replace('LINKED_LETTER:', '');
-    if (!letterId) return;
-    try {
-      const allLetters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
-      const idx = allLetters.findIndex((l: any) => l.id === letterId);
-      if (idx === -1 || !canReviewOfficialLetter(allLetters[idx], currentUser)) return;
-      allLetters[idx] = { ...allLetters[idx], status: 'Approved', approvedBy: currentUser?.name, approvalDate: now() };
-      localStorage.setItem('adv_letters', JSON.stringify(allLetters));
-      updateRequest(req.id, { status: 'Approved', managerApproval: 'Approved', deptHeadApproval: 'Approved', resolvedDate: now() } as any);
-      addNotification({ message: `Letter "${allLetters[idx].subject || 'Untitled'}" (${allLetters[idx].letterNo}) approved by ${currentUser?.name}`, user: allLetters[idx].createdBy, read: false, date: now(), requestId: letterId, type: 'letters' });
-      const adminUsers = USERS.filter(u => ['admin', 'Super Admin'].includes(u.role));
-      adminUsers.forEach(au => addNotification({ message: `Letter "${allLetters[idx].subject || 'Untitled'}" (${allLetters[idx].letterNo}) approved — ready for processing`, user: au.username, read: false, date: now(), requestId: letterId, type: 'letters' }));
-      setLinkedLetter(allLetters[idx]);
-      setViewReq(null);
-    } catch (e) { console.warn('Failed to approve letter', e); }
+  /** The letter itself is changed on the server; the request follows only when the server accepted it. */
+  const decideLinkedLetter = async (req: ERPRequest, change: Partial<AdvancedLetter>, request: Partial<ERPRequest>, said: string, reason = '') => {
+    const letter = linkedLetter as AdvancedLetter | null;
+    if (!letter || !canReviewOfficialLetter(letter, currentUser, coveringFor)) return;
+    const answer = await saveLetter({ ...letter, ...change, auditTrail: [{ id: 'RQ-' + crypto.randomUUID(), letterId: letter.id, action: said, user: '', userName: '', date: '', details: reason }, ...(letter.auditTrail || [])] });
+    if ('error' in answer) { alert(letterErrorText(answer.error, lang === 'ar')); return; }
+    updateRequest(req.id, request);
+    addNotification({ message: `Letter "${letter.subject || 'Untitled'}" (${letter.letterNo}): ${said.toLowerCase()} by ${currentUser?.name}${reason ? `. ${reason}` : ''}`, user: letter.createdBy, read: false, date: now(), requestId: letter.id, type: 'letters' });
+    setLinkedLetter(answer.letter);
+    setViewReq(null);
   };
-
-  const rejectLinkedLetter = (req: ERPRequest, reason: string) => {
-    const letterId = req.notes?.replace('LINKED_LETTER:', '');
-    if (!letterId || !reason.trim()) return;
-    try {
-      const allLetters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
-      const idx = allLetters.findIndex((l: any) => l.id === letterId);
-      if (idx === -1 || !canReviewOfficialLetter(allLetters[idx], currentUser)) return;
-      allLetters[idx] = { ...allLetters[idx], status: 'Rejected', rejectionReason: reason.trim() };
-      localStorage.setItem('adv_letters', JSON.stringify(allLetters));
-      updateRequest(req.id, { status: 'Rejected', managerApproval: 'Rejected', resolvedDate: now() } as any);
-      addNotification({ message: `Letter "${allLetters[idx].subject || 'Untitled'}" (${allLetters[idx].letterNo}) was rejected. Reason: ${reason.trim()}`, user: allLetters[idx].createdBy, read: false, date: now(), requestId: letterId, type: 'letters' });
-      setLinkedLetter(null);
-      setViewReq(null);
-    } catch (e) { console.warn('Failed to reject letter', e); }
-  };
-
-  const requestLetterChanges = (req: ERPRequest, comment: string) => {
-    const letterId = req.notes?.replace('LINKED_LETTER:', '');
-    if (!letterId || !comment.trim()) return;
-    try {
-      const allLetters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
-      const idx = allLetters.findIndex((l: any) => l.id === letterId);
-      if (idx === -1 || !canReviewOfficialLetter(allLetters[idx], currentUser)) return;
-      allLetters[idx] = { ...allLetters[idx], status: 'Returned for Correction', revisionComment: comment.trim(), requestedBy: currentUser?.name };
-      localStorage.setItem('adv_letters', JSON.stringify(allLetters));
-      updateRequest(req.id, { status: 'Returned for Correction' } as any);
-      addNotification({ message: `Letter "${allLetters[idx].subject || 'Untitled'}" (${allLetters[idx].letterNo}) needs changes. Comment: ${comment.trim()}`, user: allLetters[idx].createdBy, read: false, date: now(), requestId: letterId, type: 'letters' });
-      setLinkedLetter(null);
-      setViewReq(null);
-    } catch (e) { console.warn('Failed to request changes', e); }
-  };
+  const approveLinkedLetter = (req: ERPRequest) => decideLinkedLetter(req, { status: 'Approved' }, { status: 'Approved', managerApproval: 'Approved', deptHeadApproval: 'Approved', resolvedDate: now() }, 'Approved');
+  const rejectLinkedLetter = (req: ERPRequest, reason: string) => { if (reason.trim()) void decideLinkedLetter(req, { status: 'Rejected', rejectionReason: reason.trim() }, { status: 'Rejected', managerApproval: 'Rejected', resolvedDate: now() }, 'Rejected', reason.trim()); };
+  const requestLetterChanges = (req: ERPRequest, comment: string) => { if (comment.trim()) void decideLinkedLetter(req, { status: 'Returned for Correction', revisionComment: comment.trim() }, { status: 'Returned for Correction' }, 'Returned', comment.trim()); };
 
   const handleDeptApprove = (req: ERPRequest) => {
     const officer = assignOfficer || req.assignedOfficer || currentUser?.username;
@@ -1868,10 +1832,8 @@ export default function Requests() {
 
               {/* ─── Letter Preview (Letter Approval requests) ─── */}
               {viewReq.category === 'Letter Approval' && (() => {
-                const letterId = viewReq.notes?.replace('LINKED_LETTER:', '');
-                let ll: any = null;
-                if (letterId) { try { const all = JSON.parse(localStorage.getItem('adv_letters') || '[]'); ll = all.find((a: any) => a.id === letterId); } catch {} }
-                if (!ll || (ll.isConfidential && !canViewConfidential(currentUser?.role))) return <div style={{ marginBottom: 14, padding: 12, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 12, color: 'var(--muted)' }}>📄 Letter preview not available (ID: {letterId})</div>;
+                const ll: any = linkedLetter;
+                if (!ll) return <div style={{ marginBottom: 14, padding: 12, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 12, color: 'var(--muted)' }}>📄 Letter preview not available (ID: {linkedLetterId})</div>;
                 /* Same defaults and same saved layout as the letter editor (adv_field_pos). */
                 const dp = { enRef: { top: 188, left: 140, width: 200 }, enDate: { top: 233, left: 140, width: 140 }, arRef: { top: 188, right: 170, width: 200 }, arDate: { top: 233, right: 170, width: 200 }, body: { top: 260, left: 30, right: 30 } };
                 const fp: Record<string, any> = (() => { try { const s = JSON.parse(localStorage.getItem('adv_field_pos') || 'null')?.pos; return s ? { ...dp, ...s } : dp; } catch { return dp; } })();
@@ -1982,14 +1944,14 @@ export default function Requests() {
                     {ll.attachments?.length > 0 && (
                       <div style={{ marginTop: 12, fontSize: 12, borderTop: '1px solid var(--border)', paddingTop: 8 }}>{ll.attachments.map((a: any, i: number) => <div key={i}>📎 {a.name}</div>)}</div>
                     )}
-                    {canReviewOfficialLetter(ll, currentUser) && (
+                    {canReviewOfficialLetter(ll, currentUser, coveringFor) && (
                       <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
-                        <Button variant="primary" style={{ background: '#1F6E43', padding: '8px 24px' }} onClick={() => { if (confirm('Approve this letter?')) approveLinkedLetter(viewReq); }}>✓ Approve</Button>
+                        <Button variant="primary" style={{ background: '#1F6E43', padding: '8px 24px' }} onClick={() => { if (confirm('Approve this letter?')) void approveLinkedLetter(viewReq); }}>✓ Approve</Button>
                         <Button variant="danger" style={{ padding: '8px 24px' }} onClick={() => { const r = window.prompt('Reason for rejection (required):'); if (r) rejectLinkedLetter(viewReq, r); }}>✕ Reject</Button>
                         <Button variant="primary" style={{ background: '#7A3B13', padding: '8px 24px' }} onClick={() => { const c = window.prompt('Comments for changes (required):'); if (c) requestLetterChanges(viewReq, c); }}>↩ Request Changes</Button>
                       </div>
                     )}
-                    {ll.status === 'Pending Manager Approval' && !canReviewOfficialLetter(ll, currentUser) && (
+                    {ll.status === 'Pending Manager Approval' && !canReviewOfficialLetter(ll, currentUser, coveringFor) && (
                       <div style={{ marginTop: 14, fontSize: 12, color: 'var(--muted)', fontStyle: 'italic', textAlign: 'center' }}>⏳ Awaiting manager's review</div>
                     )}
                     {ll.status !== 'Pending Manager Approval' && (

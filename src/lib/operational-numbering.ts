@@ -45,7 +45,10 @@ export const operationalNumbers: Record<string, NumberField> = {
 
 export function operationalSeries(table: string, series: string, row: Record<string, unknown>) {
   if (table === 'admin_letters') {
-    return series + (String(row.direction || row.type).toLowerCase() === 'incoming' ? '-IN' : '-OUT');
+    // The table has no direction column: the whole letter travels as JSON in `data`.
+    let direction = row.direction || row.type;
+    try { direction = row.direction || JSON.parse(String(row.data || '{}')).direction || row.type; } catch { /* the columns still count */ }
+    return series + (String(direction).toLowerCase() === 'incoming' ? '-IN' : '-OUT');
   }
   return series;
 }

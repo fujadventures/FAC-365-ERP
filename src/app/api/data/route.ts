@@ -19,6 +19,7 @@ import { hrTableDenial, resolveHrScope, scopeHrRows, hrWriteDenial, logHrWrite, 
 import { dubaiToday } from '@/lib/marketing-server';
 import { markOnBehalfOf } from '@/lib/change-log';
 import { activeDelegatorsFor, findProfile } from '@/lib/approval-engine';
+import { readableLetters, saveLetters } from '@/lib/letter-server';
 
 /** Registers a delegate may read while covering (decisions still go through their own routes). */
 const DELEGABLE_READ_TABLES = ['events', 'event_requests', 'event_approvals', 'project_change_requests', 'projects'];
@@ -50,6 +51,10 @@ export async function GET(req: NextRequest) {
       const p = await findProfile(name);
       if (p && !tableAccessDenial({ username: p.username, role: String(p.role || ''), dept: String(p.dept || '') }, table, 'read')) { denial = null; break; }
     }
+  }
+  if (table === 'admin_letters') {
+    const letters = await readableLetters(await getAll(table), { ...auth.user, username: auth.username }, !!denial);
+    return letters ? NextResponse.json(letters) : NextResponse.json({ error: denial, restricted: true }, { status: 403 });
   }
   if (denial) return NextResponse.json({ error: denial, restricted: true }, { status: 403 });
   let data = (await getAll(table)).map(stripSecretColumns);
@@ -90,6 +95,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
     }
     const writeDenial = tableAccessDenial({ username: auth.username, role: auth.user.role, dept: auth.user.dept }, table, 'write');
+    // Letters check each change themselves, so that an approver's delegate from another department can decide.
+    if (table === 'admin_letters') {
+      const { savedRows, rejected } = await saveLetters((Array.isArray(data) ? data : [data]) as Record<string, unknown>[], { ...auth.user, username: auth.username });
+      if (savedRows.length) bumpDataStamp(table);
+      return NextResponse.json(
+        { success: savedRows.length > 0, saved: savedRows.length, savedRows, rejected, ...(rejected.length ? { error: rejected[0].reason } : {}) },
+        { status: savedRows.length || !rejected.length ? 200 : rejected[0].status },
+      );
+    }
     if (writeDenial) return NextResponse.json({ error: writeDenial, restricted: true }, { status: 403 });
     /* finance_budgets is decided per row below: a department may prepare its
        own budget plan there, while every other finance record stays with
@@ -362,6 +376,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   }
   if (table === 'tickets') return NextResponse.json({ error: 'Close or cancel this ticket through IT.' }, { status: 409 });
+  if (table === 'admin_letters') return NextResponse.json({ error: 'Official letters stay on file. Archive the letter instead.' }, { status: 409 });
   /* History is not deleted to make a screen tidy; it is corrected by the flow
      that owns the money. */
   if (table === 'event_budgets' || table === 'event_expenses') {

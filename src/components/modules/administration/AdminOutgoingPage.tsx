@@ -36,7 +36,8 @@ export function stageOf(letter: AdvancedLetter): string {
   if (s === 'Draft') return 'draft';
   if (s === 'Pending Manager Approval' || s === 'Resubmitted' || s === 'New') return 'review';
   if (s === 'Returned for Correction' || s === 'Rejected') return 'returned';
-  if (s === 'Sent') return 'sent';
+  // A letter with a sending date has left, also when the old register kept it as "Approved".
+  if (s === 'Sent' || (letter.sentDate && ['Approved', 'Completed'].includes(s))) return 'sent';
   if (s === 'Approved' || s === 'Completed') {
     return (letter.signatures?.length ?? 0) > 0 ? 'ready' : 'sign';
   }

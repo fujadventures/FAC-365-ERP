@@ -82,7 +82,7 @@ export default function AdminIncomingV2({
   /** A letter counts as replied when an outgoing letter points back to it. */
   const repliedNos = useMemo(() => new Set(letters.filter(o => o.direction === 'Outgoing')
     .flatMap(o => [o.referenceNo, (o as { threadId?: string }).threadId]).filter(Boolean) as string[]), [letters]);
-  const stage = (l: AdvancedLetter) => stageOfIncoming(l, !!l.letterNo && repliedNos.has(l.letterNo));
+  const stage = (l: AdvancedLetter) => stageOfIncoming(l, [l.letterNo, l.issuedNo].some(no => !!no && repliedNos.has(no)));
   const me = [currentUser?.name, currentUser?.username].filter(Boolean);
 
   const update = (l: AdvancedLetter, patch: Partial<AdvancedLetter>, action: string, details: string) => {
@@ -106,7 +106,7 @@ export default function AdminIncomingV2({
     detailTitle: l => l.subject || l.letterNo,
     statusOf: stage,
     statusTone: STAGE_TONE,
-    searchText: l => [l.letterNo, l.subject, l.senderName, l.senderDept, l.referenceNo, l.assignTo, l.status].join(' '),
+    searchText: l => [l.letterNo, l.issuedNo, l.subject, l.senderName, l.senderDept, l.referenceNo, l.assignTo, l.status].join(' '),
     emptyText: 'No incoming letters yet',
     columns: [
       { key: 'letterNo', label: 'Letter no.', kind: 'ref', value: l => l.letterNo || l.id },
@@ -139,7 +139,7 @@ export default function AdminIncomingV2({
         { label: 'Received this month', value: String(month.length), note: 'Registered letters', tone: 'ok', icon: 'mail' },
         { label: 'Replied on time', value: replied.length ? `${Math.round((onTime.length / replied.length) * 100)}%` : '—', note: 'Target 95%', tone: 'at', icon: 'clock' },
         { label: 'Not assigned', value: String(list.filter(l => !l.assignTo && !CLOSED.includes(l.status)).length), note: 'No owner yet', tone: 'at', icon: 'inbox' },
-        { label: 'Linked to a reply', value: String(list.filter(l => l.letterNo && letters.some(o => o.direction === 'Outgoing' && o.referenceNo === l.letterNo)).length), note: 'Reply on file', tone: 'ok', icon: 'share' },
+        { label: 'Linked to a reply', value: String(list.filter(l => l.letterNo && letters.some(o => o.direction === 'Outgoing' && o.referenceNo && [l.letterNo, l.issuedNo].includes(o.referenceNo))).length), note: 'Reply on file', tone: 'ok', icon: 'share' },
       ];
     },
     tabs: ['Registered', 'Assigned', 'In progress', 'Replied', 'Closed'].map(label => ({
@@ -170,9 +170,9 @@ export default function AdminIncomingV2({
         run: l => {
           /* A draft reply in Outgoing Letters, linked to this letter, so the thread and "Replied" work. */
           const id = 'ADV-' + uid();
-          const seq = letters.filter(x => x.direction === 'Outgoing').length + 1;
           const draft = {
-            id, letterNo: `FAC/LTR/${new Date().getFullYear()}/${String(seq).padStart(3, '0')}`, date: today(),
+            /* The server gives the number when it saves the letter. */
+            id, letterNo: '', date: today(),
             subject: `Re: ${l.subject}`, recipient: l.senderName || '', description: `Reply to ${l.letterNo}`, type: 'External',
             priority: l.priority, status: 'Draft', createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
             attachments: [], comments: [], direction: 'Outgoing', body: '', signatures: [], qrData: '', tags: ['OUTGOING'], cc: [], bcc: [],
@@ -180,7 +180,7 @@ export default function AdminIncomingV2({
             auditTrail: [{ id: uid(), letterId: id, action: 'Created', user: currentUser?.username || '', userName: currentUser?.name || '', date: stamp(), details: `Reply to ${l.letterNo}` }],
           } as AdvancedLetter;
           setLetters(prev => [draft, ...prev.map(x => (x.id === l.id && x.status !== 'Approved'
-            ? { ...x, status: 'Approved' as AdvancedLetter['status'], auditTrail: [{ id: uid(), letterId: l.id, action: 'Reply started', user: currentUser?.username || '', userName: currentUser?.name || '', date: stamp(), details: `Draft reply ${draft.letterNo} in Outgoing Letters` }, ...(x.auditTrail ?? [])] }
+            ? { ...x, status: 'Approved' as AdvancedLetter['status'], auditTrail: [{ id: uid(), letterId: l.id, action: 'Reply started', user: currentUser?.username || '', userName: currentUser?.name || '', date: stamp(), details: 'Draft reply in Outgoing Letters' }, ...(x.auditTrail ?? [])] }
             : x))]);
         },
       },
@@ -203,6 +203,7 @@ export default function AdminIncomingV2({
     documents: l => (l.attachments ?? []).map(a => ({ name: a.name, meta: 'Scanned copy', href: a.url })),
     more: l => [
       ['Letter no.', l.letterNo || l.id],
+      ...(l.issuedNo ? [['Number given by mistake', l.issuedNo] as [string, string]] : []),
       ['Sender reference', l.referenceNo || '—'],
       ['From', l.senderName || '—'],
       ['Sender department', l.senderDept || '—'],
@@ -243,13 +244,11 @@ export default function AdminIncomingV2({
       submit: 'Register',
       flowNote: 'Assigned → In progress → Replied → Closed',
       onSubmit: v => {
-        const year = new Date().getFullYear();
-        const n = letters.filter(x => x.direction === 'Incoming' && (x.letterNo || '').startsWith(`INC-${year}`)).length + 1;
         const id = 'INC-' + uid();
         const priority = (v.priority || 'Medium') as AdvancedLetter['priority'];
         const files = (() => { try { return JSON.parse(v.scan || '[]') as { name: string; size: number; data: string }[]; } catch { return []; } })();
         const row = {
-          id, letterNo: `INC-${year}-${String(n).padStart(4, '0')}`, date: v.received || today(), subject: v.subject?.trim() || '',
+          id, letterNo: '', date: v.received || today(), subject: v.subject?.trim() || '',
           type: 'External', recipient: 'FAC', description: v.notes?.trim() || v.subject?.trim() || '', priority, status: 'New',
           createdBy: currentUser?.username || '', createdByName: currentUser?.name || '', comments: [], direction: 'Incoming',
           senderName: v.from?.trim() || '', senderDept: v.dept || '', referenceNo: v.senderRef?.trim() || undefined,

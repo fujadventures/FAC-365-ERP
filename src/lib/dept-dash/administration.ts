@@ -4,6 +4,8 @@ import {
   openAt, str, num, day, is, isDate, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, unpack,
 } from './core';
 import { enrich, monthly } from './period';
+import { mayReadLetter } from '@/lib/letter-rules';
+import type { AdvancedLetter } from '@/types';
 
 const LST_AR: Record<string, string> = { Approved: 'معتمد', Draft: 'مسودة', Pending: 'بانتظار الاعتماد', Signed: 'موقّع', Sent: 'مُرسل', Rejected: 'مرفوض', Received: 'مُستلَم' };
 
@@ -19,7 +21,9 @@ export function buildAdministration(read: Reader, ctx: DeptCtx): DeptData {
   const roles = read('erp_roles', ['id', 'name']);
   const letters = read('admin_letters', ['id', 'refNo', 'letterNo', 'subject', 'recipient', 'category', 'status', 'date', 'createdBy']);
   const lettersMonth = letters.filter(l => day(l.date).startsWith(ym));
-  const toSign = letters.filter(l => is(l.status, /pending|awaiting|submitted|review|to sign/i));
+  const whole = new Map(unpack(read('admin_letters', ['id', 'createdBy', 'data'])).map(l => [str(l.id), l as Partial<AdvancedLetter>]));
+  const toSign = letters.filter(l => is(l.status, /pending|awaiting|submitted|review|to sign/i) && whole.get(str(l.id))?.direction !== 'Incoming' && !whole.get(str(l.id))?.archivedAt);
+  const subjectOf = (l: { id?: unknown; subject?: unknown }, secret: string) => (mayReadLetter(whole.get(str(l.id)) ?? {}, ctx.user) ? str(l.subject).slice(0, 50) : secret);
   const drafts = letters.filter(l => is(l.status, /^draft$/i));
   const meetings = read('admin_meetings', ['id', 'title', 'date', 'time', 'location', 'organizer', 'status']);
   const meetMonth = meetings.filter(m => day(m.date).startsWith(ym) && !is(m.status, /cancel/i));
@@ -35,7 +39,7 @@ export function buildAdministration(read: Reader, ctx: DeptCtx): DeptData {
   const review = unpack(read('admin_record_classes', ['id', 'name', 'itemsDue', 'owner', 'status', 'data'])).filter(c => num(c.itemsDue) > 0).sort((a, b) => num(b.itemsDue) - num(a.itemsDue));
 
   const decisions: DeptDecision[] = [
-    ...toSign.map(l => ({ key: 'lt' + l.id, title: L(`Letter to sign · ${str(l.subject).slice(0, 50)}`, `خطاب للتوقيع · ${str(l.subject).slice(0, 50)}`), meta: [str(l.refNo || l.letterNo), str(l.recipient), `${ageDays(str(l.date), today)} d`].filter(Boolean).join(' · '), date: day(l.date), late: ageDays(str(l.date), today) > 3, go: '/administration/approvals', action: REVIEW, tone: 'amb' as const })),
+    ...toSign.map(l => ({ key: 'lt' + l.id, title: L(`Letter to sign · ${subjectOf(l, 'Confidential')}`, `خطاب للتوقيع · ${subjectOf(l, 'سري')}`), meta: [str(l.refNo || l.letterNo), str(l.recipient), `${ageDays(str(l.date), today)} d`].filter(Boolean).join(' · '), date: day(l.date), late: ageDays(str(l.date), today) > 3, go: '/administration/approvals', action: REVIEW, tone: 'amb' as const })),
     ...lateActions.map(a => ({ key: 'ai' + a.id, title: L(`Meeting action overdue`, `إجراء اجتماع متأخر`), meta: [str(a.description).slice(0, 60), str(a.assignee)].filter(Boolean).join(' · '), date: day(a.dueDate), late: true, go: openAt('/administration/meetings', a.meetingId), action: REVIEW, tone: 'red' as const })),
   ];
 
@@ -75,7 +79,7 @@ export function buildAdministration(read: Reader, ctx: DeptCtx): DeptData {
         items: nextMeet.slice(0, 5).map(m => ({ key: str(m.id), title: str(m.title), meta: [day(m.date), str(m.time), str(m.location)].filter(Boolean).join(' · '), pill: L(str(m.status), str(m.status)), tone: 'blu' as const })) },
       { kind: 'bars', key: 'users-dept', title: L('Users by department', 'المستخدمون حسب الوحدة'), sub: L('Active accounts', 'الحسابات النشطة'), empty: L('No user accounts.', 'لا حسابات.'), rows: bars(countBy(active, u => str(u.dept))) },
       { kind: 'list', key: 'incoming', title: L('Incoming letters open', 'خطابات واردة مفتوحة'), sub: L('Not closed yet, reply date first', 'لم تُغلق بعد، الأقرب موعدًا للرد أولًا'), empty: L('No incoming letter is open.', 'لا خطاب وارد مفتوح.'), go: '/administration/incoming',
-        items: incoming.slice(0, 5).map(l => ({ key: str(l.id), title: str(l.subject), meta: [str(l.letterNo), str(l.senderName)].filter(Boolean).join(' · '), pill: L(day(l.dueDate) || 'No date', day(l.dueDate) || 'بلا موعد'), tone: lateIn.includes(l) ? 'red' as const : 'amb' as const })) },
+        items: incoming.slice(0, 5).map(l => ({ key: str(l.id), title: mayReadLetter(l as Partial<AdvancedLetter>, ctx.user) ? str(l.subject) : 'Confidential letter', meta: [str(l.letterNo), mayReadLetter(l as Partial<AdvancedLetter>, ctx.user) ? str(l.senderName) : ''].filter(Boolean).join(' · '), pill: L(day(l.dueDate) || 'No date', day(l.dueDate) || 'بلا موعد'), tone: lateIn.includes(l) ? 'red' as const : 'amb' as const })) },
       { kind: 'bars', key: 'records', title: L('Records due for review', 'سجلات مستحقة للمراجعة'), sub: L('Items past their keeping time, by class', 'عناصر تجاوزت مدة الحفظ حسب الفئة'), empty: L('No record is due for review.', 'لا سجلات مستحقة للمراجعة.'), go: '/administration/records', rows: bars(review.map(c => [str(c.name), num(c.itemsDue)] as [string, number])) },
       { kind: 'table', key: 'audit', title: L('Recent system activity', 'آخر نشاط النظام'), sub: L('Latest entries in the administration audit log', 'أحدث القيود في سجل التدقيق'), empty: L('No activity recorded.', 'لا نشاط مسجل.'),
         head: [L('Date', 'التاريخ'), L('Action', 'الإجراء'), L('Module', 'الوحدة'), L('By', 'بواسطة')],

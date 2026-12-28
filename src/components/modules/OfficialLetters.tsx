@@ -6,6 +6,9 @@ import type { AdvancedLetter, LetterTemplate, DigitalSignature, LetterAuditEntry
 import { USERS } from '@/data/users';
 import { sanitizeRichHtml } from '@/lib/crypto';
 import { useServerDataset } from '@/lib/use-server-dataset';
+import { useCoveringFor } from '@/hooks/useCoveringFor';
+import { isGeneralManager } from '@/lib/access-policy';
+import { canApproveLetters, decidesLetter, letterErrorText, letterStage, mayReadLetter, wroteLetter } from '@/lib/letter-rules';
 import { ADMIN_TABLES, ADMIN_LS, adminLetterCodec, seedAdvancedLetters } from '@/lib/admin-datasets';
 import { jsPDF } from 'jspdf';
 import { getM365Config, saveM365Config, signInToMicrosoft365, getSavedAccount, createDraftWithAttachment, isM365Configured } from '@/lib/microsoft365';
@@ -125,8 +128,11 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
   // Legacy browser copies (adv_letters / admin_letters) are folded into the
   // seed and uploaded, so nothing a user already saved is lost.
   const letterSeed = useMemo(() => seedAdvancedLetters(), []);
-  const { rows: letters, setRows: setLetters } = useServerDataset<AdvancedLetter>(
-    ADMIN_TABLES.LETTERS, ADMIN_LS.LETTERS, letterSeed, adminLetterCodec);
+  const { rows: allLetters, setRows: setLetters, syncError: letterError, clearSyncError: clearLetterError } = useServerDataset<AdvancedLetter>(
+    ADMIN_TABLES.LETTERS, ADMIN_LS.LETTERS, letterSeed, adminLetterCodec, { live: sub !== 'compose' });
+  const covering = useCoveringFor(currentUser?.username);
+  /* The server already leaves out confidential letters; this also covers a copy this browser still holds. */
+  const letters = useMemo(() => allLetters.filter(letter => mayReadLetter(letter, currentUser) || decidesLetter(letter, currentUser, covering)), [allLetters, currentUser, covering]);
   const [templates, setTemplates] = useState<LetterTemplate[]>(() => load(LS.TEMPLATES, [
     { id: 'TMPL-00', name: ' Official Letter (Default)', category: 'General', subject: '{{subjectLine}}', body: `<p><strong>Ref:</strong> {{letterNo}}</p><p><strong>Date:</strong> {{date}}</p><p>Dear {{recipient}},</p><p>{{bodyText}}</p><p>Sincerely,</p><p>{{authorName}}<br/>{{authorTitle}}</p>`, variables: ['subjectLine', 'letterNo', 'date', 'recipient', 'bodyText', 'authorName', 'authorTitle'], createdBy: 'System', createdAt: '2026-06-01' },
     { id: 'TMPL-01', name: 'Leave Approval Request', category: 'HR', subject: 'Annual Leave Approval Request', body: '<p>Dear {{recipient}},</p><p>I am writing to request annual leave approval for the period {{startDate}} to {{endDate}}.</p><p>Thank you for your consideration.</p>', variables: ['recipient', 'startDate', 'endDate'], createdBy: 'System', createdAt: '2026-06-01' },
@@ -134,7 +140,6 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
     { id: 'TMPL-03', name: 'Partnership Letter', category: 'External', subject: 'Partnership Agreement — {{partner}}', body: '<p>Dear {{recipient}},</p><p>We are pleased to propose a partnership agreement for {{purpose}}.</p><p>We look forward to your positive response.</p>', variables: ['recipient', 'partner', 'purpose'], createdBy: 'System', createdAt: '2026-06-01' },
     { id: 'TMPL-04', name: 'Meeting Minutes', category: 'Meetings', subject: 'Meeting Minutes — {{meetingTitle}}', body: '<p><strong>Meeting:</strong> {{meetingTitle}}</p><p><strong>Date:</strong> {{date}}</p><p><strong>Attendees:</strong> {{attendees}}</p><ol><li>{{agendaItem1}}</li><li>{{agendaItem2}}</li></ol><p><strong>Action Items:</strong></p><ul><li>{{action1}}</li></ul>', variables: ['meetingTitle', 'date', 'attendees', 'agendaItem1', 'agendaItem2', 'action1'], createdBy: 'System', createdAt: '2026-06-01' },
   ]));
-  const [seq, setSeq] = useState(() => load(LS.SEQ, 100));
   const [editId, setEditId] = useState<string | null>(openLetterId || null);
   const [viewLetter, setViewLetter] = useState<AdvancedLetter | null>(null);
   const [filter, setFilter] = useState({ status: '', priority: '', q: '', dateFrom: '', dateTo: '', recipient: '', fac: '' });
@@ -201,7 +206,6 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
   };
 
   useEffect(() => { save(LS.TEMPLATES, templates); }, [templates]);
-  useEffect(() => { save(LS.SEQ, seq); }, [seq]);
   useEffect(() => { try { localStorage.setItem('adv_letterhead_offset', String(letterheadOffset)); } catch {} }, [letterheadOffset]);
   useEffect(() => { try { localStorage.setItem('adv_letterhead_scale', String(lhScale)); } catch {} }, [lhScale]);
   useEffect(() => { try { localStorage.setItem('adv_field_pos', JSON.stringify({ v: FIELD_LAYOUT_VERSION, pos: fieldPos })); } catch {} }, [fieldPos]);
@@ -232,8 +236,11 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
   }, []);
 
   const isMgr = canViewConfidential(currentUser?.role);
-  const visibleLetters = isMgr ? letters : letters.filter(letter => !letter.isConfidential);
-  const canReview = (letter: AdvancedLetter) => canReviewOfficialLetter(letter, currentUser);
+  const visibleLetters = letters;
+  const canReview = (letter: AdvancedLetter) => canReviewOfficialLetter(letter, currentUser, covering);
+  /** Archiving is for letters that are finished or not yet sent for approval; the server checks the same rule. */
+  const mayArchive = (letter: AdvancedLetter) => !letter.archivedAt && (letter.direction === 'Incoming' || !['review', 'sign', 'ready'].includes(letterStage(letter)));
+  const archive = (letter: AdvancedLetter) => { setLetters(prev => prev.map(x => x.id === letter.id ? { ...x, archivedAt: now() } : x)); addAudit(letter.id, 'Archived', 'Letter archived'); };
   const advLetters = visibleLetters.filter(l => l.direction === 'Outgoing');
   const facLetters = visibleLetters.filter(l => (l.tags || []).includes('FAC'));
   const incLetters = visibleLetters.filter(l => l.direction === 'Incoming' && !l.archivedAt);
@@ -260,7 +267,6 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
     }
   }, [focusRequestId, letters, setFocusRequestId, reviewOnly, isMgr]);
 
-  const nextSeq = () => { const n = seq + 1; setSeq(n); return n; };
 
   const addAudit = (letterId: string, action: string, details: string) => {
     setLetters(prev => prev.map(l => l.id === letterId ? { ...l, auditTrail: [{ id: uid(), letterId, action, user: currentUser?.username || '', userName: currentUser?.name || '', date: now(), details }, ...(l.auditTrail || [])] } : l));
@@ -469,15 +475,18 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
     const [showSaveTmpl, setShowSaveTmpl] = useState(false);
     const [previewLetter, setPreviewLetter] = useState<AdvancedLetter | null>(null);
     const [letterDate, setLetterDate] = useState(editing?.date || today());
-    const [letterNo, setLetterNo] = useState(editing?.letterNo || `FAC/LTR/${new Date().getFullYear()}/${String(seq + 1).padStart(3, '0')}`);
+    const [letterNo, setLetterNo] = useState(editing?.letterNo || '');
+    /* Once a letter is approved its text is fixed: it can be read and printed here, not saved. */
+    const locked = !!editing && !['draft', 'returned', 'review'].includes(letterStage(editing));
+    const lockedNote = isAr ? 'لا يمكن تغيير خطاب معتمد. يعيده المعتمِد للتصحيح أولًا.' : 'An approved letter cannot be changed. The approver can return it first.';
     const [selectedField, setSelectedField] = useState<string | null>(null);
     const dragFieldRef = useRef<string | null>(null);
     const [closing, setClosing] = useState(editing?.closing || '');
     const [signatoryName, setSignatoryName] = useState(editing?.signatoryName || '');
     const [signatoryPosition, setSignatoryPosition] = useState(editing?.signatoryPosition || '');
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
-    const managers = USERS.filter(u => u.role === 'Manager' || u.role === 'admin' || u.role === 'Super Admin');
-    const [selectedManager, setSelectedManager] = useState(editing?.managerAssignedTo || currentUser?.managerUsername || (managers.length > 0 ? managers[0].username : ''));
+    const managers = USERS.filter(u => canApproveLetters(u) && (!wroteLetter({ createdBy: editing?.createdBy || currentUser?.username }, u) || isGeneralManager(u)) || u.username === editing?.managerAssignedTo);
+    const [selectedManager, setSelectedManager] = useState(editing?.managerAssignedTo || managers.find(m => m.username === currentUser?.managerUsername)?.username || managers.find(isGeneralManager)?.username || managers[0]?.username || '');
     const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
       setToast({ message, type });
       setTimeout(() => setToast(null), 3000);
@@ -619,7 +628,9 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
     };
 
     const handleSave = (status: string) => {
-      const finalNo = letterNo || `FAC/LTR/${new Date().getFullYear()}/${String(seq + 1).padStart(3, '0')}`;
+      if (locked) return;
+      /* The server gives a new letter its number when it is saved. */
+      const finalNo = letterNo;
       const finalId = editing?.id || 'ADV-' + uid();
       const l: AdvancedLetter = {
         type: 'Internal', priority: 'Medium', createdBy: currentUser?.username || '',
@@ -635,12 +646,11 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
         managerAssignedTo: status === 'Pending Manager Approval' ? selectedManager : editing?.managerAssignedTo,
       };
       l.qrData = generateQR(l);
-      const n = editing ? seq : nextSeq();
       setLetters(prev => editing ? prev.map(letter => letter.id === finalId ? l : letter) : [l, ...prev]);
       addAudit(finalId, status === 'Pending Manager Approval' ? 'Submitted' : editing ? 'Updated' : 'Created',
         'Letter "' + (subject || 'Untitled') + '" saved as ' + status);
       if (status === 'Pending Manager Approval') {
-        addNotification({ message: `Letter "${subject || 'Untitled'}" (${finalNo}) submitted for approval by ${currentUser?.name}`, user: selectedManager, read: false, date: now(), requestId: finalId, type: 'letters' });
+        addNotification({ message: `Letter "${subject || 'Untitled'}" submitted for approval by ${currentUser?.name}`, user: selectedManager, read: false, date: now(), requestId: finalId, type: 'letters' });
         // Create linked request in Request Management
         try {
           const { addRequest } = ctx;
@@ -656,7 +666,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
             });
           } else addRequest({
             title: `Letter Approval: ${subject || 'Untitled'}`,
-            description: `Official letter "${subject || 'Untitled'}" (Ref: ${finalNo}) requires your approval.\n\nLetter ID: ${finalId}`,
+            description: `Official letter "${subject || 'Untitled'}"${finalNo ? ` (Ref: ${finalNo})` : ''} requires your approval.\n\nLetter ID: ${finalId}`,
             category: 'Letter Approval',
             targetDept: 'administration',
             priority: 'Medium',
@@ -685,7 +695,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
       }
       setSubject(''); setRecipient(''); setDesc(''); setAttachments([]); setSelTemplate('');
       setLetterDate(today());
-      setLetterNo(`FAC/LTR/${new Date().getFullYear()}/${String(n + 1).padStart(3, '0')}`);
+      setLetterNo('');
       initLoaded.current = false;
       if (editorRef.current) editorRef.current.innerHTML = '';
       setEditId(null);
@@ -858,7 +868,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
       {/* ─── Ref No & Date (auto-generated) ─── */}
       <div className="card" style={{ padding: '8px 14px', marginBottom: 10, display: 'flex', gap: 12, alignItems: 'center', borderBottomLeftRadius: 0, borderBottomRightRadius: 0, fontSize: 12 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ fontWeight: 600 }}>{isArabic ? 'المرجع' : 'Ref No:'}</span>
-          <input className="form-input" style={{ width: 220, fontSize: 12, padding: '3px 6px' }} value={letterNo} onChange={e => setLetterNo(e.target.value)} dir={isArabic ? 'rtl' : 'ltr'} />
+          <input className="form-input" style={{ width: 220, fontSize: 12, padding: '3px 6px' }} value={letterNo} readOnly placeholder={isAr ? 'يُعطى الرقم عند الحفظ' : 'Given when you save'} title={isAr ? 'يعطي النظام الرقم عند حفظ الخطاب' : 'The ERP gives the number when the letter is saved'} dir={isArabic ? 'rtl' : 'ltr'} />
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ fontWeight: 600 }}>{isArabic ? 'التاريخ' : 'Date:'}</span>
           <span style={{ fontSize: 12, fontWeight: 600, color: '#333' }}>{letterDate}</span>
@@ -876,9 +886,9 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
             {showLetterhead && letterheadLogo && <img src={letterheadLogo} alt="Letterhead"
               style={{ width: `${Math.round(lhScale * 100)}%`, display: 'block', margin: '0 auto', pointerEvents: 'none' }} />}
               {isArabic ? (
-                renderFieldOverlay('arRef', 'المرجع', letterNo, (v) => setLetterNo(v), false, true)
+                renderFieldOverlay('arRef', 'المرجع', letterNo, () => {}, false, true)
               ) : (
-                renderFieldOverlay('enRef', 'Ref', letterNo, (v) => setLetterNo(v), false, false)
+                renderFieldOverlay('enRef', 'Ref', letterNo, () => {}, false, false)
               )}
               {isArabic ? (
                 renderFieldOverlay('arDate', 'التاريخ', letterDate, (v) => setLetterDate(v), false, true)
@@ -939,13 +949,13 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
           <button className="btn-sm" style={{ borderColor: '#767266' }} onClick={() => {
             handleEmail();
           }}> Email</button>
-          <button className="btn-sm" style={{ borderColor: '#767266' }} onClick={() => { handleSave('Draft'); }}> Save Draft</button>
-          <button className="btn-sm" style={{ borderColor: 'var(--fac-primary)', color: 'var(--fac-primary)' }} onClick={() => { handleSave('Archived'); }}> Archive</button>
+          <button className="btn-sm" style={{ borderColor: '#767266' }} disabled={locked} title={locked ? lockedNote : undefined} onClick={() => { handleSave('Draft'); }}> Save Draft</button>
+          <button className="btn-sm" style={{ borderColor: 'var(--fac-primary)', color: 'var(--fac-primary)' }} disabled={locked || (!!editing && !mayArchive(editing))} title={locked ? lockedNote : undefined} onClick={() => { handleSave('Archived'); }}> Archive</button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <select className="form-select" style={{ fontSize: 12, padding: '3px 6px', width: 140 }} value={selectedManager} onChange={e => setSelectedManager(e.target.value)} title="Select manager to approve">
               {managers.map(m => <option key={m.username} value={m.username}>{m.name} ({m.role})</option>)}
             </select>
-            <button className="btn-primary" onClick={() => { handleSave('Pending Manager Approval'); }}> Submit for Approval</button>
+            <button className="btn-primary" disabled={locked} title={locked ? lockedNote : undefined} onClick={() => { handleSave('Pending Manager Approval'); }}> Submit for Approval</button>
           </div>
         </div>
       </div>
@@ -1265,7 +1275,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
                             <div className="corr-acts">
                               <button type="button" className="corr-ic" title={isAr ? 'عرض' : 'View'} onClick={e => { e.stopPropagation(); setViewLetter(viewLetter?.id === l.id ? null : l); }}>👁</button>
                               <button type="button" className="corr-ic" title={isAr ? 'طباعة' : 'Print'} onClick={e => { e.stopPropagation(); printLetter(l); }}>🖨</button>
-                              <button type="button" className="corr-ic corr-danger" title={isAr ? 'حذف' : 'Delete'} onClick={e => { e.stopPropagation(); if (confirm(isAr ? 'حذف هذا الخطاب؟' : 'Delete this letter?')) setLetters(prev => prev.filter(x => x.id !== l.id)); }}>🗑</button>
+                              <button type="button" className="corr-ic corr-danger" title={mayArchive(l) ? (isAr ? 'أرشفة' : 'Archive') : (isAr ? 'لا يُؤرشف قبل اكتمال الاعتماد والإرسال' : 'It stays here until it is approved and sent')} disabled={!mayArchive(l)} onClick={e => { e.stopPropagation(); if (confirm(isAr ? 'نقل هذا الخطاب إلى الأرشيف؟' : 'Move this letter to the archive?')) archive(l); }}>🗑</button>
                             </div>
                           </td>
                         </tr>
@@ -1308,7 +1318,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
                                   {!isIncoming && canReview(l) && <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={e => { e.stopPropagation(); signLetter(l.id); }}>✍ {isAr ? 'توقيع واعتماد' : 'Sign & Approve'}</button>}
                                   {canReview(l) && <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff' }} onClick={e => { e.stopPropagation(); setRejectLetter(l); setRejectComment(''); }}>{isAr ? 'رفض' : 'Reject'}</button>}
                                   {canReview(l) && <button className="btn-sm" style={{ background: '#7A3B13', color: '#fff' }} onClick={e => { e.stopPropagation(); setReviseLetter(l); setReviseComment(''); }}>{isAr ? 'طلب تعديل' : 'Request Changes'}</button>}
-                                  <button className="btn-sm" onClick={e => { e.stopPropagation(); setLetters(prev => prev.map(x => x.id === l.id ? { ...x, archivedAt: now() } : x)); addAudit(l.id, 'Archived', 'Letter archived'); }}>{isAr ? 'أرشفة' : 'Archive'}</button>
+                                  <button className="btn-sm" disabled={!mayArchive(l)} title={mayArchive(l) ? undefined : (isAr ? 'لا يُؤرشف قبل اكتمال الاعتماد والإرسال' : 'It stays here until it is approved and sent')} onClick={e => { e.stopPropagation(); archive(l); }}>{isAr ? 'أرشفة' : 'Archive'}</button>
                                   {!isIncoming && (l.status === 'Draft' || l.status === 'Returned for Correction') && <button className="btn-sm" onClick={e => { e.stopPropagation(); setEditId(l.id); setSub('compose'); }}>✎ {isAr ? 'تعديل' : 'Edit'}</button>}
                                 </div>
                               </div>
@@ -1515,7 +1525,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
             <div style={{ color: 'var(--text-sub)', marginTop: 2 }}>{l.letterNo} · {l.createdByName} · Submitted: {l.submittedAt || l.date}</div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => signLetter(l.id)}>✓ Approve</button>
+            <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => signLetter(l.id)}>✓ Sign &amp; Approve</button>
             <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff' }} onClick={() => { setRejectLetter(l); }}>✕ Reject</button>
             <button className="btn-sm" style={{ background: '#7A3B13', color: '#fff' }} onClick={() => { setReviseLetter(l); }}>↩ Request Changes</button>
           </div>
@@ -1524,9 +1534,6 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
       <div className="card" style={{ padding: '14px 18px' }}>
         <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>📈 Monthly Statistics</div>
         <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Total letters this month: {thisMonth.length} · Outgoing: {thisMonth.filter(l => l.direction === 'Outgoing').length} · Incoming: {thisMonth.filter(l => l.direction === 'Incoming').length}</div>
-      </div>
-      <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
-        <button className="btn-cancel" style={{ fontSize: 12, color: 'var(--fac-danger)', borderColor: 'var(--fac-danger)' }} onClick={() => { if (confirm('Clear ALL letters? This cannot be undone.')) { setLetters([]); localStorage.removeItem('adv_letters'); } }}>🗑 Clear All Letters</button>
       </div>
     </div>;
   }
@@ -1609,7 +1616,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
         <button className="btn-primary" style={{ marginTop: 10, fontSize: 12 }} onClick={() => {
           if (!form.sender || !form.subject) return;
           const l: AdvancedLetter = {
-            id: `INC-${uid()}`, letterNo: `INC-${new Date().getFullYear()}-${String(incList.length + 1).padStart(4, '0')}`, date: today(), subject: form.subject,
+            id: `INC-${uid()}`, letterNo: '', date: today(), subject: form.subject,
             type: 'External', recipient: '', description: form.desc, priority: form.priority as any, status: 'New',
             createdBy: currentUser?.username || '', createdByName: currentUser?.name || '', attachments: [], comments: [],
             direction: 'Incoming', senderName: form.sender, senderDept: form.dept, assignTo: form.assignTo, dueDate: form.dueDate,
@@ -1936,6 +1943,12 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
       </div>
 
       {/* Content */}
+      {letterError && (
+        <div role="alert" className="card" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', marginBottom: 12, borderColor: 'var(--fac-danger)', fontSize: 13 }}>
+          <span><strong>{isAr ? 'لم يُحفظ التغيير: ' : 'Not saved: '}</strong>{letterErrorText(letterError, isAr)}</span>
+          <button className="btn-cancel" onClick={clearLetterError}>{isAr ? 'إغلاق' : 'Close'}</button>
+        </div>
+      )}
       {sub === 'compose' && <ComposeView />}
       {sub === 'fac' && <LetterListView items={facLetters} facMode />}
       {sub === 'approved' && <LetterListView items={approvedLetters} />}
@@ -1987,7 +2000,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
                 if (letterheadLogo) { const img = new Image(); img.onload = () => { try { doc.addImage(img, 'PNG', 0, 0, 210, 297); } catch {} afterAdd(); }; img.onerror = afterAdd; img.src = letterheadLogo; } else { afterAdd(); }
               } catch {}
             }}>⬇ Download PDF</button>
-            <button className="btn-sm" style={{ background: '#126B93', color: '#fff' }} onClick={() => {
+            <button className="btn-sm" style={{ background: '#126B93', color: '#fff' }} disabled={letterStage(printPreviewLetter) !== 'ready'} title={letterStage(printPreviewLetter) === 'ready' ? undefined : (isAr ? 'يُرسل الخطاب ويُؤرشف بعد اعتماده وتوقيعه' : 'A letter is sent and archived after it is approved and signed. Use Download PDF for a copy.')} onClick={() => {
               const l = printPreviewLetter;
               printLetter(l);
               setTimeout(() => {

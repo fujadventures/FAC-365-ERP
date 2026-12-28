@@ -26,6 +26,7 @@ import { SERVICES_SEATS, svcRecords } from '@/lib/services-server';
 import { FINANCE as TRAINING_FINANCE, HEAD as TRAINING_HEAD, LINE as TRAINING_LINE, MAIN as TRAINING_MAIN } from '@/lib/training-rules';
 import { orgWaiting } from '@/lib/org-records';
 import { approvalRows, isAssetsManager } from '@/lib/asset-server';
+import { mayDecideLetter } from '@/lib/letter-rules';
 import type { Project } from '@/types';
 import { canApproveDepartmentWorkflow, departmentApiDenial, hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
 
@@ -432,10 +433,10 @@ async function collect(actor: Actor): Promise<InboxItem[]> {
   for (const stored of queryAll(db, 'admin_letters')) {
     const letter: Record<string, unknown> = { ...parseProjectJson<Record<string, unknown>>(stored.data, {}), ...Object.fromEntries(Object.entries(stored).filter(([, value]) => value !== null && value !== '')) };
     if (letter.direction === 'Incoming' || letter.archivedAt || !['Pending Manager Approval', 'Resubmitted'].includes(String(letter.status))) continue;
-    const mineToSign = letter.managerAssignedTo ? same(letter.managerAssignedTo) : normalizeAccess(actor.role) === 'manager' && inDepartment(actor, 'Administration');
-    if (!mineToSign && !org) continue;
+    const wrote = same(letter.createdBy) || same(letter.createdByName);
+    if (!mayDecideLetter({ ...letter, ...(wrote ? { createdBy: '', createdByName: '' } : {}) }, actor)) continue;
     const item = row('Administration', 'Letter', letter, '/administration/outgoing', { title: short(letter.subject), status: 'Awaiting manager approval', by: short(letter.createdByName || letter.createdBy), at: short(letter.date) });
-    item.preparedByMe = same(letter.createdBy) || same(letter.createdByName);
+    item.preparedByMe = wrote;
     items.push(item);
   }
 

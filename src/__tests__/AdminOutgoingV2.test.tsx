@@ -17,7 +17,7 @@ const letter = (over: Partial<AdvancedLetter>): AdvancedLetter => ({
 function setup(letters: AdvancedLetter[], manager = true) {
   const setLetters = vi.fn();
   const onEdit = vi.fn();
-  render(<AdminOutgoingV2 letters={letters} setLetters={setLetters} currentUser={{ name: 'Halima', username: 'halima', role: 'Manager' }}
+  render(<AdminOutgoingV2 letters={letters} setLetters={setLetters} currentUser={{ name: 'Halima', username: 'halima', role: manager ? 'Manager' : 'Employee', dept: 'Administration' }}
     isManager={manager} isAdmin={false} onNew={vi.fn()} onEdit={onEdit} />);
   return { setLetters, onEdit };
 }

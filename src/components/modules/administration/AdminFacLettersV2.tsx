@@ -5,6 +5,7 @@ import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import type { AdvancedLetter, DigitalSignature } from '@/types';
+import { decidesLetter, handlesLetters, letterStage, type LetterPerson } from '@/lib/letter-rules';
 import { hoursWaiting, waitingOn, stageOf, type AdminOutgoingUser } from './AdminOutgoingPage';
 
 /*
@@ -42,16 +43,19 @@ function waitingText(l: AdvancedLetter): string {
 }
 
 export default function AdminFacLettersV2({
-  letters, setLetters, currentUser, isManager, isAdmin, onNew, onEdit,
+  letters, setLetters, currentUser, isManager, isAdmin, covering, onNew, onEdit,
 }: {
   letters: AdvancedLetter[];
   setLetters: Dispatch<SetStateAction<AdvancedLetter[]>>;
   currentUser: AdminOutgoingUser | null;
   isManager: boolean;
   isAdmin: boolean;
+  /** The approvers this person covers for today. */
+  covering?: LetterPerson[];
   onNew: () => void;
   onEdit: (id: string) => void;
 }) {
+  const handles = isAdmin || handlesLetters(currentUser);
   const facLetters = useMemo(() => letters.filter(isFac), [letters]);
 
   const update = (l: AdvancedLetter, patch: Partial<AdvancedLetter>, action: string, details: string) => {
@@ -89,7 +93,7 @@ export default function AdminFacLettersV2({
       { key: 'status', label: 'Status', kind: 'status' },
     ],
     kpis: list => {
-      const mine = list.filter(l => ACTIVE.includes(stageOf(l)) && (isManager || isAdmin));
+      const mine = list.filter(l => (['review', 'sign'].includes(stageOf(l)) ? decidesLetter(l, currentUser, covering) : ['ready', 'returned'].includes(stageOf(l)) && handles));
       const over = list.filter(l => ACTIVE.includes(stageOf(l)) && hoursWaiting(l) >= limitHours(l));
       const issued = list.filter(l => ['ready', 'sent'].includes(stageOf(l)));
       const now = new Date();
@@ -125,12 +129,17 @@ export default function AdminFacLettersV2({
     actions: [
       {
         label: 'Confirm details', tone: 'primary',
-        show: l => ['draft', 'returned'].includes(stageOf(l)) && (isManager || isAdmin || (l.createdByName || l.createdBy) === (currentUser?.name || '')),
+        show: l => ['draft', 'returned'].includes(letterStage(l)) && handles,
         run: l => update(l, { status: 'Pending Manager Approval', submittedAt: stamp() }, 'Confirmed', 'Details confirmed; sent for HR check'),
       },
       {
+        label: 'Approve', tone: 'primary',
+        show: l => stageOf(l) === 'review' && decidesLetter(l, currentUser, covering),
+        run: l => update(l, { status: 'Approved' }, 'Approved', 'Details checked; waiting for signature'),
+      },
+      {
         label: 'Sign', tone: 'primary',
-        show: l => stageOf(l) === 'sign' && (isManager || isAdmin),
+        show: l => stageOf(l) === 'sign' && decidesLetter(l, currentUser, covering),
         run: l => {
           const sig: DigitalSignature = {
             id: uid(), userId: currentUser?.username || '', userName: currentUser?.name || '',
@@ -141,10 +150,11 @@ export default function AdminFacLettersV2({
       },
       {
         label: 'Return',
-        show: l => ['review', 'sign'].includes(stageOf(l)) && (isManager || isAdmin),
+        show: l => ['review', 'sign'].includes(stageOf(l)) && decidesLetter(l, currentUser, covering),
         run: l => update(l, { status: 'Returned for Correction' }, 'Returned', 'Returned for correction'),
       },
-      { label: 'Edit letter text', tone: 'primary', run: l => onEdit(l.id) },
+      { label: 'Open on letterhead', show: l => !['draft', 'returned', 'review'].includes(letterStage(l)), run: l => onEdit(l.id) },
+      { label: 'Edit letter text', tone: 'primary', show: l => ['draft', 'returned', 'review'].includes(letterStage(l)), run: l => onEdit(l.id) },
     ],
     history: l => (l.auditTrail ?? []).map(t => ({
       title: `${t.action}${t.userName ? ' · ' + t.userName : ''}`,
@@ -168,7 +178,7 @@ export default function AdminFacLettersV2({
     extraButtons: [
       { label: 'Templates', icon: 'file', run: onNew },
     ],
-    canEdit: l => ['draft', 'returned', 'review'].includes(stageOf(l)) || isAdmin,
+    canEdit: l => ['draft', 'returned', 'review'].includes(letterStage(l)),
     canDelete: l => {
       if (!['draft', 'returned'].includes(stageOf(l))) return 'Letters in approval, signed or sent are official records and stay on file';
       return isAdmin || [currentUser?.username, currentUser?.name].includes(l.createdBy) || l.createdByName === currentUser?.name
@@ -194,7 +204,8 @@ export default function AdminFacLettersV2({
       onSubmit: v => {
         const id = 'FAC-' + uid();
         const row = {
-          id, letterNo: `FAC/LTR/${new Date().getFullYear()}/${uid()}`, date: new Date().toISOString().slice(0, 10),
+          /* The server gives the number when it saves the letter. */
+          id, letterNo: '', date: new Date().toISOString().slice(0, 10),
           subject: v.recipient?.trim() || 'FAC official letter', recipient: v.recipient?.trim() || '',
           type: v.template && v.template !== 'Blank' ? v.template : 'FAC', priority: 'Medium', status: 'Draft',
           createdBy: currentUser?.username || '', createdByName: currentUser?.name || '', comments: [],
@@ -205,7 +216,7 @@ export default function AdminFacLettersV2({
         setLetters(prev => [row, ...prev]);
       },
     },
-  }), [currentUser, isAdmin, isManager, onEdit, onNew, setLetters]);
+  }), [covering, currentUser, handles, isAdmin, isManager, onEdit, onNew, setLetters]);
 
   return (
     <ProtoV2 label="FAC official letters">

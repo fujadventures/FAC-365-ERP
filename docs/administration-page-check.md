@@ -177,6 +177,20 @@ position changes.
 - Department gate on the check server (port 3406, copied database with test records): **DONE 11 of 11**, 0 FAIL, 0 SKIP. See `docs/gates/15-Administration.md`.
 - The check database and its test rows are made by `scripts/check-db-seed.mjs` into `%TEMP%\opencode\erp-check`; the live `data/erp.db` is never written.
 
+## Letters: who may do what (checked on the server, 2026-12-28)
+
+The rule is in `src/lib/letter-rules.ts`; `src/lib/letter-server.ts` applies it to every save of `admin_letters`.
+
+- **Approve, return, reject, sign:** the approver named on the letter. With no name, a manager of Administration. The General Manager and system administrators always. Somebody covering for the approver may decide, and the letter says so.
+- **Own letters:** nobody approves or signs a letter they wrote, except the General Manager.
+- **Write, send for approval, register, send out:** Administration.
+- **Order:** draft, approval, signature, sent. A letter cannot skip a step. Its text is fixed after approval until the approver returns it.
+- **Names, dates and numbers** come from the server. Outgoing letters are `FAC-LTR-OUT-…`, incoming `FAC-LTR-IN-…`. An old incoming letter that got an OUT number shows its own number again.
+- **Confidential letters** leave the server only for managers, the writer and the person who decides.
+- **Late saves:** each letter has a save count (`rev`). A save made on an older copy is refused and the page shows the latest version.
+- **Delete:** letters are archived, never deleted. "Clear All Letters" is gone.
+- **Reminders** go to the named approver, never for incoming letters.
+
 ## Not done, needs the owner
 
 1. Multi-facet filters, column sort and paging on the letter registers (old toolbar).

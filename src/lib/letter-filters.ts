@@ -9,6 +9,7 @@
  * "This Week" etc. respect the user's timezone rather than UTC.
  */
 
+import { decidesLetter, type LetterPerson } from '@/lib/letter-rules';
 import type { AdvancedLetter } from '@/types';
 
 export type LetterDirection = 'All' | 'Incoming' | 'Outgoing';
@@ -224,15 +225,13 @@ export function canViewConfidential(role: string | undefined | null): boolean {
   return r === 'manager' || r === 'admin' || r === 'super admin';
 }
 
+/** Letters in review that `user` may decide now; the rule itself is in letter-rules.ts. */
 export function canReviewOfficialLetter(
-  letter: Pick<AdvancedLetter, 'status' | 'archivedAt' | 'managerAssignedTo'>,
-  user: { role?: string; username?: string } | null | undefined,
+  letter: Partial<AdvancedLetter>,
+  user: LetterPerson | null | undefined,
+  covering: LetterPerson[] = [],
 ): boolean {
-  const role = user?.role?.toLowerCase();
-  return canViewConfidential(role) && !letter.archivedAt &&
-    (letter.status === 'Pending Manager Approval' || letter.status === 'Resubmitted') &&
-    (!letter.managerAssignedTo || letter.managerAssignedTo === user?.username ||
-      role === 'admin' || role === 'super admin');
+  return !letter.archivedAt && ['Pending Manager Approval', 'Resubmitted'].includes(String(letter.status)) && decidesLetter(letter, user, covering);
 }
 
 /**
