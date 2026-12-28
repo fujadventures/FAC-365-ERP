@@ -407,9 +407,11 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   }, [openId]);
   /* A link may ask for one record or a filled-in form; that happens once, after the rows are here. */
   const startKey = config.start?.key;
+  const listRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const start = config.start;
     if (!start || loading) return;
+    if (start.tab) { setTab(start.tab); listRef.current?.scrollIntoView?.({ block: 'start' }); }
     if (start.form) openForm(start.form, start.button); else if (start.id && rows.some(r => config.idOf(r) === start.id)) { setOpenId(start.id); setDrawerTab('d'); }
     start.done?.();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -609,7 +611,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         <header className="ph">
           <span className="pic"><Icon name={config.icon} size={19} /></span>
           <div>
-            <h3>{config.listTitle || config.title}</h3>
+            <h3 ref={listRef} style={{ scrollMarginTop: 90 }}>{config.listTitle || config.title}</h3>
             <p>{config.listSub || 'Click a row to open it'}</p>
           </div>
           {config.views?.length ? (
@@ -750,7 +752,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
 
         {loading ? (
           <div className="empty"><b>Loading records…</b></div>
-        ) : view !== 'Table' && filtered.length ? (
+        ) : view !== 'Table' && (filtered.length || config.views?.find(v => v.label === view)?.always) ? (
           config.views?.find(v => v.label === view)?.render(filtered, openRow)
         ) : (
           <>
@@ -887,6 +889,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
 
             <div className="dbody">
               <section hidden={drawerTab !== 'd'}>
+                {config.detailTop?.(open)}
                 <dl className="dlg">
                   <div className="sec">Summary</div>
                   {columns.slice(1).map(col => (

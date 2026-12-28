@@ -294,6 +294,19 @@ export function roleRows(rules: RoleRule[], staff: Rec[], groups: Rec, source: {
     return { id: `role:${role}`, role, rules: own, people, ready: people.filter(person => !gaps.some(gap => gap.person.id === person.id)), gaps, status: !gaps.length ? 'Covered' : gaps.some(gap => gap.critical) ? 'Critical gap' : 'Gap' };
   });
 }
+/** In each department: how many people need a course, and how many of them have every one they need. */
+export function departmentCover(rules: RoleRule[], staff: Rec[], groups: Rec, source: { certificates: Rec[]; enrollments: Rec[] }, today: string): { dept: string; done: number; all: number }[] {
+  const found = new Map<string, { dept: string; done: number; all: number }>();
+  for (const person of staff) {
+    const own = rules.filter(rule => inRole(person, rule.role, groups));
+    if (!own.length) continue;
+    const dept = text(person.dept) || 'No department', row = found.get(dept) || { dept, done: 0, all: 0 };
+    row.all += 1;
+    if (own.every(rule => covered(rule, person.id, source, today))) row.done += 1;
+    found.set(dept, row);
+  }
+  return [...found.values()].sort((a, b) => b.done / b.all - a.done / a.all || a.dept.localeCompare(b.dept));
+}
 /** The courses a person must have by role and does not have today. */
 export const missingFor = (person: Rec, rules: RoleRule[], groups: Rec, source: { certificates: Rec[]; enrollments: Rec[] }, today: string) =>
   rules.filter((rule, i) => inRole(person, rule.role, groups) && !covered(rule, person.id, source, today) && rules.findIndex(other => other.courseId === rule.courseId && inRole(person, other.role, groups) && !covered(other, person.id, source, today)) === i);

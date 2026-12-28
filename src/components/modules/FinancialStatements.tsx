@@ -33,7 +33,7 @@ interface CashFlow {
   netOperating: number; netInvesting: number; netFinancing: number; netChange: number;
   openingCash: number; closingCash: number; balanced: boolean;
 }
-interface CloseEvidence { bank: number; supplierInvoices: number; customerInvoices: number; depreciationDrafts: number; depreciationPosted: number; journalDrafts: number }
+interface CloseEvidence { bank: number; supplierInvoices: number; customerInvoices: number; depreciationDrafts: number; depreciationPosted: number; journalDrafts: number; vat?: number }
 interface Period { evidence?: CloseEvidence; id: string; name: string; periodType: string; startDate: string; endDate: string; status: string; closedAt: string; closedBy: string; journalEntryId: string; checklist?: { task: string; checkedBy: string; checkedAt: string }[] }
 interface FXRate { id: string; baseCurrency: string; quoteCurrency: string; rate: number; rateDate: string; source: string }
 interface CostCenter { id: string; code: string; name: string; department: string; manager: string; status: string }
@@ -372,6 +372,7 @@ export default function FinancialStatements() {
                 bank: evidence.bank + ' unmatched statement lines through period end',
                 invoices: evidence.supplierInvoices + ' open supplier invoices · ' + evidence.customerInvoices + ' open customer invoices through period end',
                 assets: evidence.depreciationDrafts + ' draft runs · ' + evidence.depreciationPosted + ' posted runs in this period',
+                vat: (evidence.vat ?? 0) + ' VAT entries to review in this period',
                 journals: evidence.journalDrafts + ' draft journals in this period',
               }[task.id];
               return <div key={task.id} style={{ marginBlock: 8 }}>

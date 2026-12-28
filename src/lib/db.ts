@@ -3387,6 +3387,12 @@ export function ensureFinancePhase2Schema(db: SqlJsDatabase) {
       id TEXT PRIMARY KEY, periodId TEXT NOT NULL, task TEXT NOT NULL, checkedBy TEXT, checkedAt TEXT
     );`,
     `CREATE INDEX IF NOT EXISTS idx_fp_status ON fiscal_periods(status);`,
+    /* A journal that comes back every month. The ERP only makes the draft; `lastMonth` is the last month looked at. */
+    `CREATE TABLE IF NOT EXISTS finance_repeating_journals (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, dayOfMonth INTEGER NOT NULL, lines TEXT NOT NULL,
+      startMonth TEXT NOT NULL, endMonth TEXT, lastMonth TEXT, status TEXT DEFAULT 'Active',
+      createdBy TEXT, createdAt TEXT, updatedBy TEXT, updatedAt TEXT
+    );`,
 
     /* -- Dunning ----------------------------------------------------------- */
     `CREATE TABLE IF NOT EXISTS dunning_letters (

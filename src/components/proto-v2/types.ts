@@ -172,7 +172,7 @@ export interface PageConfig<T> {
   /** Edits the record in the page's own form window, filled in with `values(row)`. Replaces `onEdit`. */
   edit?: { title: string; submit: string; sections?: FormSection[]; values: (row: T) => Record<string, string>; onSave: (row: T, values: Record<string, string>) => unknown };
   /** Other ways to show the filtered rows (the design's Table / Cards / Board switch). */
-  views?: { label: string; render: (rows: T[], open: (row: T) => void) => ReactNode }[];
+  views?: { label: string; /** Drawn without rows too, when it shows more than the list. */ always?: boolean; render: (rows: T[], open: (row: T) => void) => ReactNode }[];
   /** The view shown first. Defaults to the table. */
   firstView?: string;
   /** Order of the view switch, "Table" included, when the design's differs from Table first. */
@@ -209,10 +209,12 @@ export interface PageConfig<T> {
   downloadRow?: (row: T) => unknown;
   /** Actions for the selected rows, shown in the bulk bar. */
   bulkActions?: BulkAction<T>[];
-  /** What a link asked for: open this record, or the new-record form (or the form of the extra button named here) with these values. Runs once for each `key`. */
-  start?: { key: string; id?: string; form?: Record<string, string>; button?: string; done?: () => void };
+  /** What a link asked for: open this record, or the new-record form (or the form of the extra button named here) with these values. Runs once for each `key`. `tab` opens that tab of the list. */
+  start?: { key: string; id?: string; tab?: string; form?: Record<string, string>; button?: string; done?: () => void };
   /** Runs once when a record is opened in the drawer. */
   onOpen?: (row: T) => void;
+  /** A box at the top of the drawer's Details, above the summary. */
+  detailTop?: (row: T) => ReactNode;
   /** Extra key/value pairs in the drawer, under the columns. */
   more?: (row: T) => [string, string][];
 }

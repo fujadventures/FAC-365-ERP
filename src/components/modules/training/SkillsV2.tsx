@@ -4,11 +4,12 @@ import { useMemo } from 'react';
 import PageV2 from '@/components/proto-v2/PageV2';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import type { FormField, PageConfig, Tone } from '@/components/proto-v2/types';
-import { AUDIENCES, bestCert, costStage, covered, day, inRole, list, NAMED_GROUPS, num, OPEN_ENROLMENT, roleRows, seatsTaken, shiftDays, WHY, type Rec, type RoleRow } from '@/lib/training-rules';
+import { AUDIENCES, bestCert, costStage, covered, day, departmentCover, inRole, list, NAMED_GROUPS, num, OPEN_ENROLMENT, roleRows, seatsTaken, shiftDays, WHY, type Rec, type RoleRow } from '@/lib/training-rules';
 import { downloadReportTable } from '@/lib/report-export';
 import { ticks } from '../assets/parts';
 import { percent, text } from '../marketing/useMarketing';
 import { Bars, dayText, Facts, HeatView, money, Panel, plural, short, sum, type Saved } from '../projects/shared';
+import DepartmentsView from './DepartmentsView';
 import { HOME, useTraining } from './useTraining';
 
 /* Training · Compliance & Skills (14-Training--compliance.html): what each role needs, who misses it, and the plan for next year. */
@@ -97,7 +98,10 @@ export default function SkillsV2() {
         <Panel title="Covered by role" sub="People with every required certificate" icon="shield" empty={!rows.length && 'No role rule yet. Add what each role needs.'}><Bars items={[...rows].sort((a, b) => share(b) - share(a)).slice(0, 8).map(r => ({ key: r.id, label: `${r.role} · ${r.ready.length} / ${r.people.length}`, share: share(r), text: percent(r.ready.length, r.people.length), tone: TONE[r.status] }))} /></Panel>
         <Panel title={`Training needs ${plan}`} sub="Built from the gaps, expiries and requests" icon="target" empty={!needs.length && !asked && 'No gap, no expiry and no request yet.'}><Facts items={[...needs.slice(0, 6).map(({ c, n, cost }): [string, string] => [text(c.name), `${plural(n, 'person').replace('persons', 'people')} · ${cost ? money(cost) : 'no cost recorded'}`]), ...(asked ? [['Asked by staff', plural(asked, 'request')] as [string, string]] : [])]} /></Panel>
       </>,
-      views: [{ label: 'Matrix', render: from => needed.length ? <HeatView columns={needed.map(nameOf)} rows={peopleIn(from).map(p => ({ id: text(p.id), label: text(p.name), cells: needed.map(courseId => { const word = cellOf(p, courseId); return { text: word || '—', tone: CELL[word] || '', title: `${text(p.name)} · ${nameOf(courseId)}: ${word || 'not needed'}` }; }) }))} /> : <div className="empty"><b>No role rule yet</b><p>Start with Add role rule.</p></div> }],
+      views: [{ label: 'Matrix', render: from => needed.length ? <HeatView columns={needed.map(nameOf)} rows={peopleIn(from).map(p => ({ id: text(p.id), label: text(p.name), cells: needed.map(courseId => { const word = cellOf(p, courseId); return { text: word || '—', tone: CELL[word] || '', title: `${text(p.name)} · ${nameOf(courseId)}: ${word || 'not needed'}` }; }) }))} /> : <div className="empty"><b>No role rule yet</b><p>Start with Add role rule.</p></div> }, {
+        label: 'Departments', always: true, render: () => <DepartmentsView cover={departmentCover(rules, data.staffList, data.groups, data, today)} safety={data.safety}
+          book={gap => save('enrolments', { action: 'nominate', studentId: gap.empId, courseId: gap.courseId, reason: `Safety work without a certificate: ${gap.duty}, ${gap.work} on ${dayText(gap.date)}` })} />,
+      }],
       extraButtons: [
         { label: 'Skills matrix', icon: 'grid', run: () => file('Skills matrix', ['Employee', 'Department', 'Role', ...needed.map(nameOf)], needed.length ? data.staffList.map(p => [text(p.name), text(p.dept), text(p.role), ...needed.map(id => cellOf(p, id) || '—')]) : [], 'Add a role rule first: the matrix shows who has what each role needs.') },
         { label: `Training needs ${plan}`, icon: 'target', run: () => file(`Training needs ${plan}`, ['Course', 'People', 'Estimated cost AED', 'Basis'], needs.map(({ c, n, cost }) => [text(c.name), n, cost, cost ? 'Cost per seat so far' : 'No cost recorded']), 'Nothing is needed next year yet.') },

@@ -12,6 +12,7 @@ import { dubaiToday, fileResponse, financeSeat, parseData, sqlRows, tableRows } 
 import { addNotification } from '@/lib/notification-store';
 import { checkedFiles, projectCommand, projectRead, putRow, refuse, type CommandResult, type ProjectCommand, type Row } from '@/lib/project-records';
 import { FINANCE, HEAD, hoursOf, impactDue, learnedOn, LINE, MAIN, num, SETTINGS, sessionLive, text, trainersOf, type TrainingSettings } from '@/lib/training-rules';
+import { safetyGaps } from '@/lib/training-safety';
 
 /*
  * What every Training register shares: who may read and decide, the records and
@@ -199,6 +200,7 @@ export function departmentSnapshot(db: SqlJsDatabase, accounts: Account[], staff
     trainees: live(db, 'training_students'), trainers: live(db, 'training_trainers').map((row): Row => ({ ...row, leave: text(row.empId) ? approvedLeave(db, { id: row.empId, name: row.name }, today, '9999-12-31') : [] })), certificates: tableRows(db, 'training_certificates'), materials: live(db, 'training_materials'),
     staffList: activeStaff(db).map((row): Row => ({ id: row.id, name: row.name, dept: row.dept, role: row.role || row.designation, joinDate: row.joinDate, email: row.email, manager: lineManager(db, accounts, row.id)?.name || '' })),
     fitness: trainingRecords(db, 'fitness'), rules: trainingRecords(db, 'rule'), groups: namedGroups(db), weather: trainingRecords(db, 'weather'), feedback: trainingRecords(db, 'feedback').map(({ enrollmentId: _who, id: _id, ...row }): Row => row), impact: trainingRecords(db, 'impact'),
+    safety: safetyGaps(db, today),
     reports: trainingRecords(db, 'report'), checks: trainingRecords(db, 'qr-check'),
     kits: tableRows(db, 'asset_kits').map((row): Row => ({ id: row.id, name: row.name })),
     suppliers: queryAll(db, 'suppliers').filter(row => sameAs(row.status || 'active', 'active')).map((row): Row => ({ id: row.id, name: row.name })),

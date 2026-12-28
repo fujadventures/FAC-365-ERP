@@ -32,7 +32,7 @@ started from `src/instrumentation.ts`. The days and shares are `ALERT_DAYS` and 
 | Administration | Reply day of an incoming letter | 2 days before, and when late | Person of the letter; the manager when late |
 | Administration | Late meeting action | After its day | Administration manager |
 | Events | Last day to ask for a permit (by the authority's own time) | 7 days before, and when late | Responsible person and event manager; the manager when late |
-| Events | Event not ready: approval, permits, tasks, milestones and high risks counted | 14, 7 and 3 days before | Event manager and Marketing manager |
+| Events | Event not ready: approval, budget, venue, permits, safety, team and tasks | 14, 7 and 3 days before | Event manager and Marketing manager |
 | Destinations | Planned inspection not made | After its day | Inspector and supervisors |
 | Destinations | Site without an inspection for 90 days | Once for each last inspection | Supervisors |
 | Destinations | Visitors on site against the safe number | 85%, and full | Supervisors |
@@ -80,3 +80,20 @@ Already told elsewhere: licences (IT), papers (HR), cash advances and event budg
 permits, notices, complaints and visits (Services), and approvals that wait too long.
 
 Not yet: the 85 service levels of Services. The owner has not given the number of days.
+
+### Month-end close and repeating journals (Finance, General ledger)
+
+- Five checks: supplier and customer bills, depreciation, bank statements matched, VAT, journals. The month is due on the 5th of the next month.
+- A Finance manager ticks each check and closes the month. The ERP never ticks, closes or posts by itself.
+- A repeating journal makes one **draft** a month on its day (`src/lib/repeating-journals.ts`, table `finance_repeating_journals`). A person posts it.
+- A draft that somebody removed is not made again. A month that was closed when its draft was due is skipped, also when it is reopened later.
+
+### Ready for the day (Events, All events, drawer)
+
+- Six parts, the same weight: approval, budget, venue, permits, safety, team and tasks (`src/lib/event-readiness.ts`). The bell and the drawer use this one calculation.
+
+### Safety work without a certificate (Training, Compliance & skills, Departments)
+
+- The next 14 days: rangers on a shift (first aid), the team of a mission (first aid for leaders, guides and medics; rope for those with a rope card), whoever asked for a vehicle (driving, only while Training has a published driving course). See `src/lib/training-safety.ts`.
+- "Book" nominates that one person for the course; the usual approvals follow.
+- Mandatory training by department counts people whose role needs at least one course. Under 80% is red.

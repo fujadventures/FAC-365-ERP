@@ -1,8 +1,9 @@
 import { isWorkingDay } from '@/lib/attendance';
-import { getDb } from '@/lib/db';
+import { getDb, saveDb } from '@/lib/db';
 import { dailyFindings, sendFindings, watchFindings } from '@/lib/dept-alerts';
 import { accountList } from '@/lib/exploration-server';
 import { dubaiToday } from '@/lib/marketing-server';
+import { makeRepeatingDrafts } from '@/lib/repeating-journals';
 import { workPolicy } from '@/lib/workspace-summaries';
 
 /* When the department alerts are looked for. What they are is in dept-alerts.ts. */
@@ -15,6 +16,8 @@ let ranOn = '';
 export async function runDeptDaily(today = dubaiToday(), hour = dubaiHour()): Promise<number> {
   if (ranOn === today || hour < FIRST_HOUR || !isWorkingDay(today, await workPolicy())) return 0;
   const db = await getDb();
+  // Finance's repeating journals: drafts only, a person posts them.
+  if (makeRepeatingDrafts(db, today)) saveDb();
   const accounts = await accountList();
   const sent = await sendFindings(db, dailyFindings(db, accounts, today), new Date().toISOString(), accounts);
   ranOn = today;

@@ -8,6 +8,7 @@ import { apiJson } from '@/lib/api-client';
 import {
   certGood, FINANCE, HEAD, isOnline, LINE, list, MAIN, needsFirst, num, PAYMENT, roleRules, SEATED, seatsTaken, sessionLive, SETTINGS, trainersOf, type Rec, type TrainingSettings,
 } from '@/lib/training-rules';
+import type { SafetyGap } from '@/lib/training-safety';
 import { labelsOf, text } from '../marketing/useMarketing';
 import { average, dayText, post, sentence, stampText, todayIso, type Saved } from '../projects/shared';
 
@@ -22,9 +23,9 @@ export const HOME = { label: 'Training', href: '/training' };
 const LISTS = ['invoices', 'payments', 'costs', 'transfers', 'budgets', 'courses', 'files', 'comments', 'history', 'sessions', 'enrollments', 'attendance', 'results', 'trainees', 'trainers', 'certificates', 'materials', 'staffList',
   'fitness', 'rules', 'weather', 'feedback', 'impact', 'reports', 'checks', 'kits', 'suppliers', 'bookings', 'daily', 'injuries', 'refunds'] as const;
 export type Settings = TrainingSettings & { address: string; traineesPerTrainer: number };
-export type Snapshot = Record<typeof LISTS[number], Rec[]> & { today: string; now: string; staff: boolean; settings: Settings; names: Record<string, string>; ownHead: boolean; financeBudget: number; hoursYear: number; groups: Rec };
+export type Snapshot = Record<typeof LISTS[number], Rec[]> & { today: string; now: string; staff: boolean; settings: Settings; names: Record<string, string>; ownHead: boolean; financeBudget: number; hoursYear: number; groups: Rec; safety: SafetyGap[] };
 const EMPTY = {
-  today: todayIso(), now: new Date().toISOString(), staff: false, settings: { ...SETTINGS, address: '', traineesPerTrainer: 0 }, names: {}, ownHead: false, financeBudget: 0, hoursYear: 0, groups: {}, ...Object.fromEntries(LISTS.map(key => [key, []])),
+  today: todayIso(), now: new Date().toISOString(), staff: false, settings: { ...SETTINGS, address: '', traineesPerTrainer: 0 }, names: {}, ownHead: false, financeBudget: 0, hoursYear: 0, groups: {}, safety: [], ...Object.fromEntries(LISTS.map(key => [key, []])),
 } as unknown as Snapshot;
 
 export const fileHref = (id: unknown) => `/api/training/pages?file=${encodeURIComponent(text(id))}`;

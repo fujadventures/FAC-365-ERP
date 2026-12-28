@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {authenticateFinance as authenticate,authenticateFinanceCsrf as authenticateCsrf} from '@/lib/finance-access';
-import { closeChecklist } from '@/lib/finance-close';
+import { closeChecklist, isMonth, monthDays, monthName, monthToClose, periodOf, type CloseEvidence } from '@/lib/finance-close';
+import { accountList } from '@/lib/asset-server';
+import { writeAudit } from '@/lib/audit-store';
+import { dubaiDate } from '@/lib/department-kpis';
+import { financeVATTransactions } from '@/lib/finance-vat-source';
+import { makeRepeatingDrafts } from '@/lib/repeating-journals';
 import { canProcessPurchase } from '@/lib/finance-purchase-posting';
 import { getDb, upsert, saveDb } from '@/lib/db';
 import {
@@ -8,7 +13,12 @@ import {
   type SqlJsDatabase, type FiscalPeriodRow, type JournalEntryRow,
 } from '@/lib/finance-store';
 
-function closeEvidence(db: SqlJsDatabase, period: FiscalPeriodRow) {
+/** VAT entries of the period that still need a look. A database without the VAT registers has none. */
+function vatToReview(db: SqlJsDatabase, from: string, to: string): number {
+  try { return financeVATTransactions(db).filter(entry => entry.date >= from && entry.date <= to && entry.reviewRequired).length; } catch { return 0; }
+}
+
+function closeEvidence(db: SqlJsDatabase, period: Pick<FiscalPeriodRow, 'startDate' | 'endDate'>): CloseEvidence {
   const count = (sql: string, dates: string[]) => Number(db.exec(sql, dates)[0].values[0][0]);
   const dates = [period.startDate, period.endDate];
   return {
@@ -18,10 +28,12 @@ function closeEvidence(db: SqlJsDatabase, period: FiscalPeriodRow) {
     depreciationDrafts: count("SELECT COUNT(*) FROM depreciation_runs WHERE periodEnd BETWEEN ? AND ? AND status = 'Draft'", dates),
     depreciationPosted: count("SELECT COUNT(*) FROM depreciation_runs WHERE periodEnd BETWEEN ? AND ? AND status = 'Posted'", dates),
     journalDrafts: count("SELECT COUNT(*) FROM journal_entries WHERE date BETWEEN ? AND ? AND status = 'Draft'", dates),
+    repeatingDrafts: count("SELECT COUNT(*) FROM journal_entries WHERE date BETWEEN ? AND ? AND status = 'Draft' AND id LIKE 'JE-REP-%'", dates),
+    vat: vatToReview(db, period.startDate, period.endDate),
   };
 }
 
-function closeBlocker(evidence: ReturnType<typeof closeEvidence>) {
+function closeBlocker(evidence: CloseEvidence) {
   if (evidence.bank) return 'Reconcile the unmatched bank statement lines through this period end before closing.';
   if (evidence.depreciationDrafts) return 'Resolve the draft depreciation runs dated in this period before closing.';
   if (evidence.journalDrafts) return 'Review the draft journals dated in this period before closing.';
@@ -36,6 +48,19 @@ export async function GET(req: NextRequest) {
   const list = rows<FiscalPeriodRow>(db, 'fiscal_periods');
   list.sort((a, b) => str(b.startDate).localeCompare(str(a.startDate)));
   const checks = rows<{ periodId: string; task: string; checkedBy: string; checkedAt: string }>(db, 'finance_close_checklist');
+  if (req.nextUrl.searchParams.get('view') === 'close') {
+    // The month-end panel: the month to close, even when nobody has started its period yet.
+    const names = new Map((await accountList()).map(user => [user.username, user.name]));
+    const named = (user: unknown) => names.get(str(user)) || str(user);
+    const today = dubaiDate(), days = monthToClose(today, list), period = periodOf(list, days.month);
+    const locked = list.filter(item => item.status === 'Closed').sort((a, b) => str(b.endDate).localeCompare(str(a.endDate)))[0];
+    return NextResponse.json({
+      ...days, today, periodId: period?.id || '', status: period?.status || '', closedAt: period?.closedAt || '', canClose: canProcessPurchase(auth.user),
+      checklist: checks.filter(check => check.periodId === period?.id).map(check => ({ ...check, checkedBy: named(check.checkedBy) })),
+      evidence: closeEvidence(db, { startDate: days.first, endDate: days.last }),
+      locked: locked ? { name: locked.name, closedAt: locked.closedAt, closedBy: named(locked.closedBy) } : null,
+    });
+  }
   const canViewEvidence = auth.user.dept === 'Finance' || canProcessPurchase(auth.user);
   return NextResponse.json(list.map(period => ({
     ...period,
@@ -47,6 +72,7 @@ export async function GET(req: NextRequest) {
 /**
  * POST — create a period, or close one with a retained-earnings roll-forward.
  *   { action: 'create', name, periodType, startDate, endDate }
+ *   { action: 'check',  periodId | month, task, checked }   a month that has no period yet starts with its first tick
  *   { action: 'close',  periodId }
  *   { action: 'reopen', periodId }
  */
@@ -59,6 +85,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const action = String(body.action || 'create');
     const db = await getDb();
+    const audit = (what: string, period: { name: string }, details = '') => writeAudit({ action: `Fiscal Period ${what}`, actor: auth.username, module: 'Accounting', target: str(period.name), details });
 
     if (action === 'create') {
       const name = String(body.name || '');
@@ -81,11 +108,20 @@ export async function POST(req: NextRequest) {
       };
       upsert(db, 'fiscal_periods', { ...period });
       saveDb();
+      await audit('Created', period, `${startDate} to ${endDate}`);
       return NextResponse.json({ success: true, period }, { status: 201 });
     }
 
-    const periodId = String(body.periodId || '');
-    const period = rows<FiscalPeriodRow>(db, 'fiscal_periods').find(p => str(p.id) === periodId);
+    if (action === 'check' && !body.periodId && !isMonth(body.month)) return NextResponse.json({ error: 'Choose a valid month.' }, { status: 400 });
+    const wanted = action === 'check' && !body.periodId ? String(body.month) : '';
+    const periods = rows<FiscalPeriodRow>(db, 'fiscal_periods');
+    let period = wanted ? periodOf(periods, wanted) : periods.find(p => str(p.id) === String(body.periodId || ''));
+    if (wanted && !period && closeChecklist.some(item => item.id === body.task) && typeof body.checked === 'boolean') {
+      const { first, last } = monthDays(wanted);
+      period = { id: newId('FP'), name: monthName(wanted), periodType: 'Month', startDate: first, endDate: last, status: 'Open', closedAt: '', closedBy: '', journalEntryId: '', createdAt: nowIso() };
+      if (!upsert(db, 'fiscal_periods', { ...period })) return NextResponse.json({ error: 'Could not start the month.' }, { status: 500 });
+    }
+    const periodId = str(period?.id);
     if (!period) return NextResponse.json({ error: 'Period not found' }, { status: 404 });
 
     if (action === 'check') {
@@ -99,6 +135,7 @@ export async function POST(req: NextRequest) {
         }
       } else db.run('DELETE FROM finance_close_checklist WHERE id = ?', [id]);
       saveDb();
+      await audit(body.checked ? 'Checked' : 'Check Removed', period, task.label);
       return NextResponse.json({ success: true });
     }
 
@@ -115,6 +152,7 @@ export async function POST(req: NextRequest) {
       db.run(`UPDATE fiscal_periods SET status = 'Open', closedAt = '', closedBy = '', journalEntryId = '' WHERE id = ?`, [periodId]);
       db.run('DELETE FROM finance_close_checklist WHERE periodId = ?', [periodId]);
       saveDb();
+      await audit('Reopened', period);
       return NextResponse.json({ success: true, status: 'Open' });
     }
 
@@ -126,8 +164,10 @@ export async function POST(req: NextRequest) {
       const confirmed = rows<{ periodId: string; task: string }>(db, 'finance_close_checklist')
         .filter(check => check.periodId === periodId);
       if (closeChecklist.some(task => !confirmed.some(check => check.task === task.id))) {
-        return NextResponse.json({ error: 'Complete all four month-end checks before closing.' }, { status: 409 });
+        return NextResponse.json({ error: 'Complete all the month-end checks before closing.' }, { status: 409 });
       }
+      // A repeating journal whose day has not come yet would miss a closed month: its draft is made now.
+      if (makeRepeatingDrafts(db, str(period.endDate))) saveDb();
       const blocker = closeBlocker(closeEvidence(db, period));
       if (blocker) return NextResponse.json({ error: blocker }, { status: 409 });
       const lock = () => db.run(
@@ -138,6 +178,7 @@ export async function POST(req: NextRequest) {
       if (!/year|annual/i.test(period.periodType)) {
         lock();
         saveDb();
+        await audit('Closed', period);
         return NextResponse.json({ success: true, status: 'Closed' });
       }
 
@@ -192,6 +233,7 @@ export async function POST(req: NextRequest) {
 
       if (!jeLines.length) {
         lock(); saveDb();
+        await audit('Closed', period);
         return NextResponse.json({ success: true, status: 'Closed', netProfit: 0 });
       }
 
@@ -219,6 +261,7 @@ export async function POST(req: NextRequest) {
         [nowIso(), auth.user.username, jeId, periodId],
       );
       saveDb();
+      await audit('Closed', period, `Closing journal ${jeId}`);
       return NextResponse.json({ success: true, status: 'Closed', journalEntryId: jeId, netProfit });
     }
 

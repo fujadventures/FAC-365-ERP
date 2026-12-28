@@ -5,9 +5,11 @@ import PageV2 from '@/components/proto-v2/PageV2';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import type { FormField, PageConfig, Tone } from '@/components/proto-v2/types';
 import { approvalSeat, capacityOf, CHAIN, EVENT_KINDS, eventStage, isRunning, lastDay, liveBlockers, num, permitStage, placesTaken, usedShare, type Rec } from '@/lib/events-rules';
+import { eventReadiness, type PartId } from '@/lib/event-readiness';
 import { useRouteSegment } from '@/lib/use-module-view';
 import { REASON, text } from '../marketing/useMarketing';
 import { addDays, Bars, BoardView, dayText, daysBetween, goto, iso, money, MonthView, Panel, plural, short, Steps, sum, type CardFace, type Saved, type Values } from '../projects/shared';
+import ReadyBox from './ReadyBox';
 import { eventDates, HOME, stars, useEvents } from './useEvents';
 
 /* Events · All Events (10-Events--all-events.html), over /api/events/events and the approval routes. */
@@ -16,6 +18,10 @@ const STAGES = ['Proposal', 'In approval', 'Approved', 'Live', 'Completed', 'Can
 const TONE: Record<string, Tone> = { Proposal: 'nu', 'In approval': 'at', Approved: 'in', Live: 'ok', Completed: 'ok', Cancelled: 'cr' };
 const LATER = 'To be decided';
 const BLANK = 'Blank';
+/** Where each part of "Ready for the day" is finished. */
+const PART_PAGE: Record<PartId, (id: string) => string> = {
+  approval: () => '/events/approvals', budget: () => '/events/budget', venue: () => '/events/venues', permits: () => '/events/safety', safety: id => `/events/workspace?event=${id}`, team: id => `/events/workspace?event=${id}`,
+};
 
 export default function AllEventsV2() {
   const page = useEvents();
@@ -151,6 +157,10 @@ export default function AllEventsV2() {
       ],
       ...page.extras(),
       documents: e => [...page.extras().documents(e), ...data.documents.filter(d => d.eventId === e.id).map(d => ({ name: text(d.title || d.name || d.fileName) || 'Document', meta: `${text(d.category || d.type) || 'Older record'} · ${dayText(d.createdDate || d.uploadedDate)}` }))],
+      // Only the event team has the tasks, permits and weather in this page; without them the number would be wrong.
+      detailTop: e => !page.staff || !['Proposal', 'In approval', 'Approved', 'Live'].includes(eventStage(e)) ? null : (
+        <ReadyBox ready={eventReadiness(e, { ...data, money: moneyOf(e.id) })} seat={seat(e)} budget={money(moneyOf(e.id)?.budget || 0)} person={person} go={part => goto(PART_PAGE[part](encodeURIComponent(text(e.id))))} />
+      ),
       more: e => {
         const [all, score, stops] = [permits(e), stars(replies(e)), liveBlockers(e.id, data.permits, data.risks)];
         return [

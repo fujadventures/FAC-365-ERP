@@ -9,7 +9,7 @@ vi.hoisted(() => {
 vi.mock('@/lib/db', async load => ({ ...await load<typeof import('@/lib/db')>(), saveDb: vi.fn() }));
 
 import { getDb, upsert } from '@/lib/db';
-import { alertText, dailyFindings, readiness, sendFindings, ticketNotice, watchFindings, type Finding } from '@/lib/dept-alerts';
+import { alertText, dailyFindings, sendFindings, ticketNotice, watchFindings, type Finding } from '@/lib/dept-alerts';
 import type { Account } from '@/lib/exploration-server';
 import { ensureLifecycle, exitChecklist } from '@/lib/hr-lifecycle';
 import { listNotifications } from '@/lib/notification-store';
@@ -135,18 +135,20 @@ describe('Administration', () => {
 
 describe('Events', () => {
   beforeEach(() => put('events', { id: 'EV', title: 'Sea day', status: 'Planning', approvalStatus: 'Approved', startDate: '2031-06-25', endDate: '2031-06-25', eventManager: 'Eva One' }));
-  it('counts how ready an event is', () => {
-    expect(readiness({ id: 'EV', approvalStatus: 'Approved' }, { tasks: [{ eventId: 'EV', status: 'Completed' }, { eventId: 'EV', status: 'To do' }], permits: [{ eventId: 'EV', approvalStatus: 'Approved' }], milestones: [], risks: [] })).toMatchObject({ share: 75, open: 1 });
-  });
   it('names the last day to apply for a permit, and an event that is near and not ready', () => {
     put('event_permits', { id: 'PE', eventId: 'EV', permitType: 'Police', issuingAuthority: 'Fujairah Police', approvalStatus: 'Pending', responsibleEmployee: 'Eva One', data: JSON.stringify({ neededBy: '2031-06-20' }) });
     const found = daily('events');
     expect(found.map(item => item.key.replace(/\d{4}-\d\d-\d\d/, 'DAY')).sort()).toEqual(['permit:PE:DAY:late', 'ready:EV:DAY:14']);
-    expect(found.find(item => item.key.startsWith('ready'))).toMatchObject({ en: expect.stringContaining('50% ready') });
+    expect(found.find(item => item.key.startsWith('ready'))).toMatchObject({ en: expect.stringContaining('33% ready, 4 open') });
     for (const item of found) expect([...item.users].sort()).toEqual(['ev.one', 'mk.head']);
   });
   it('says nothing about a cancelled event or one that is ready', () => {
+    put('venue_bookings', { id: 'VB', eventId: 'EV', venueName: 'Hall', status: 'Approved', startDate: '2031-06-25', endDate: '2031-06-25' });
+    put('event_tasks', { id: 'ET', eventId: 'EV', title: 'Tents', status: 'Completed' });
+    db.run('INSERT OR REPLACE INTO event_records (id, kind, data, createdAt) VALUES (?,?,?,?)', ['EWX', 'weather', JSON.stringify({ eventId: 'EV', at: now, decision: 'Go' }), now]);
     expect(daily('events')).toEqual([]);
+    db.run("DELETE FROM event_records WHERE id = 'EWX'");
+    expect(daily('events').map(item => item.en)).toEqual([expect.stringContaining('83% ready, 1 open')]);
     put('events', { id: 'EV', title: 'Sea day', status: 'Cancelled', approvalStatus: 'Pending', startDate: '2031-06-25' });
     expect(daily('events')).toEqual([]);
   });

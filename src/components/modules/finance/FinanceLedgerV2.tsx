@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
-import PageV2, { BarsPanel } from '@/components/proto-v2/PageV2';
+import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
+import { useERP } from '@/context/ERPContext';
 import { apiJson } from '@/lib/api-client';
+import { closeSteps } from '@/lib/finance-close';
+import MonthEndPanel, { dateWords, monthWords, type CloseView } from './MonthEndPanel';
 
 /*
  * Finance · General Ledger — approved design (03-Finance--ledger.html).
@@ -87,12 +90,29 @@ export default function FinanceLedgerV2({
 }: {
   onOpenLegacy?: (voucherKind?: string, editId?: string) => void;
 }) {
+  const { lang } = useERP();
   const [rows, setRows] = useState<JournalRow[]>([]);
   const [error, setError] = useState('');
+  const [close, setClose] = useState<CloseView | null>(null);
+  const [closeError, setCloseError] = useState('');
+  const [wanted, setWanted] = useState(0);
+
+  const loadClose = useCallback(async () => {
+    try { setClose(await apiJson<CloseView>('/api/finance/periods?view=close')); setCloseError(''); } catch (e) { setCloseError((e as Error).message); }
+  }, []);
+  /** Saves a tick or the close; the answer is what went wrong, or ''. */
+  const changeClose = useCallback(async (body: Record<string, unknown>) => {
+    let problem = '';
+    try { await apiJson('/api/finance/periods', { method: 'POST', body: JSON.stringify(body) }); } catch (e) { problem = (e as Error).message; }
+    // A refused close may have made the last repeating drafts, so the journals are read again too.
+    window.dispatchEvent(new Event('finance-records-changed'));
+    return problem;
+  }, []);
 
   useEffect(() => {
     let alive = true;
     const load = () => {
+      void loadClose();
       apiJson<(Omit<JournalRow, 'lines'> & { lines: string | JournalLine[] })[]>('/api/accounting?table=journal_entries')
         .then(list => {
           if (!alive) return;
@@ -110,7 +130,7 @@ export default function FinanceLedgerV2({
     window.addEventListener('finance-records-changed', load);
     window.addEventListener('focus', load);
     return () => { alive = false; window.removeEventListener('finance-records-changed', load); window.removeEventListener('focus', load); };
-  }, []);
+  }, [loadClose]);
 
   const config = useMemo<PageConfig<JournalRow>>(() => ({
     title: 'General Ledger',
@@ -140,13 +160,17 @@ export default function FinanceLedgerV2({
       const postedMonth = list.filter(j => j.status === 'Posted' && String(j.date || '').startsWith(month));
       const unbalanced = list.filter(j => Math.abs((j.totalDebit || 0) - (j.totalCredit || 0)) > 0.01);
       const draft = list.filter(j => stageOf(j) === 'Draft' || stageOf(j) === 'Second check');
+      const L = (en: string, ar: string) => lang === 'ar' ? ar : en;
+      const closed = close?.status === 'Closed';
+      const closeDone = close ? closeSteps(close.checklist, close.evidence).filter(step => step.done).length : 0;
       return [
         { label: 'To check', value: String(draft.length), note: draft.length ? 'Draft or second check' : 'Nothing waiting', tone: 'at', icon: 'checks', tab: 'Draft' },
-        { label: 'December close', value: now.getMonth() === 11 ? 'Open' : 'Open', note: 'Period status', tone: 'at', icon: 'clock' },
+        !close ? { label: L('Month-end close', 'إقفال الشهر'), value: '—', note: closeError || L('Loading…', 'جارٍ التحميل…'), tone: 'nu', icon: 'clock' }
+          : { label: L(`${monthWords(close.month, lang)} close`, `إقفال ${monthWords(close.month, lang)}`), value: closed ? L('Closed', 'مقفل') : L(`${closeDone} of 5`, `${closeDone} من 5`), note: closed ? L(`On ${dateWords(close.closedAt, lang)}`, `في ${dateWords(close.closedAt, lang)}`) : L(`Due ${dateWords(close.due, lang)}`, `الموعد ${dateWords(close.due, lang)}`), tone: closed || closeDone === 5 ? 'ok' : close.today > close.due ? 'cr' : 'at', icon: 'clock' },
         { label: 'Posted this month', value: String(postedMonth.length), note: 'Entries posted', tone: 'ok', icon: 'check', tab: 'Posted' },
         { label: 'Unbalanced', value: String(unbalanced.length), note: unbalanced.length ? 'Needs correction' : 'All balanced', tone: unbalanced.length ? 'cr' : 'ok', icon: 'alert' },
         { label: 'Accounts', value: String(new Set(list.flatMap(j => (j.lines || []).map(l => l.accountCode).filter(Boolean))).size), note: 'Used in journals', tone: 'ok', icon: 'layers' },
-        { label: 'Period locked', value: '—', note: 'No lock set', tone: 'nu', icon: 'lock' },
+        { label: 'Period locked', value: close?.locked?.name || '—', note: close?.locked ? L(`Closed ${dateWords(close.locked.closedAt, lang)}`, `أُقفلت في ${dateWords(close.locked.closedAt, lang)}`) : L('No month closed yet', 'لم يُقفل أي شهر بعد'), tone: close?.locked ? 'ok' : 'nu', icon: 'lock' },
       ];
     },
     tabs: [
@@ -187,7 +211,8 @@ export default function FinanceLedgerV2({
     more: j => (j.lines || []).slice(0, 12).map((l, i) => [`Line ${i + 1}`, `${l.accountCode || ''} ${l.accountName || ''} · Dr ${money(Number(l.debit || 0))} / Cr ${money(Number(l.credit || 0))}`]),
     listTitle: 'Journals',
     comments: () => [],
-    panels: () => <BarsPanel title="December month-end close" sub="Close progress" icon="cal" items={[{ label: 'Close status', value: 0, tone: 'at' as const }]} />,
+    panels: () => <MonthEndPanel view={close} error={closeError} change={changeClose} showDrafts={() => setWanted(Date.now())} reload={() => window.dispatchEvent(new Event('finance-records-changed'))} />,
+    start: wanted ? { key: String(wanted), tab: 'Draft' } : undefined,
     listSub: 'Click a row to open it',
     createLabel: 'New journal',
     onCreate: () => {},
@@ -207,7 +232,7 @@ export default function FinanceLedgerV2({
       ]}],
       onSubmit: (d: Record<string, string>) => onOpenLegacy?.(String(d.source || 'journal').toLowerCase().replace(/\s+/g,'-')),
     },
-  }), [onOpenLegacy]);
+  }), [onOpenLegacy, close, closeError, changeClose, wanted, lang]);
 
   return (
     <ProtoV2 label="General Ledger">

@@ -87,7 +87,7 @@ export const AID_LEVELS = ['WFR', 'WFA', 'Paramedic', 'None'];
 export const ROPE_LEVELS = ['None', 'Rope access L1', 'Rope access L2', 'Cave rescue'];
 export const CERT_SOON = 60;
 /** These roles look after other people, so first aid is not optional for them. */
-const needsAid = (member: Rec) => ['Leader', 'Guide', 'Medic'].includes(text(member.role));
+export const needsAid = (member: Rec) => ['Leader', 'Guide', 'Medic'].includes(text(member.role));
 export const hasRope = (member: Rec) => !!text(member.ropeLevel) && member.ropeLevel !== 'None';
 /** The first day on which one of the person's certificates no longer counts. */
 export const certUntil = (member: Rec) => [text(member.firstAid) && member.firstAid !== 'None' ? day(member.aidUntil) : '', hasRope(member) ? day(member.ropeUntil) : ''].filter(Boolean).sort()[0] || '';

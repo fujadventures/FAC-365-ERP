@@ -8,6 +8,8 @@ export const PAGES_AR: Record<string, string> = {
   'Outside scope': 'خارج نطاق الضريبة',
   'Saved as a draft': 'حُفظ كمسودة',
   'Received / later stages': 'الاستلام والمراحل اللاحقة',
+  'Departments': 'الإدارات',
+  'Matrix': 'المصفوفة',
   'Exit checklist': 'قائمة إنهاء الخدمة',
   'Visible columns': 'الأعمدة الظاهرة', 'Columns': 'الأعمدة', 'Search records…': 'ابحث في السجلات…', 'Comfortable': 'مريح', 'Compact': 'مضغوط',
   'Destination': 'الوجهة', 'Submitted': 'مقدَّم', 'Employee': 'الموظف', 'Course': 'الدورة', 'Click a row to open it': 'اضغط على السطر لفتحه',

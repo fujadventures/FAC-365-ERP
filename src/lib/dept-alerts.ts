@@ -9,7 +9,9 @@ import { DEPT_NAMES } from '@/lib/dept-dash/names';
 import { inUnit } from '@/lib/dept-dash/work';
 import { inspectionOpen, safeCapacity, SUPERVISOR, visitorsOn } from '@/lib/destination-rules';
 import { destRecords, seatHolders } from '@/lib/destination-server';
-import { applyBy, bookingFrom, bookingOpen, bookingTo, permitStage, riskScore, riskStage } from '@/lib/events-rules';
+import { eventReadiness } from '@/lib/event-readiness';
+import { eventFinances, eventRecords } from '@/lib/events-server';
+import { applyBy, bookingFrom, bookingOpen, bookingTo, permitStage } from '@/lib/events-rules';
 import { missionLive, peopleOf } from '@/lib/exploration-rules';
 import type { Account } from '@/lib/exploration-server';
 import { LEAVER_DAYS, leavingSince } from '@/lib/hr-lifecycle';
@@ -145,19 +147,11 @@ function administration({ today, rows, who, put }: Look) {
   }
 }
 
-export interface EventParts { tasks: Row[]; permits: Row[]; milestones: Row[]; risks: Row[] }
-/** How much of an event is ready: its approval, permits, tasks, milestones and the control of its high risks, each counted as one. */
-export function readiness(event: Row, parts: EventParts): { share: number; open: number } {
-  const mine = (list: Row[]) => list.filter(row => row.eventId === event.id && live(row) && !is(row.status, /cancel/i));
-  const checks = [
-    is(event.approvalStatus, /^approved$/i), ...mine(parts.permits).filter(p => !is(p.approvalStatus, /cancel/i)).map(p => permitStage(p) === 'Approved'),
-    ...[...mine(parts.tasks), ...mine(parts.milestones)].map(row => CLOSED.test(str(row.status))), ...mine(parts.risks).filter(r => riskScore(r) >= 6).map(r => riskStage(r) === 'Controlled'),
-  ];
-  const done = checks.filter(Boolean).length;
-  return { share: Math.floor(done / checks.length * 100), open: checks.length - done };
-}
-function events({ today, rows, who, put }: Look) {
-  const parts: EventParts = { tasks: rows('event_tasks'), permits: rows('event_permits'), milestones: rows('event_milestones'), risks: rows('event_risks') };
+function events({ db, today, rows, who, put }: Look) {
+  const parts = { tasks: rows('event_tasks'), permits: rows('event_permits'), milestones: rows('event_milestones'), risks: rows('event_risks'), bookings: rows('venue_bookings'), weather: eventRecords(db, 'weather') };
+  // Read once, and only when an event is near: it goes through all of Event Finance.
+  let money: ReturnType<typeof eventFinances>['money'] | undefined;
+  const moneyOf = (id: unknown) => (money ??= eventFinances(db).money).find(row => row.eventId === id);
   for (const e of rows('events')) {
     const start = day(e.startDate);
     if (!live(e) || OVER.test(str(e.status)) || !isDate(start) || start < today) continue;
@@ -165,8 +159,9 @@ function events({ today, rows, who, put }: Look) {
       const by = applyBy(p, e), stage = nearOrLate(by, today, ALERT_DAYS.permit);
       if (stage) put('events', `permit:${p.id}:${by}:${stage}`, who.both('events', stage === 'late', p.responsibleEmployee, e.eventManager), stage === 'late', said(stage === 'late' ? 'Permit not asked for in time' : 'Last day to ask for a permit', stage === 'late' ? 'تصريح لم يُطلب في موعده' : 'آخر يوم لطلب التصريح', `${short(p.permitType || 'Permit', 30)} (${short(e.title, 40)})`, by), '/events/safety');
     }
-    const stage = ALERT_DAYS.ready.find(days => daysBetween(today, start) <= days), ready = readiness(e, parts);
-    if (stage && ready.open) put('events', `ready:${e.id}:${start}:${stage}`, who.both('events', true, e.eventManager), stage === ALERT_DAYS.ready[0], said(`Event ${ready.share}% ready, ${ready.open} open`, `فعالية جاهزة بنسبة ${ready.share}%، المتبقي ${ready.open}`, e.title, start), openAt('/events/all', e.id));
+    const stage = ALERT_DAYS.ready.find(days => daysBetween(today, start) <= days);
+    const ready = stage && eventReadiness(e, { ...parts, money: moneyOf(e.id) });
+    if (stage && ready && ready.open) put('events', `ready:${e.id}:${start}:${stage}`, who.both('events', true, e.eventManager), stage === ALERT_DAYS.ready[0], said(`Event ${ready.share}% ready, ${ready.open} open`, `فعالية جاهزة بنسبة ${ready.share}%، المتبقي ${ready.open}`, e.title, start), openAt('/events/all', e.id));
   }
 }
 
