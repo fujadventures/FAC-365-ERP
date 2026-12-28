@@ -276,6 +276,7 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
                 : <div className="h-get g-days">{centre.week.map(x => <button type="button" key={x.key} disabled={!x.go} onClick={() => { close(); go(x.go!); }}><b className={x.tone === 'red' ? 'h-red' : ''}>{ar ? x.title.ar : x.title.en}</b><em>{ar ? x.meta.ar : x.meta.en}</em></button>)}</div>
             )}</HeadMenu>}
             {centre && <HeadMenu icon="download" text={t('Download', 'تنزيل')}>{close => <div className="h-get">
+              <a href={`/api/dashboard/morning?lang=${ar ? 'ar' : 'en'}`} target="_blank" rel="noopener" onClick={close}><b>{t('Morning report', 'تقرير الصباح')}</b><em>{t('What the General Manager gets each working day', 'ما يصل المدير العام كل يوم عمل')}</em></a>
               <button type="button" onClick={() => { close(); save(centreCsv(centre, ar), 'fujairah-adventures-today'); }}><b>Excel</b><em>{t('All figures as a table', 'كل الأرقام في جدول')}</em></button>
               <button type="button" onClick={() => { close(); window.print(); }}><b>PDF</b><em>{t('This page as you see it', 'هذه الصفحة كما تراها')}</em></button>
             </div>}</HeadMenu>}

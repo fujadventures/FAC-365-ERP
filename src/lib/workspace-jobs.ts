@@ -1,6 +1,7 @@
 import { getDb, saveDb } from '@/lib/db';
 import { isEmailConfigured, sendEmail } from '@/lib/email';
 import { dailyUpdates } from '@/lib/email-templates';
+import { sendMorningReports } from '@/lib/morning-jobs';
 import { accountList } from '@/lib/exploration-server';
 import { dubaiToday } from '@/lib/marketing-server';
 import { text } from '@/lib/org-rules';
@@ -58,6 +59,8 @@ export function startWorkspaceJobs(every = 30 * 60 * 1000) {
     if (running || dubaiHour() < FIRST_HOUR) return;
     running = true;
     try { if (journeysOn !== dubaiToday()) { await dailyJourneys(); journeysOn = dubaiToday(); } } catch (cause) { console.error('[workspace] journeys failed:', cause); }
+    // Each half hour until noon, so that an email that failed is tried again; who has it is passed over.
+    try { if (dubaiHour() < 12) await sendMorningReports(); } catch (cause) { console.error('[morning] reports failed:', cause); }
     // Before the email, so that the email can carry the morning.
     try { if (summariesOn !== dubaiToday()) { await daySummaries(dubaiToday(), dubaiHour()); summariesOn = dubaiToday(); } } catch (cause) { console.error('[workspace] summaries failed:', cause); }
     try { if (isEmailConfigured()) await sendDailyUpdates(); } catch (cause) { console.error('[workspace] daily emails failed:', cause); } finally { running = false; }

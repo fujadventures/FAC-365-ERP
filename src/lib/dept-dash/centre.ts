@@ -46,6 +46,8 @@ export interface CentreSource {
   /** Time of the last entry by department. */
   lastEntry: Record<string, string>;
   rows: GraphRows; log: Row[];
+  /** Read before the gates open: nothing is said about the visitors of today. */
+  morning?: boolean;
 }
 
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -234,7 +236,7 @@ export function centreOf(src: CentreSource): CentreData {
     const silent = !!last && daysBetween(last, today) > SILENT_AFTER;
     const state: CentreState = act ? 'act' : problems.length || lates.length ? 'watch' : empty || silent ? 'quiet' : 'ok';
     const calm = SAY[id]?.(key => Number(str(kpi(key)?.value).replace(/,/g, '')) || 0);
-    const visitors = id === 'destination' && d.sites.length > 0 && (counted.length ? n(came, 'visitor today', 'visitors today', 'زوار اليوم') : L('No visitors entered today', 'لم يُدخل عدد الزوار اليوم'));
+    const visitors = !src.morning && id === 'destination' && d.sites.length > 0 && (counted.length ? n(came, 'visitor today', 'visitors today', 'زوار اليوم') : L('No visitors entered today', 'لم يُدخل عدد الزوار اليوم'));
     const next = coming.find(x => x.days > 0);
     const line = state === 'quiet' && empty ? L('No figures in the ERP yet.', 'لا أرقام في النظام بعد.')
       : state === 'quiet' ? L(`No entry by the department since ${dayWords(last!).en}.`, `لا إدخال من الوحدة منذ ${dayWords(last!).ar}.`)

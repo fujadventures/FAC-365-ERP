@@ -202,7 +202,7 @@ The owner refused the first version, a table of departments, and approved 3 pict
 | Department status | One card a department, from the same builders as the department dashboards (`deptData`), so the figures cannot differ. A click opens it under its row: a larger graph, two more graphs, and Now, Problem, Next, Waits for a decision |
 | Happening now | Today's visitors, incidents and teams with their own hour, and the ERP's change log |
 | Centre figures and seven charts | Destinations, Exploration, Events, `approvedMoney`, the finance ledger, projects |
-| Next 7 days (menu), Download | The dates of every department; Excel or PDF |
+| Next 7 days (menu), Download | The dates of every department; the morning report, Excel or PDF |
 | Requests, budget and orders | The Home of before, closed under **Show**; nothing was removed |
 
 | Department | Graph | Records |

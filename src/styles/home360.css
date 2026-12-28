@@ -357,8 +357,8 @@ body:has(.h360[data-dept]) .fac-module-heading{display:none!important}
 .h360 .h-pop{position:absolute;inset-block-start:calc(100% + 6px);inset-inline-end:0;z-index:30;width:264px;padding:10px;display:grid;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 40px -16px rgba(39,37,31,.35)}
 .h360 .h-pop .h-seg{background:var(--fill);justify-content:stretch}.h360 .h-pop .h-seg button{flex:1}
 .h360 .h-when{display:grid;grid-template-columns:1fr 1fr;gap:4px}.h360 .h-get{display:grid;gap:4px}
-#app #content .h360 .h-when button,#app #content .h360 .h-get button,.h360 .h-when button,.h360 .h-get button{display:block;min-height:36px;height:auto;padding:8px 10px;border:0;border-radius:10px!important;background:transparent;color:var(--ink);font-size:13px!important;font-weight:600;text-align:start;white-space:normal}
-#app #content .h360 .h-when button:hover,#app #content .h360 .h-get button:hover{background:var(--fill)}
+#app #content .h360 .h-when button,#app #content .h360 .h-get button,.h360 .h-when button,.h360 .h-get button,#app #content .h360 .h-get a{display:block;min-height:36px;height:auto;padding:8px 10px;border:0;border-radius:10px!important;background:transparent;color:var(--ink);font-size:13px!important;font-weight:600;text-align:start;white-space:normal}.h360 .h-get a{text-decoration:none}
+#app #content .h360 .h-when button:hover,#app #content .h360 .h-get button:hover,#app #content .h360 .h-get a:hover{text-decoration:none;background:var(--fill)}
 #app #content .h360 .h-when button[aria-pressed="true"]{background:var(--ocean);color:#fff}
 .h360 .h-get b,.h360 .h-get em{display:block}.h360 .h-get em{font-style:normal;font-weight:400;font-size:12px;color:var(--mute)}
 @media (max-width:560px){.h360 .h-one .h-ctl{position:relative;width:100%}.h360 .h-menu{position:static}.h360 .h-pop{inset-inline:0;width:auto}.h360 .h-when button,.h360 .h-get button{min-height:44px}}

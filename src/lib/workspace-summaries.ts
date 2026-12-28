@@ -1,5 +1,5 @@
 import type { Database as SqlJsDatabase } from 'sql.js';
-import { hasOrganizationAccess, inDepartment, normalizeAccess } from '@/lib/access-policy';
+import { hasOrganizationAccess, inDepartment, isOrganizationManager, normalizeAccess } from '@/lib/access-policy';
 import type { Account } from '@/lib/asset-server';
 import { addDaysISO, isWorkingDay, policyFromSettings } from '@/lib/attendance';
 import { getDb, queryAll, saveDb } from '@/lib/db';
@@ -46,6 +46,8 @@ export async function sendMorning(today = dubaiToday()): Promise<number> {
   const db = await getDb();
   return each(await accountList(), 'a morning summary was', async person => {
     if (!wants(db, person.username, 'morning')) return false;
+    // The morning report already has the own tasks, decisions and meetings.
+    if (isOrganizationManager(person) && wants(db, person.username, 'morning-report')) return false;
     const employee = employeeOf(db, person);
     if (employee && approvedLeave(db, { id: employee.id }, today, today).length) return false;
     const open = (await workFeed(db, person as Me)).filter(item => item.state !== 'Done');

@@ -85,7 +85,7 @@ function serverAddress(): string | undefined {
 }
 
 /** The full address of an ERP page, or '' when the server address is not known. */
-function pageAddress(path: string): string {
+export function pageAddress(path: string): string {
   try {
     const url = new URL(path, serverAddress());
     return /^https?:$/.test(url.protocol) ? url.href : '';

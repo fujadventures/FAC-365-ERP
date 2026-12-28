@@ -6,6 +6,7 @@ import { keepNames } from '@/i18n/sentence-case';
 import { missing } from '@/lib/dept-dash/centre-graphs';
 import type { L } from '@/lib/dept-dash/core';
 import { Add, Budgets, DeptGraph, Donut, GanttBars, Heat, IncidentMonths, InOut, KpiGraph, PartList, VisitorsByDay } from './CentreGraphs';
+import { SHORT_NAMES } from '@/lib/dept-dash/names';
 import { PanelCard } from './DeptDashboard';
 import { daysText, Icon, RowText, type IconName } from './DeptParts';
 
@@ -20,10 +21,8 @@ const PILL: Record<CentreState, string> = { act: 'h-redp', watch: 'h-amb', quiet
 const MARK: Record<CentreState, string> = { act: 'var(--crit)', watch: '#B7791F', quiet: '#A9A597', ok: 'var(--ok)' };
 const ON_DARK: Record<CentreState, string> = { act: '#E08A78', watch: '#E9BE6A', quiet: '#A9A597', ok: '#9CC79F' };
 /** A short word on a card; the official name is its title and stands in the opened card. */
-const SHORT: Record<string, [string, string, IconName]> = {
-  destination: ['Destinations', 'الوجهات', 'map'], events: ['Events', 'الفعاليات', 'cal'], exploration: ['Exploration', 'الاستكشاف', 'compass'], marketing: ['Marketing', 'التسويق', 'flag'], assets: ['Assets', 'الأصول', 'box'],
-  finance: ['Finance', 'المالية', 'cash'], hr: ['People', 'الموظفون', 'users'], training: ['Training', 'التدريب', 'book'], services: ['Permits', 'التصاريح', 'ticket'], projects: ['Projects', 'المشاريع', 'layers'],
-  it: ['IT', 'التقنية', 'gear'], administration: ['Admin', 'الإدارية', 'mail'], strategy: ['Strategy', 'الاستراتيجية', 'target'],
+const ICON: Record<string, IconName> = {
+  destination: 'map', events: 'cal', exploration: 'compass', marketing: 'flag', assets: 'box', finance: 'cash', hr: 'users', training: 'book', services: 'ticket', projects: 'layers', it: 'gear', administration: 'mail', strategy: 'target',
 };
 const loud = (d: CentreDept) => d.state === 'act' || d.state === 'watch';
 
@@ -147,7 +146,7 @@ function ago(at: string | null, last: string | null, now: string, ar: boolean) {
 
 function Card({ d, span, on, ar, go, now, toggle }: { d: CentreDept; span: number; on: boolean; ar: boolean; go: (to: string) => void; now: string; toggle: () => void }) {
   const t = (en: string, a: string) => (ar ? a : en), tl = (x: L) => (ar ? x.ar : x.en);
-  const [en, arabic, icon] = SHORT[d.id] || [d.name.en, d.name.ar, 'chart'], big = loud(d), today = d.now[0], next = d.next[0];
+  const [en, arabic] = SHORT_NAMES[d.id] || [d.name.en, d.name.ar], icon = ICON[d.id] || 'chart', big = loud(d), today = d.now[0], next = d.next[0];
   // A pointer may click anywhere on the card; the keyboard has the button in its head.
   return <article className={`h-card g-card g-w${span} g-${d.state}${on ? ' g-on' : ''}`} style={{ ['--c' as string]: MARK[d.state] }} data-dept-card={d.id} onClick={toggle}>
     <header><span className="g-i"><Icon name={icon} size={17} /></span><button type="button" title={tl(d.name)} aria-expanded={on} aria-label={`${t(en, arabic)}, ${tl(d.pill)}`} onClick={e => { e.stopPropagation(); toggle(); }}>{t(en, arabic)}</button>
@@ -169,7 +168,7 @@ function Opened({ d, data, ar, go, close }: { d: CentreDept; data: CentreData; a
   const problems = [...data.urgent.filter(u => d.now.some(x => x.key === u.key) || (d.id === 'events' && u.key.startsWith('permit'))), ...d.late], red = new Set(problems.map(x => x.key));
   const title = d.graph.kind === 'day' ? t('Visitors today', 'الزوار اليوم') : d.graph.kind === 'none' ? t('What is missing', 'ما ينقص') : t('At a glance', 'بلمحة');
   return <section className="h-card g-open" aria-label={tl(d.name)} style={{ ['--c' as string]: MARK[d.state] }}>
-    <header className={`g-${d.state}`}><span className="g-i"><Icon name={SHORT[d.id]?.[2] || 'chart'} size={21} /></span><div><h3>{tl(d.name)}</h3><p>{tl(d.line)}</p><em>{ago(d.lastAt, d.last, data.at, ar)}</em></div>
+    <header className={`g-${d.state}`}><span className="g-i"><Icon name={ICON[d.id] || 'chart'} size={21} /></span><div><h3>{tl(d.name)}</h3><p>{tl(d.line)}</p><em>{ago(d.lastAt, d.last, data.at, ar)}</em></div>
       <span className="g-acts"><button type="button" className="h-rv" onClick={() => go(d.go)}>{t('Open the department', 'افتح الوحدة')}</button><button type="button" className="h-btn" onClick={close}>{t('Close', 'إغلاق')}</button></span></header>
     <div className="g-three">
       <div><h4>{title}</h4><DeptGraph g={d.graph} ar={ar} go={go} big /></div>
@@ -190,6 +189,6 @@ function Feed({ data, ar, go }: { data: CentreData; ar: boolean; go: (to: string
   return <section className="h-card g-feed" aria-label={t('Happening now', 'يحدث الآن')}>
     <header className="h-nh"><h2>{t('Happening now', 'يحدث الآن')}</h2><span className="g-live" title={t('The page refreshes by itself every 5 minutes', 'تتحدّث الصفحة تلقائيًا كل 5 دقائق')}><i />{t('Live', 'مباشر')}</span></header>
     {data.feed.length === 0 ? <p className="h-mute">{t('Nothing was saved in the ERP today yet. New entries of every department show here.', 'لم يُحفظ شيء في النظام اليوم بعد. تظهر هنا إدخالات كل الوحدات.')}</p>
-      : <div className="g-scroll" tabIndex={0} role="group" aria-label={t(`${data.feed.length} entries today, newest first`, `${data.feed.length} إدخالات اليوم، الأحدث أولًا`)}><ul>{data.feed.map((f, i) => <li key={f.key} className={i ? undefined : 'g-new'}><span className="g-i"><Icon name={SHORT[f.dept]?.[2] || 'chart'} size={16} /></span><RowText title={ar ? f.title.ar : f.title.en} meta={`${t(SHORT[f.dept][0], SHORT[f.dept][1])}, ${f.at}`} open={() => go(f.go)} /></li>)}</ul></div>}
+      : <div className="g-scroll" tabIndex={0} role="group" aria-label={t(`${data.feed.length} entries today, newest first`, `${data.feed.length} إدخالات اليوم، الأحدث أولًا`)}><ul>{data.feed.map((f, i) => <li key={f.key} className={i ? undefined : 'g-new'}><span className="g-i"><Icon name={ICON[f.dept] || 'chart'} size={16} /></span><RowText title={ar ? f.title.ar : f.title.en} meta={`${t(SHORT_NAMES[f.dept][0], SHORT_NAMES[f.dept][1])}, ${f.at}`} open={() => go(f.go)} /></li>)}</ul></div>}
   </section>;
 }

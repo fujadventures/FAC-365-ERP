@@ -17,11 +17,11 @@ export function saveWorkspaceRecord(db: SqlJsDatabase, owner: string, kind: stri
   db.run('INSERT INTO workspace_records (id, kind, owner, data, createdAt) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET data = excluded.data WHERE owner = excluded.owner', [id, kind, owner, JSON.stringify(data), now]);
 }
 
-export interface AlertSettings { muted: string[]; email: boolean; emailedAt: string }
+export interface AlertSettings { muted: string[]; email: boolean; emailedAt: string; /** The language of the morning report. */ reportLang?: 'en' | 'ar' }
 export const settingsId = (username: string) => `alerts:${username}`;
 export function alertSettings(db: SqlJsDatabase, username: string): AlertSettings {
   const row = workspaceRecords(db, username, 'alerts')[0] || {};
-  return { muted: Array.isArray(row.muted) ? row.muted.map(String) : [], email: row.email === true, emailedAt: String(row.emailedAt || '') };
+  return { muted: Array.isArray(row.muted) ? row.muted.map(String) : [], email: row.email === true, emailedAt: String(row.emailedAt || ''), reportLang: row.reportLang === 'ar' ? 'ar' : 'en' };
 }
 
 /** The checked fields of an own calendar entry. */

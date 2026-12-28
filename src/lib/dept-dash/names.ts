@@ -20,3 +20,10 @@ export const DEPT_NAMES: Record<string, { title: L; /** Named under the title wh
   strategy: { title: { en: 'Strategic Planning & Performance Office', ar: 'مكتب التخطيط الاستراتيجي والأداء' } },
   training: { title: { en: 'Technical Training Unit', ar: 'شعبة التدريب الفني' } },
 };
+
+/** The short everyday name, for a small card or a line of the morning report. */
+export const SHORT_NAMES: Record<string, [string, string]> = {
+  destination: ['Destinations', 'الوجهات'], events: ['Events', 'الفعاليات'], exploration: ['Exploration', 'الاستكشاف'], marketing: ['Marketing', 'التسويق'], assets: ['Assets', 'الأصول'],
+  finance: ['Finance', 'المالية'], hr: ['People', 'الموظفون'], training: ['Training', 'التدريب'], services: ['Permits', 'التصاريح'], projects: ['Projects', 'المشاريع'],
+  it: ['IT', 'التقنية'], administration: ['Admin', 'الإدارية'], strategy: ['Strategy', 'الاستراتيجية'],
+};

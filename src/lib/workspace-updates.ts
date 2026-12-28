@@ -1,4 +1,5 @@
 import type { Database as SqlJsDatabase } from 'sql.js';
+import { isOrganizationManager } from '@/lib/access-policy';
 import { queryAll } from '@/lib/db';
 import { isEmailConfigured } from '@/lib/email';
 import { announcementProjection, announcementVisible, hrAnnouncements } from '@/lib/hr-relations-store';
@@ -62,6 +63,8 @@ export async function updatesOf(db: SqlJsDatabase, me: Me): Promise<Row> {
     items: items as unknown as Row[], muted: settings.muted, email: settings.email,
     // Only the reason leaves the server, never the address.
     emailProblem: !isEmailConfigured() ? 'The ERP has no mail server set up yet. Ask IT.' : !(await resolveSystemUser(me.username))?.email ? 'Your account has no email address. Ask IT to add it.' : '',
-    sources: [...new Set(['Morning summary', ...items.filter(row => !row.notice).map(row => row.from), ...settings.muted])].sort(),
+    // Only who gets the morning report may choose its language.
+    ...(isOrganizationManager(me) ? { reportLang: settings.reportLang } : {}),
+    sources: [...new Set(['Morning summary', ...(isOrganizationManager(me) ? ['Morning report'] : []), ...items.filter(row => !row.notice).map(row => row.from), ...settings.muted])].sort(),
   };
 }

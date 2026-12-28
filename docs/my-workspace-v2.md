@@ -112,6 +112,12 @@ Every employee can open the page (before 27 December 2026 only people with HR ac
 `src/lib/workspace-summaries.ts` (words in `workspace-summary-rules.ts`), started by `workspace-jobs.ts` after 07:00 on working days. Alerts in the bell only, no email of their own. Each alert carries its Arabic words (`messageAr`).
 
 - Morning summary: late work, work due today, decisions waiting, meetings. Not sent to a person on approved leave, with nothing to do, or who muted "Morning summary". Not sent after 12:00. The new one marks the older ones as read.
+- Morning report, for the General Manager (a manager of Management) in place of the morning summary: `src/lib/morning-jobs.ts` (when, who), `src/lib/dept-dash/morning.ts` (what, pure), `src/lib/morning-email.ts` (the page). In the bell and by email, once each working day between 07:00 and 12:00. What needs them today, yesterday in figures, every department in a line, the plan of today.
+  - The states and problems are those of the dashboard. A figure nobody entered is left out, never 0. Teams have no planned return in the ERP, so the plan says when the next check-in is due.
+  - An email never names who asked for leave. An email that fails is tried again each half hour until 12:00; the alert is not repeated. Without a mail server only the alert goes out.
+  - The buttons in the email need `NEXT_PUBLIC_APP_URL`; without it they are left out.
+  - Muting "Morning report" stops both, and the short morning summary comes back. The language of the email is chosen on Announcements & Alerts.
+  - Super Admins do not get it, but can open it: Home, Download, Morning report (`/api/dashboard/morning`, read only).
 - Weekly team summary: on the first working day of the week, to managers with something to tell: finished last week, late now, on leave this week. Private to-dos and the kind of leave are never in it.
 - Late work: a task given to somebody else that is three days late is told once to the person who gave it, and again only when a new due date is missed. "On Hold" does not count.
 - Monthly report: see `dashboard-design-gap.md`.

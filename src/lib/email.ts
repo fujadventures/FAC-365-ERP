@@ -10,6 +10,10 @@ export interface EmailAttachment {
   /** base64 data URL or raw base64 content. */
   content: string;
   contentType?: string;
+  /** Set for raw base64. */
+  encoding?: 'base64';
+  /** Shown inside the email as <img src="cid:…">. */
+  cid?: string;
 }
 
 export interface EmailPayload {

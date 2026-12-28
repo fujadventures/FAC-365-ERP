@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { NextRequest } from 'next/server';
+import { isOrganizationManager, type AccessActor } from '@/lib/access-policy';
 import { isEmailConfigured } from '@/lib/email';
 import { announcementVisible, hrAnnouncements } from '@/lib/hr-relations-store';
 import type { HrRelationActor } from '@/lib/hr-relations-types';
@@ -54,6 +55,12 @@ const ACTIONS: Record<string, Action> = {
     if (on && !email) refuse('Your account has no email address. Ask IT to add it.', 409);
     settle(cmd, { email: on });
     return done(cmd.username, on ? 'Daily email on' : 'Daily email off');
+  },
+  'report-language': cmd => {
+    if (!isOrganizationManager(cmd.user as AccessActor)) refuse('The morning report is for the General Manager.', 403);
+    const lang = cmd.body.lang === 'ar' ? 'ar' : 'en';
+    settle(cmd, { reportLang: lang });
+    return done(cmd.username, `Morning report in ${lang === 'ar' ? 'Arabic' : 'English'}`);
   },
   /** Notices that need no confirming. One that does is confirmed in HR's register. */
   'read-notices': cmd => {

@@ -4,7 +4,7 @@ import { accountList, expRecords, type Account } from '@/lib/exploration-server'
 import { cashBalance, cashMoves, cashPosition } from '@/lib/finance-cash';
 import { tableRows } from '@/lib/marketing-server';
 import { approvedMoney } from './budget';
-import { centreOf, shift, type CentreData } from './centre';
+import { centreOf, shift, type CentreData, type CentreSource } from './centre';
 import { str, type DeptCtx, type DeptData, type Row } from './core';
 import { addSources, dubaiDay, fiscalYearOf, readerOf } from './daily';
 import { deptData } from './monthly';
@@ -35,7 +35,7 @@ function todaysLog(db: SqlJsDatabase, today: string): Row[] {
 }
 
 /** Reads every department once for the General Manager. One that fails is shown as not available; the others stay. */
-export async function centreNow(db: SqlJsDatabase, user: DeptCtx['user'], at = new Date()): Promise<CentreData> {
+export async function centreSource(db: SqlJsDatabase, user: DeptCtx['user'], at = new Date()): Promise<CentreSource> {
   const today = dubaiDay(at), now = at.toISOString(), fiscalYear = fiscalYearOf(db);
   const ctx = (): DeptCtx & { period: NonNullable<ReturnType<typeof periodOf>> } => ({ today, now, fiscalYear, centre: true, user, period: periodOf(periodKey('month', today), today)! });
   const depts: Record<string, DeptData | null> = {};
@@ -47,7 +47,7 @@ export async function centreNow(db: SqlJsDatabase, user: DeptCtx['user'], at = n
   addSources(db, 'centre', whole);
   const { cash, banks } = cashPosition(db, today);
   const { opening, moves } = cashMoves(db);
-  return centreOf({
+  return {
     today, now: at.getTime(), depts,
     destination: destinationRows(db),
     missions: tableRows(db, 'exploration_missions'), teams: expRecords(db, 'team'), fieldIncidents: expRecords(db, 'incident'),
@@ -59,5 +59,6 @@ export async function centreNow(db: SqlJsDatabase, user: DeptCtx['user'], at = n
       milestones: tableRows(db, 'event_milestones'), leads: tableRows(db, 'crm_leads'), checks: tableRows(db, 'asset_inspections'), sessions: tableRows(db, 'training_batches'), seats: tableRows(db, 'training_enrollments'),
       licences: tableRows(db, 'permits'), projects: tableRows(db, 'projects'), tickets: tableRows(db, 'tickets'), letters: tableRows(db, 'admin_letters'), opening, moves,
     },
-  });
+  };
 }
+export const centreNow = async (db: SqlJsDatabase, user: DeptCtx['user'], at = new Date()): Promise<CentreData> => centreOf(await centreSource(db, user, at));
