@@ -196,6 +196,12 @@ describe('sites and visitors', () => {
 
 describe('rangers', () => {
   const plan = (more: Body = {}): Body => ({ action: 'shift', rangerId: 'E1', destId: 'S1', date: inDays(1), from: '06:00', to: '14:00', ...more });
+  it('plans no shift on a day of approved leave, today or later', async () => {
+    db().run("INSERT INTO leave_requests VALUES ('L1', 'E1', 'Rana Ranger', 'Approved', ?, ?), ('L2', 'E2', 'Zed Ranger', 'Pending', ?, ?)", [inDays(3), inDays(5), inDays(3), inDays(5)]);
+    await refused('rangers', plan({ date: inDays(4) }), 409, /Rana Ranger is on leave from .* to /, 'sup');
+    await ok('rangers', plan({ date: inDays(6) }));
+    await ok('rangers', plan({ date: inDays(4), rangerId: 'E2' }));
+  });
   it('plans no shift after the first aid certificate in Training has ended', async () => {
     ensureTrainingSchema(db());
     const aid = (id: string, expiryDate: string) => saveRow(db(), 'training_certificates', id, { number: id, studentId: 'E1', courseId: 'C1', courseName: 'First aid', duty: 'First aid', issueDate: '2024-01-01', expiryDate, status: 'Valid' });

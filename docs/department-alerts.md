@@ -12,7 +12,7 @@ started from `src/instrumentation.ts`. The days and shares are `ALERT_DAYS` and 
 - Each thing is told once for each stage (near, late). It is told again when its date is moved. What was told is kept in `workspace_records` (kind `dept-told`), so a restart repeats nothing.
 - Near: the person who does it. Late: also the manager of the department. A department without a manager is heard by the General Manager.
 - Late project tasks and meeting actions go to the lead or manager only. The person who does them already has them in My Tasks and the morning summary.
-- Dates are looked at once each working day from 07:00. Tickets, new leave requests and visitors are looked at every ten minutes.
+- Dates are looked at once each working day from 07:00. Tickets, new leave requests, visitors and the links between departments are looked at every ten minutes.
 - A person can mute a department in the alert settings of My workspace.
 
 ## What is told
@@ -41,6 +41,26 @@ started from `src/instrumentation.ts`. The days and shares are `ALERT_DAYS` and 
 | Marketing | Campaign starts without approval | 3 days before | Marketing manager |
 | Marketing | Live campaign ends | 7 days before | Owner |
 | Marketing | New lead nobody called; lead without contact | After 2 days; after 14 days | Owner |
+
+## Links between departments
+
+What one department does and another must know. Looked at every ten minutes, told once. Nothing is moved, cancelled or closed: a person decides.
+Code: `awayOnDuty`, `closedSites`, `leavers` and `openAccounts` in the same file; the days are `LINK_DAYS`.
+
+| What happened | What is found | Who |
+|---|---|---|
+| HR approved a leave | A planned ranger shift on a day of that leave | Destinations supervisors |
+| HR approved a leave | A member of a running or planned mission is away on its days | Mission leader and Exploration manager |
+| Destinations closed a site | An event there in the next 30 days (its venue or a venue booking has the name of the site) | Event manager and Marketing manager |
+| Destinations closed a site | A permit for that site that is open or valid; permits for "All sites" are left out | Permits team, to tell the holder |
+| Destinations closed a site | A mission on its route in the next 30 days | Mission leader and Exploration manager |
+| Destinations closed a site | A training there in the next 30 days | Trainer and Training manager |
+| A manager approved a resignation | Each part HR has not cleared: accounts, assets, advances, documents | Manager of IT, Assets, Finance and HR; HR hears all open parts after 7 days |
+| HR marked a person as gone | The ERP account is still open (each working morning) | IT manager |
+
+A closure counts from its first day and holds until somebody reopens the site. A site and a venue are matched by the same name only.
+A new ranger shift on a day of approved leave is refused, for later days too (`destination-commands.ts`).
+Training already works this way for its trainers (`training-jobs.ts`), and a mission is not approved with a member on leave.
 
 Already told elsewhere: licences (IT), papers (HR), cash advances and event budgets (Finance), department budgets (Organization),
 permits, notices, complaints and visits (Services), and approvals that wait too long.

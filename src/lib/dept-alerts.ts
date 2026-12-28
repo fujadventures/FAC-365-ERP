@@ -9,13 +9,17 @@ import { DEPT_NAMES } from '@/lib/dept-dash/names';
 import { inUnit } from '@/lib/dept-dash/work';
 import { inspectionOpen, safeCapacity, SUPERVISOR, visitorsOn } from '@/lib/destination-rules';
 import { destRecords, seatHolders } from '@/lib/destination-server';
-import { applyBy, permitStage, riskScore, riskStage } from '@/lib/events-rules';
+import { applyBy, bookingFrom, bookingOpen, bookingTo, permitStage, riskScore, riskStage } from '@/lib/events-rules';
+import { missionLive, peopleOf } from '@/lib/exploration-rules';
 import type { Account } from '@/lib/exploration-server';
 import { PAUSED_STATUSES, stampMs } from '@/lib/it-service-desk';
 import { isItProject } from '@/lib/it-workflow';
+import { approvedLeave } from '@/lib/leave-days';
 import { campaignStage, leadStage } from '@/lib/marketing-rules';
 import { headsOf, isPerson } from '@/lib/org-records';
 import { budgetOfProject } from '@/lib/project-metrics';
+import { listOf, permitActive, permitOpen, permitTitle } from '@/lib/services-rules';
+import { sessionEnd } from '@/lib/training-rules';
 import { saveWorkspaceRecord, workspaceRecords } from '@/lib/workspace-records';
 import { dayName, own, type Said } from '@/lib/workspace-summary-rules';
 import { tell, wants } from '@/lib/workspace-summaries';
@@ -33,6 +37,8 @@ export interface Finding { dept: string; key: string; users: string[]; late: boo
 
 /** The days before a date when somebody is told, and the shares of a limit. The owner decides these. */
 export const ALERT_DAYS = { bill: 7, owed: [60, 30, 1], milestone: 7, probation: [7, 14, 30], letter: 2, permit: 7, ready: [3, 7, 14], inspectionCycle: 90, content: 2, campaignStart: 3, campaignEnd: 7, newLead: 2, quietLead: 14 };
+/* closed: how far ahead a closed site is compared with plans. leaver: days a part of a resignation may stay open before HR hears it too. */
+export const LINK_DAYS = { closed: 30, leaver: 7 };
 export const ALERT_SHARES = { sla: 0.75, budget: 0.9, crowd: 0.85 };
 
 const CLOSED = /^(done|completed?|closed|resolved|cancel+ed|rejected|archived|delivered|posted|published)$/i;
@@ -50,7 +56,7 @@ function hearers(accounts: Account[]) {
   const marketing = (): string[] => heads('marketing');
   const people = (...who: unknown[]) => names(accounts.filter(user => who.some(one => str(one).trim() && isPerson(user, one))));
   return {
-    heads, people,
+    heads, people, top,
     team: (dept: string) => { const found = names(accounts.filter(user => inUnit(user.dept, dept) && !hasOrganizationAccess(user) && !isSystemAdministrator(user))); return found.length ? found : top; },
     /** Near: the person who does it. Late: the manager too. */
     both: (dept: string, late: boolean, ...who: unknown[]) => { const mine = people(...who); return late || !mine.length ? [...mine, ...heads(dept)] : mine; },
@@ -233,6 +239,79 @@ function crowd({ db, accounts, today, rows, put }: Look) {
   }
 }
 
+/* ── What one department does to another ────────────────────────────────── */
+
+const FINISHED = /cancel|complet|closed|reject|archiv/i;
+/** Leave that HR approved after the work was planned. Nothing is moved: a person chooses who goes. */
+function awayOnDuty({ db, accounts, today, rows, who, put }: Look) {
+  const watchers = seatHolders(accounts, SUPERVISOR).map(user => user.username);
+  for (const s of rows('destination_assignments')) {
+    const date = day(s.scheduledDate);
+    if (!live(s) || s.status !== 'Planned' || !isDate(date) || date < today) continue;
+    const away = approvedLeave(db, { id: s.rangerId, name: s.rangerName }, date, date)[0];
+    if (away) put('destination', `away:${s.id}:${away.from}`, watchers, false, said('On approved leave on the day of a shift', 'في إجازة معتمدة يوم المناوبة', `${str(s.rangerName)} (${short(s.destName, 30)})`, date), openAt('/destination/rangers', s.rangerId));
+  }
+  for (const m of rows('exploration_missions').filter(row => live(row) && missionLive(row) && day(row.endDate) >= today)) for (const id of peopleOf(m)) {
+    const member = rows('employees').find(row => row.id === id);
+    const away = member && approvedLeave(db, member, day(m.startDate) < today ? today : day(m.startDate), day(m.endDate))[0];
+    if (away) put('exploration', `away:${m.id}:${id}:${away.from}`, who.both('exploration', true, m.teamLead), false, said('Team member on approved leave during a mission', 'عضو فريق في إجازة معتمدة أثناء مهمة', `${str(member.name)} (${short(m.title || m.id, 40)})`, away.from), openAt('/exploration/missions', m.id));
+  }
+}
+
+/** Everybody who planned to use a site that Destinations closed. A closure has no end of its own: it holds until somebody reopens the site. */
+function closedSites({ today, rows, who, put }: Look) {
+  const until = new Date(Date.parse(today) + LINK_DAYS.closed * 864e5).toISOString().slice(0, 10);
+  for (const w of rows('warnings')) {
+    const first = day(w.dateIdentified);
+    if (!live(w) || w.status === 'Closed' || w.accessRestriction !== 'Close site' || first > until) continue;
+    const site = str(rows('destinations').find(row => row.id === w.destId)?.name || w.destName);
+    const here = (place: unknown) => !!normalizeAccess(site) && normalizeAccess(place) === normalizeAccess(site);
+    const hit = (from: string, to: string) => isDate(from) && (to || from) >= (first > today ? first : today) && from <= until;
+    const tell = (dept: string, id: unknown, users: string[], en: string, ar: string, name: unknown, date: string, link: string) => put(dept, `closed:${w.id}:${id}`, users, true, said(en, ar, `${short(name, 40)} (${short(site, 30)})`, date), link);
+    for (const e of rows('events')) if (live(e) && !FINISHED.test(str(e.status))) {
+      const booked = rows('venue_bookings').find(b => b.eventId === e.id && live(b) && bookingOpen(b) && here(b.venueName) && hit(bookingFrom(b), bookingTo(b)));
+      if (booked || (here(e.venue) && hit(day(e.startDate), day(e.endDate)))) tell('events', e.id, who.both('events', true, e.eventManager), 'Event at a closed site', 'فعالية في موقع مغلق', e.title, day(e.startDate), openAt('/events/all', e.id));
+    }
+    for (const p of rows('permits')) if (live(p) && listOf(p.sites).some(here) && (permitOpen(p) || permitActive(p, today)) && (!day(p.expiryDate) || day(p.expiryDate) >= first))
+      tell('services', p.id, who.team('services'), 'Permit for a closed site, tell the holder', 'تصريح لموقع مغلق، أبلغوا صاحبه', `${permitTitle(p)} ${str(p.company)}`.trim(), '', openAt('/services/permits', p.id));
+    const routes = rows('exploration_sites').filter(row => row.destId && row.destId === w.destId).map(row => row.id);
+    for (const m of rows('exploration_missions')) if (live(m) && missionLive(m) && routes.includes(m.siteId) && hit(day(m.startDate), day(m.endDate)))
+      tell('exploration', m.id, who.both('exploration', true, m.teamLead), 'Mission on a closed site', 'مهمة في موقع مغلق', m.title || m.id, day(m.startDate), openAt('/exploration/missions', m.id));
+    for (const b of rows('training_batches')) if (live(b) && !FINISHED.test(str(b.status)) && here(b.venue) && hit(day(b.startDate), sessionEnd(b)))
+      tell('training', b.id, who.both('training', true, b.trainerName), 'Training at a closed site', 'تدريب في موقع مغلق', b.courseName || b.name, day(b.startDate), openAt('/training/batches', b.id));
+  }
+}
+
+const PARTS: { part: string; dept: string; en: string; ar: string; link: string }[] = [
+  { part: 'IT', dept: 'it', en: 'Somebody leaves, close the accounts', ar: 'موظف يغادر، أغلقوا حساباته', link: '/it' },
+  { part: 'Assets', dept: 'assets', en: 'Somebody leaves, take back the assets', ar: 'موظف يغادر، استعيدوا الأصول', link: '/assets' },
+  { part: 'Finance', dept: 'finance', en: 'Somebody leaves, check advances and the last payment', ar: 'موظف يغادر، راجعوا السلف والمستحقات', link: '/finance' },
+  { part: 'Documents', dept: 'hr', en: 'Somebody leaves, collect the documents', ar: 'موظف يغادر، اجمعوا المستندات', link: '/hr/service-requests' },
+];
+/** The four parts HR needs before a resignation can be completed. A resignation that still waits for the manager is private. */
+function leavers({ today, rows, who, put }: Look) {
+  for (const r of rows('hr_service_requests')) {
+    if (!live(r) || r.type !== 'Resignation' || !is(r.status, /^(manager approved|hr processing)$/i)) continue;
+    let approved = '';
+    try { approved = day(JSON.parse(str(r.managerApproval) || '{}')?.date); } catch { /* the day it was sent still counts */ }
+    const since = isDate(approved) ? approved : day(r.submittedDate), late = isDate(since) && daysBetween(since, today) >= LINK_DAYS.leaver;
+    const own = who.people(r.empName);
+    for (const { part, dept, en, ar, link } of PARTS) {
+      if (rows('hr_lifecycle_reviews').some(row => row.requestId === r.id && row.kind === `Resignation ${part}` && is(row.decision, /^(cleared|not applicable)$/i))) continue;
+      const users = [...who.heads(dept), ...(late ? who.heads('hr') : [])].filter(user => !own.includes(user));
+      put(dept, `leaver:${r.id}:${part}:${late ? 'late' : 'new'}`, users.length ? users : who.top, late, said(en, ar, r.empName), link);
+    }
+  }
+}
+/** An ERP account that is still open for a person HR marked as gone. IT closes it; the ERP does not. */
+function openAccounts({ accounts, rows, who, put }: Look) {
+  const staff = rows('employees'), gone = (e: Row) => GONE.test(str(e.status));
+  for (const user of accounts) {
+    const cards = staff.filter(e => (!!str(e.email) && normalizeAccess(e.email) === normalizeAccess(user.email)) || isPerson(user, e.name));
+    if (cards.length && cards.every(gone)) put('it', `account:${user.username}`, who.heads('it').filter(name => name !== user.username), true, said('ERP account still open for somebody who left', 'حساب مفتوح لموظف غادر', user.name || user.username), '/it');
+  }
+}
+
 /** One department that cannot be read does not silence the others. */
 function look(parts: ((from: Look) => void)[], db: SqlJsDatabase, accounts: Account[], today: string, now: string): Finding[] {
   const found: Finding[] = [];
@@ -243,9 +322,9 @@ function look(parts: ((from: Look) => void)[], db: SqlJsDatabase, accounts: Acco
   return found;
 }
 /** Once each working morning. */
-export const dailyFindings = (db: SqlJsDatabase, accounts: Account[], today: string) => look([finance, projects, hr, administration, events, destinations, marketing], db, accounts, today, `${today}T04:00:00.000Z`);
+export const dailyFindings = (db: SqlJsDatabase, accounts: Account[], today: string) => look([finance, projects, hr, administration, events, destinations, marketing, openAccounts], db, accounts, today, `${today}T04:00:00.000Z`);
 /** Every few minutes: what cannot wait for the morning. */
-export const watchFindings = (db: SqlJsDatabase, accounts: Account[], today: string, now: string) => look([tickets, leave, crowd], db, accounts, today, now);
+export const watchFindings = (db: SqlJsDatabase, accounts: Account[], today: string, now: string) => look([tickets, leave, crowd, awayOnDuty, closedSites, leavers], db, accounts, today, now);
 
 const SHOWN = 3;
 /** Everything new of one department in one line. It opens the most urgent one. */

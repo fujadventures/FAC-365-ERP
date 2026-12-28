@@ -9,6 +9,7 @@ import {
 import { alertPeople, alertSeat, DEPARTMENT, destRecords, financeBudget, hasDestFiles, headSeat, linesNow, liveSites, nearestShift, nextDestNumber, orderRows, rangerRows, saveDestFiles, saveDestRecord, seatHolders, SETTINGS_KEY, workRows, type DestinationCommand } from '@/lib/destination-server';
 import { fineInvoice, writeFine } from '@/lib/destination-fines';
 import { purchaseCodec } from '@/lib/finance-datasets';
+import { approvedLeave } from '@/lib/leave-days';
 import { amountField, refuseOwnDecision, saveRow, tableRows, textFields, unpack, type FieldRule } from '@/lib/marketing-server';
 import { safetyBlock } from '@/lib/training-links';
 import { clean, dateField, isActor, putRow, refuse, type CommandResult, type Row } from '@/lib/project-records';
@@ -294,7 +295,8 @@ const rangers: Handler = cmd => {
     const others = tableRows(db, 'destination_assignments').filter(item => item.rangerId === person.id && ['Planned', 'Checked in', 'On patrol'].includes(String(item.status)));
     const clash = others.find(item => { const other = shiftSpan(item); return other.from < span.to && span.from < other.to; });
     if (clash) refuse(`${person.name} already has a shift at ${clash.destName}, ${clash.startTime} to ${clash.endTime}.`, 409);
-    if (person.onLeave && plan.scheduledDate === cmd.today) refuse(`${person.name} is on leave today.`, 409);
+    const away = approvedLeave(db, person, plan.scheduledDate, plan.scheduledDate)[0];
+    if (away) refuse(`${person.name} is on leave from ${away.from} to ${away.to}.`, 409);
     const block = safetyBlock(db, person.id, plan.scheduledDate);
     if (block) refuse(block, 409);
     const key = newId('DSH');

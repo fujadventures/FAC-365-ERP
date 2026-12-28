@@ -11,6 +11,7 @@ vi.mock('@/lib/db', async load => ({ ...await load<typeof import('@/lib/db')>(),
 import { getDb, upsert } from '@/lib/db';
 import { alertText, dailyFindings, readiness, sendFindings, ticketNotice, watchFindings, type Finding } from '@/lib/dept-alerts';
 import type { Account } from '@/lib/exploration-server';
+import { ensureLifecycle } from '@/lib/hr-lifecycle';
 import { listNotifications } from '@/lib/notification-store';
 import { alertSource } from '@/lib/workspace-rules';
 
@@ -23,12 +24,13 @@ const PEOPLE = [
   person('pm.head', 'Pam Head', 'Projects', 'Manager'), person('pm.lead', 'Leo Lead', 'Projects'), person('hr.head', 'Hana Head', 'HR', 'Manager'), person('ad.head', 'Ada Head', 'Administration', 'Manager'), person('ad.one', 'Abe One', 'Administration'),
   person('mk.head', 'Mia Head', 'Marketing', 'Manager'), person('mk.one', 'Max One', 'Marketing'), person('ev.one', 'Eva One', 'Events'),
   person('de.head', 'Dan Head', 'Destination', 'Manager'), person('de.sup', 'Sue Watch', 'Rangers', 'Supervisor'), person('de.one', 'Rob Ranger', 'Rangers'),
+  person('as.head', 'Ash Head', 'Assets', 'Manager'), person('se.one', 'Sam One', 'Services'), person('ex.head', 'Eli Head', 'Exploration', 'Manager'), person('ex.lead', 'Lou Lead', 'Exploration'), person('tr.head', 'Tia Head', 'Training', 'Manager'),
   person('gm', 'Gina Top', 'Management', 'Manager'), person('admin', 'Root', 'IT', 'Super Admin'),
 ];
 let db: Database;
 const put = (table: string, row: Record<string, unknown>) => { if (!upsert(db, table, row)) throw new Error(table); };
 const TABLES = ['supplier_invoices', 'customer_invoices', 'customers', 'receipt_allocations', 'lpos', 'tickets', 'it_sla_policies', 'projects', 'project_tasks', 'project_milestones', 'project_costs', 'employees', 'leave_requests', 'admin_letters', 'admin_action_items', 'events',
-  'event_permits', 'event_tasks', 'event_milestones', 'event_risks', 'destinations', 'inspections', 'destination_records', 'campaigns', 'marketing_requests', 'social_posts', 'crm_leads', 'sync_notifications', 'workspace_records'];
+  'event_permits', 'event_tasks', 'event_milestones', 'event_risks', 'destinations', 'inspections', 'destination_records', 'destination_assignments', 'warnings', 'venue_bookings', 'permits', 'exploration_missions', 'exploration_sites', 'training_batches', 'hr_service_requests', 'campaigns', 'marketing_requests', 'social_posts', 'crm_leads', 'sync_notifications', 'workspace_records'];
 const daily = (dept: string) => dailyFindings(db, PEOPLE, today).filter(item => item.dept === dept);
 const watch = (dept: string, at = now) => watchFindings(db, PEOPLE, today, at).filter(item => item.dept === dept);
 /** What each finding is about and who hears it. */
@@ -219,4 +221,81 @@ describe('one alert for all', () => {
     expect(dailyFindings(db, PEOPLE.filter(one => one.dept !== 'Finance'), today)[0].users).toEqual(['gm']);
   });
   it('has a name for each source in the alert settings', () => { expect(alertSource({ type: 'administration' })).toBe('Administration'); });
+});
+
+describe('Leave against planned work', () => {
+  const away = (id: string, empId: string, status = 'Approved') => put('leave_requests', { id, empId, empName: 'Rob Ranger', type: 'Annual', from: '2031-06-20', to: '2031-06-24', status });
+  it('tells the supervisors about a planned shift on a day of approved leave', () => {
+    const shift = { destId: 'S1', destName: 'Wadi One', rangerId: 'E1', rangerName: 'Rob Ranger', startTime: '06:00', status: 'Planned' };
+    put('destination_assignments', { ...shift, id: 'in', scheduledDate: '2031-06-21' });
+    put('destination_assignments', { ...shift, id: 'out', scheduledDate: '2031-06-25' });
+    put('destination_assignments', { ...shift, id: 'off', scheduledDate: '2031-06-21', status: 'Cancelled' });
+    away('L1', 'E1', 'Pending');
+    expect(watch('destination')).toEqual([]);
+    away('L1', 'E1');
+    expect(heard(watch('destination'))).toEqual({ 'away:in:2031-06-20': ['de.head', 'de.sup'] });
+    expect(watch('destination')[0].en).toBe('On approved leave on the day of a shift: Rob Ranger (Wadi One), 21 Jun');
+  });
+  it('tells the leader and the head of a mission about a member on leave', () => {
+    put('employees', { id: 'E1', name: 'Rob Ranger', dept: 'Exploration', status: 'Active' });
+    const mission = { title: 'Cave survey', teamLead: 'Lou Lead', startDate: '2031-06-18', endDate: '2031-06-20', data: JSON.stringify({ leaderId: 'E9', memberIds: ['E1'] }) };
+    put('exploration_missions', { ...mission, id: 'M1', status: 'Approved' });
+    put('exploration_missions', { ...mission, id: 'M2', status: 'Completed' });
+    away('L1', 'E1');
+    expect(heard(watch('exploration'))).toEqual({ 'away:M1:E1:2031-06-20': ['ex.head', 'ex.lead'] });
+  });
+});
+
+describe('A closed site', () => {
+  const close = (more = {}) => put('warnings', { id: 'W', destId: 'S1', destName: 'Wadi One', accessRestriction: 'Close site', status: 'Active', dateIdentified: today, ...more });
+  beforeEach(() => {
+    put('destinations', { id: 'S1', name: 'Wadi One', status: 'Active', lastInspection: '2031-06-10' });
+    put('events', { id: 'V1', title: 'Night Run', venue: 'wadi one ', startDate: '2031-06-28', status: 'Planned', eventManager: 'Eva One' });
+    put('events', { id: 'V2', title: 'Far Run', venue: 'Wadi One', startDate: '2031-09-28', status: 'Planned', eventManager: 'Eva One' });
+    put('events', { id: 'V3', title: 'Booked Run', venue: 'To be decided', startDate: '2031-06-20', status: 'Planned', eventManager: 'Eva One' });
+    put('venue_bookings', { id: 'B', eventId: 'V3', venueName: 'Wadi One', startDate: '2031-06-20', status: 'Confirmed' });
+    put('events', { id: 'V4', title: 'Hall Night', venue: 'Town Hall', startDate: '2031-06-20', status: 'Planned', eventManager: 'Eva One' });
+    put('permits', { id: 'P1', type: 'Camping', company: 'Sea Club', status: 'Issued', issuedDate: '2031-01-01', expiryDate: '2031-12-31', data: JSON.stringify({ sites: ['Wadi One'] }) });
+    put('permits', { id: 'P2', type: 'Camping', company: 'Old Club', status: 'Issued', issuedDate: '2030-01-01', expiryDate: '2030-12-31', data: JSON.stringify({ sites: ['Wadi One'] }) });
+    put('exploration_sites', { id: 'X1', name: 'Upper Wadi', data: JSON.stringify({ destId: 'S1' }) });
+    put('exploration_missions', { id: 'M1', title: 'Cave survey', status: 'Approved', teamLead: 'Lou Lead', startDate: '2031-06-18', endDate: '2031-06-20', data: JSON.stringify({ siteId: 'X1' }) });
+    put('training_batches', { id: 'T1', name: 'Rope day', courseName: 'Ropes', venue: 'Wadi One', startDate: '2031-06-19', endDate: '2031-06-19', status: 'Planned' });
+  });
+  const all = () => heard(watchFindings(db, PEOPLE, today, now).filter(item => item.key.startsWith('closed:')));
+  it('is heard by the events, permits, missions and training that need the place', () => {
+    expect(all()).toEqual({});
+    close();
+    expect(all()).toEqual({ 'closed:W:V1': ['ev.one', 'mk.head'], 'closed:W:V3': ['ev.one', 'mk.head'], 'closed:W:P1': ['se.one'], 'closed:W:M1': ['ex.head', 'ex.lead'], 'closed:W:T1': ['tr.head'] });
+  });
+  it('counts from its first day, and ends when the site is open again', () => {
+    close({ dateIdentified: '2031-06-25' });
+    expect(Object.keys(all()).sort()).toEqual(['closed:W:P1', 'closed:W:V1']);
+    close({ status: 'Closed' });
+    expect(all()).toEqual({});
+    close({ status: 'Active', accessRestriction: 'Limited access' });
+    expect(all()).toEqual({});
+  });
+});
+
+describe('Somebody who leaves', () => {
+  const resign = (more = {}) => put('hr_service_requests', { id: 'R1', empId: 'E5', empName: 'Max One', dept: 'Marketing', type: 'Resignation', status: 'Manager Approved', submittedDate: '2031-06-01', managerApproval: JSON.stringify({ by: 'Mia Head', date: '2031-06-14' }), ...more });
+  const leaving = () => heard(watchFindings(db, PEOPLE, today, now).filter(item => item.key.startsWith('leaver:')));
+  beforeEach(() => { ensureLifecycle(db); db.run('DELETE FROM hr_lifecycle_reviews'); });
+  it('is private until the manager approves, then IT, Assets, Finance and HR each hear their part', () => {
+    resign({ status: 'Pending' });
+    expect(leaving()).toEqual({});
+    resign();
+    expect(leaving()).toEqual({ 'leaver:R1:IT:new': ['it.head'], 'leaver:R1:Assets:new': ['as.head'], 'leaver:R1:Finance:new': ['fin.head'], 'leaver:R1:Documents:new': ['hr.head'] });
+  });
+  it('stops for a part that is cleared, and tells HR too after a week', () => {
+    resign({ managerApproval: JSON.stringify({ by: 'Mia Head', date: '2031-06-09' }) });
+    for (const kind of ['IT', 'Assets', 'Documents']) put('hr_lifecycle_reviews', { id: kind, empId: 'E5', requestId: 'R1', kind: `Resignation ${kind}`, decision: 'Cleared' });
+    expect(leaving()).toEqual({ 'leaver:R1:Finance:late': ['fin.head', 'hr.head'] });
+  });
+  it('tells IT about an ERP account that is still open for somebody who left', () => {
+    put('employees', { id: 'E5', name: 'Max One', dept: 'Marketing', status: 'Resigned' });
+    expect(heard(daily('it'))).toEqual({ 'account:mk.one': ['it.head'] });
+    put('employees', { id: 'E6', name: 'Max One', dept: 'Marketing', status: 'Active' });
+    expect(daily('it')).toEqual([]);
+  });
 });
