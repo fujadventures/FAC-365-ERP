@@ -26,7 +26,7 @@ const LATE_DAYS = 3;
 const daysTo = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 const employeeOf = (db: SqlJsDatabase, person: Account) => person.email ? queryAll(db, 'employees').find(row => same(row.email, person.email)) : undefined;
 const isManager = (person: Account) => /^(manager|super admin)$/i.test(text(person.role));
-const wants = (db: SqlJsDatabase, username: string, type: string) => !alertSettings(db, username).muted.includes(alertSource({ type }));
+export const wants = (db: SqlJsDatabase, username: string, type: string) => !alertSettings(db, username).muted.includes(alertSource({ type }));
 export const workPolicy = async () => policyFromSettings(await getSettings() as unknown as Record<string, string>);
 
 /** One alert with its Arabic words. The key keeps it to one, also after the server starts again. */

@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import type { AuthResult } from '@/lib/auth';
-import { getDb, queryAll, saveDb } from '@/lib/db';
+import { getDb, queryAll, queryById, saveDb } from '@/lib/db';
+import { ticketNotice } from '@/lib/dept-alerts';
+import { accountList } from '@/lib/exploration-server';
+import { tell } from '@/lib/workspace-summaries';
 import { bumpDataStamp } from '@/app/api/sync/store';
 import { isItAsset, isItProject, isItStaff } from '@/lib/it-workflow';
 import { applyItWorkflow, ItWorkflowError, licenceRenewalReminders } from '@/lib/it-workflow-store';
@@ -183,9 +186,15 @@ export async function PATCH(req: NextRequest) {
       if (made.length) { saveDb(); bumpDataStamp('it_notifications'); }
       return NextResponse.json({ notifications: made });
     }
-    const { tables, ...result } = applyItWorkflow(await getDb(), actor, body);
+    const db = await getDb();
+    const before = body.kind === 'ticket' ? { ...queryById(db, 'tickets', String(body.id)) } : null;
+    const { tables, ...result } = applyItWorkflow(db, actor, body);
     saveDb();
     bumpDataStamp(...tables);
+    if (before) try {
+      const notice = ticketNotice(before, { ...queryById(db, 'tickets', String(body.id)) }, await accountList(), auth.username);
+      if (notice) await tell(notice.user, 'it', notice.title, notice.said, notice.link);
+    } catch (cause) { console.error('[it] the requester was not told:', cause instanceof Error ? cause.message : ''); }
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof ItWorkflowError) return NextResponse.json({ error: error.message }, { status: error.status });

@@ -8,9 +8,9 @@ export interface Said { en: string; ar: string }
 const SHOWN = 3;
 const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const dayName = (iso: string, ar: boolean) => `${Number(iso.slice(8, 10))} ${(ar ? MON_AR : MON_EN)[Number(iso.slice(5, 7)) - 1]}`;
+export const dayName = (iso: string, ar: boolean) => `${Number(iso.slice(8, 10))} ${(ar ? MON_AR : MON_EN)[Number(iso.slice(5, 7)) - 1]}`;
 /** A name or title inside an Arabic line, in either script, keeps its own direction. */
-const own = (words: string, ar: boolean) => ar ? `\u2068${words}\u2069` : words;
+export const own = (words: string, ar: boolean) => ar ? `\u2068${words}\u2069` : words;
 /** The first few by name, the others as a number. */
 const some = (names: string[], ar: boolean) => {
   const rest = names.length - SHOWN;

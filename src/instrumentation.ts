@@ -77,6 +77,12 @@ export async function register() {
     console.error('[services] failed to start the daily checks:', err);
   }
   try {
+    const { startDeptAlerts } = await import('@/lib/dept-alert-jobs');
+    startDeptAlerts();
+  } catch (err) {
+    console.error('[alerts] failed to start the department alerts:', err);
+  }
+  try {
     const { startPlanLinks } = await import('@/lib/it-plan-links');
     startPlanLinks();
   } catch (err) {

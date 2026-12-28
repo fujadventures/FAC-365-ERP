@@ -177,7 +177,7 @@ export const canMute = (kind: string) => kind !== 'Safety';
 export type UpdateKind = 'Announcement' | 'Alert' | 'Safety';
 const SOURCES: Record<string, string> = {
   assets: 'Assets', 'work-order': 'Assets', disposal: 'Assets', claim: 'Assets', delegation: 'Approvals', escalation: 'Approvals', destination: 'Destinations', exploration: 'Exploration', organization: 'Organization',
-  services: 'Services', strategy: 'Strategy', training: 'Training', marketing: 'Marketing', events: 'Events', projects: 'Projects', it: 'IT', hr: 'HR', finance: 'Finance', letters: 'Letters', survey: 'Customer Experience',
+  services: 'Services', strategy: 'Strategy', training: 'Training', marketing: 'Marketing', administration: 'Administration', events: 'Events', projects: 'Projects', it: 'IT', hr: 'HR', finance: 'Finance', letters: 'Letters', survey: 'Customer Experience',
   morning: 'Morning summary', weekly: 'Weekly team summary', 'monthly-report': 'Monthly report', 'late-task': 'My Tasks',
 };
 /** The part of the ERP that sent an alert. Older alerts carry no type, only a message about a request. */
