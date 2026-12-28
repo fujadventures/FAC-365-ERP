@@ -1,5 +1,14 @@
 /** Arabic for the interface words most often seen inside unit pages (harvested from all 188 pages, Dec 2026). */
 export const PAGES_AR: Record<string, string> = {
+  'Record what arrived': 'سجّل ما وصل',
+  'Purchase that arrived (if any)': 'المشتريات التي وصلت (إن وجدت)',
+  'VAT on the bill': 'الضريبة على الفاتورة',
+  'Standard-rated 5%': 'خاضع للنسبة الأساسية 5%',
+  'Zero-rated 0%': 'خاضع لنسبة الصفر 0%',
+  'Outside scope': 'خارج نطاق الضريبة',
+  'Saved as a draft': 'حُفظ كمسودة',
+  'Received / later stages': 'الاستلام والمراحل اللاحقة',
+  'Exit checklist': 'قائمة إنهاء الخدمة',
   'Visible columns': 'الأعمدة الظاهرة', 'Columns': 'الأعمدة', 'Search records…': 'ابحث في السجلات…', 'Comfortable': 'مريح', 'Compact': 'مضغوط',
   'Destination': 'الوجهة', 'Submitted': 'مقدَّم', 'Employee': 'الموظف', 'Course': 'الدورة', 'Click a row to open it': 'اضغط على السطر لفتحه',
   'Search.': 'ابحث.', 'Data as of': 'البيانات حتى', 'records': 'سجلات', 'Rows': 'الصفوف', 'Target': 'المستهدف', 'On track.': 'ضمن المسار.',

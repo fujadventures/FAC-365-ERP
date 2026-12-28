@@ -6,7 +6,7 @@ import { hasOrganizationAccess, inDepartment, isSystemAdministrator, normalizeAc
 import { pickApprover } from '@/lib/approval-engine';
 import { budgetLines, FINANCE, HEAD, MAIN, maskId, missedCheckIn, num, rangerStage, SETTINGS, shiftActive, siteStage, SUPERVISOR, warningOpen, type DestinationSettings } from '@/lib/destination-rules';
 import { budgetCodec } from '@/lib/finance-datasets';
-import { financePurchaseInvoicePrefix } from '@/lib/finance-purchase-posting';
+import { paidPurchases } from '@/lib/finance-purchase-posting';
 import { dubaiToday, fileResponse, financeSeat, parseData, saveRow, sqlRows, tableRows } from '@/lib/marketing-server';
 import { addNotification } from '@/lib/notification-store';
 import { checkedFiles, nextRef, projectCommand, projectRead, putRow, refuse, type CommandResult, type ProjectCommand, type Row } from '@/lib/project-records';
@@ -85,8 +85,7 @@ export function rangerRows(db: SqlJsDatabase, today: string): Row[] {
 /** Works and stock orders with the stage Finance has taken their purchase to. */
 function withPurchase(db: SqlJsDatabase, rows: Row[]): Row[] {
   const purchases = new Map(queryAll(db, 'purchase_requests').map(row => [String(row.id), row]));
-  const paid = new Map(queryAll(db, 'supplier_invoices').filter(row => row.status === 'Paid' && String(row.reference || '').startsWith(financePurchaseInvoicePrefix))
-    .map(row => [String(row.reference).slice(financePurchaseInvoicePrefix.length), row]));
+  const paid = paidPurchases(queryAll(db, 'supplier_invoices'));
   return rows.map((row): Row => {
     if (!row.purchaseId) return row;
     const invoice = paid.get(String(row.purchaseId));

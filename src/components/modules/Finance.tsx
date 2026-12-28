@@ -4,7 +4,7 @@ import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
 import { FinanceReportScope, financeReport } from '@/components/reports/FinanceReportDownloads';
 import { useCoveringFor } from '@/hooks/useCoveringFor';
 import { lpoToRecord } from '@/lib/lpo-store';
-import { canApprovePurchase, canProcessPurchase, purchaseStorage, selectFinanceBudget } from '@/lib/finance-purchase-posting';
+import { arrivedOf, canApprovePurchase, canProcessPurchase, orderedOf, valueOf, purchaseStorage, selectFinanceBudget } from '@/lib/finance-purchase-posting';
 import { apiJson } from '@/lib/api-client';
 import { nextFacRequestNo, shortRequestRef } from '@/lib/request-number';
 import { dubaiDate } from '@/lib/department-kpis';
@@ -20,6 +20,7 @@ import ProtoDashboard from '@/components/proto/ProtoDashboard';
 import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
 import BudgetManagement from './finance/BudgetManagement';
 import PurchaseRequests from './finance/PurchaseRequests';
+import ReceiptDialog, { type ReceiptBody } from './finance/ReceiptDialog';
 import EventFinance from './EventFinance';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useERP } from '@/context/ERPContext';
@@ -259,7 +260,7 @@ function purchaseTimeline(p: PurchaseRow, commitment?: BudgetHistoryEntry) {
     { state: stepState(ordered || received, approved && !ordered && !received, false), title: 'Order placed',
       meta: ordered || received ? 'Supplier engaged' : approved ? 'Ready to order' : '—' },
     { state: stepState(received, ordered, false), title: 'Received / later stages',
-      meta: received ? 'Closed' : ordered ? 'Awaiting goods and invoice' : '—' },
+      meta: p.receipts?.length ? `${arrivedOf(p as PurchaseRequest)} of ${orderedOf(p)} arrived` : received ? 'Closed' : ordered ? 'Awaiting goods and invoice' : '—' },
   ];
 }
 
@@ -368,6 +369,7 @@ export default function Finance() {
     return subscribeToNavigation(syncQueue);
   }, []);
   const [purchaseError, setPurchaseError] = useState('');
+  const [receiving, setReceiving] = useState('');
   const [budgetError, setBudgetError] = useState('');
   const [postingPurchase, setPostingPurchase] = useState(false);
 
@@ -418,7 +420,7 @@ export default function Finance() {
     if (p.status === 'Pending Manager Approval' && isManager)
       return [to('Approved', 'Approve', 'primary'), to('Rejected', 'Reject', 'danger')];
     if (p.status === 'Approved' && canOrderOrReceive) return [to('Ordered', 'Mark Ordered', 'secondary')];
-    if (p.status === 'Ordered' && canOrderOrReceive) return [to('Received', 'Mark Received', 'secondary')];
+    if (p.status === 'Ordered' && canOrderOrReceive) return [{ label: 'Record what arrived', variant: 'primary', run: () => setReceiving(p.id) }];
     return [];
   };
 
@@ -561,6 +563,7 @@ export default function Finance() {
   useEffect(() => { if (purchaseFound) { setPrDetail(purchaseFound); navigateTo(window.location.pathname, true); } }, [purchaseFound]);
   const askedAdd = view === 'purchases' && adding && isFinanceAdmin;
   useEffect(() => { if (askedAdd) { setEditId(null); setShowForm('purchase'); navigateTo(window.location.pathname, true); } }, [askedAdd]);
+  const receivingRow = purchaseReqs.find(request => request.id === receiving);
   const purchaseDrawer = () => {
     if (!detailRow) return null;
     const commitment = detailRow.source === 'Finance' ? commitments.get(detailRow.id) : undefined;
@@ -590,6 +593,17 @@ export default function Finance() {
           <div className="fin-drawer-notes">
             {detailRow.description && <p className="fin-sub">{detailRow.description}</p>}
             {detailRow.notes && <p className="fin-sub">Notes: {detailRow.notes}</p>}
+          </div>
+        )}
+
+        {!!detailRow.receipts?.length && (
+          <div className="fin-drawer-notes">
+            {detailRow.receipts.map(receipt => (
+              <p key={receipt.id} className="fin-sub">
+                {receipt.date} · {receipt.quantity} arrived{receipt.note ? ` · ${receipt.note}` : ''}
+                {receipt.files.map(file => <span key={file.id}> · <a href={`/api/finance/purchase-requests?file=${encodeURIComponent(file.id)}&show`} target="_blank" rel="noreferrer">{file.name}</a></span>)}
+              </p>
+            ))}
           </div>
         )}
 
@@ -654,25 +668,30 @@ export default function Finance() {
     : overviewYears.find(year => year <= currentFiscalYear && budgets.some(budget => budget.fiscalYear === year)) ?? currentFiscalYear;
   const overviewBudgets = displayedBudgets.filter(budget => budget.fiscalYear === selectedYear);
 
-  const changePurchaseStatus = async (id: string, status: PurchaseRequest['status']) => {
+  const changePurchaseStatus = async (id: string, status: PurchaseRequest['status'], receipt?: ReceiptBody): Promise<string> => {
     if (postingPurchase || ((status === 'Ordered' || status === 'Received') && !canOrderOrReceive) ||
-      ((status === 'Approved' || status === 'Rejected') && !isManager)) return;
+      ((status === 'Approved' || status === 'Rejected') && !isManager)) return 'This cannot be saved now. Refresh and try again.';
     setPostingPurchase(true);
     setPurchaseError('');
     try {
       const result = await apiJson<{
         request: PurchaseRequest; budget?: FinanceBudget; history?: BudgetHistoryEntry; posted?: boolean;
       }>('/api/finance/purchase-requests', {
-        method: 'POST', body: JSON.stringify({ id, status }),
+        method: 'POST', body: JSON.stringify({ id, status, ...(receipt ? { receipt } : {}) }),
       });
       acceptPurchase(result.request);
       if (result.budget) acceptBudget(result.budget);
       const history = result.history;
       if (history) setBudgetHistory(current => [history, ...current.filter(entry => entry.id !== history.id)]);
+      if (receipt) addActivity('LPO', 'Goods arrived: ' + result.request.itemName, result.request.department, valueOf(result.request, receipt.quantity),
+        `${id}: ${receipt.quantity} arrived, ${arrivedOf(result.request)} of ${orderedOf(result.request)} in all`);
       if (result.posted) addActivity('Budget', 'Funds committed: ' + result.request.itemName,
         result.request.department, result.request.totalCost, id + ' reserved by ' + currentUser?.name);
+      return '';
     } catch (error) {
-      setPurchaseError(error instanceof Error ? error.message : 'Unable to save this purchase.');
+      const words = error instanceof Error ? error.message : 'Unable to save this purchase.';
+      if (!receipt) setPurchaseError(words);
+      return words;
     } finally {
       setPostingPurchase(false);
     }
@@ -984,7 +1003,7 @@ export default function Finance() {
 
       <div>
           <FinanceReportScope key={view} fallback={buildFinanceReport}>
-          {purchaseError && view !== 'purchases' && <p role="alert">{purchaseError}</p>}
+          {purchaseError && (view as string) !== 'purchases-legacy' && <p role="alert">{purchaseError}</p>}
           {budgetError && (view === 'budget' || view === 'dashboard') && <p className="fin-note" role="alert">{budgetError}</p>}
           {/* â”€â”€â”€ DASHBOARD â”€â”€â”€ */}
           {view === 'dashboard' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
@@ -1497,6 +1516,11 @@ export default function Finance() {
         <BudgetForm editBudget={editId ? budgets.find(b => b.id === editId) : null} presetDept={budgetFormDept}
           onSave={budget => void saveBudget(budget, editId || 'BGT-' + crypto.randomUUID())}
           onClose={() => { setShowForm(null); setEditId(null); setBudgetFormDept(null); }} />
+      )}
+
+      {receivingRow && (
+        <ReceiptDialog key={receivingRow.id} purchase={receivingRow} onClose={() => setReceiving('')}
+          onSave={async receipt => { const failed = await changePurchaseStatus(receivingRow.id, 'Received', receipt); if (!failed) setReceiving(''); return failed; }} />
       )}
 
       {showForm === 'purchase' && (

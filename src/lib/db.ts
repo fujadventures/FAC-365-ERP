@@ -1093,6 +1093,11 @@ function runMigrations(db: SqlJsDatabase) {
     date TEXT, amount REAL, department TEXT, action TEXT, description TEXT, approvedBy TEXT
   );`);
 
+  // Delivery notes and supplier bills. Read only through the Finance routes, never through /api/data.
+  db.run(`CREATE TABLE IF NOT EXISTS finance_files (
+    id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT, size INTEGER,
+    uploadedBy TEXT, uploadedAt TEXT, content BLOB
+  );`);
   addColumnIfMissing(db, 'finance_purchase_postings', 'projectId', 'TEXT');
   addColumnIfMissing(db, 'finance_purchase_postings', 'projectLinkedBy', 'TEXT');
   addColumnIfMissing(db, 'finance_purchase_postings', 'projectLinkedAt', 'TEXT');

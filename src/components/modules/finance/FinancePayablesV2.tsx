@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { openOutOfOffice } from '@/lib/approval-ui';
 import { useERP } from '@/context/ERPContext';
 import { apiJson } from '@/lib/api-client';
+import { billKey, billKeyOf } from '@/lib/finance-purchase-posting';
+import { INVOICE_VAT_CODES } from '@/lib/vat-codes';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2, { BarsPanel } from '@/components/proto-v2/PageV2';
 import Icon from '@/components/proto-v2/icons';
@@ -21,8 +23,10 @@ interface Supplier { id: string; name: string }
 interface Invoice {
   id: string; invoiceNo: string; supplierInvoiceNo?: string; supplierId: string;
   date: string; dueDate: string; subtotal: number; vatAmount: number; totalAmount: number;
-  paidAmount: number; status: string;
+  paidAmount: number; status: string; reference?: string; files?: { id: string; name: string }[];
 }
+interface Arrived { id: string; itemName: string; department: string; amount: number }
+const arrivedName = (a: Arrived) => `${a.id} · ${a.itemName} · up to AED ${a.amount.toLocaleString('en', { maximumFractionDigits: 2 })} before VAT`;
 
 const STAGE: Record<string, string> = {
   Draft: 'To check', Submitted: 'To approve', Approved: 'Ready to pay',
@@ -39,20 +43,23 @@ export default function FinancePayablesV2() {
   const { currentUser } = useERP();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [arrived, setArrived] = useState<Arrived[]>([]);
   const [error, setError] = useState('');
   const canAct = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
 
   const load = useCallback(async () => {
     try {
-      const [bills, list] = await Promise.all([
+      const [bills, list, ready] = await Promise.all([
         apiJson<Invoice[]>('/api/ap/invoices'),
         apiJson<Supplier[]>('/api/ap/suppliers').catch(() => []),
+        canAct ? apiJson<Arrived[]>('/api/finance/purchase-requests').catch(() => []) : [],
       ]);
       setInvoices(Array.isArray(bills) ? bills : []);
       setSuppliers(Array.isArray(list) ? list : []);
+      setArrived(Array.isArray(ready) ? ready : []);
       setError('');
     } catch (e) { setError((e as Error).message); }
-  }, []);
+  }, [canAct]);
   useEffect(() => { void load(); }, [load]);
 
   const names = useMemo(() => new Map(suppliers.map(s => [s.id, s.name])), [suppliers]);
@@ -178,6 +185,7 @@ export default function FinancePayablesV2() {
         run: i => { void changeStatus(i, 'cancel'); },
       },
     ],
+    documents: i => (i.files || []).map(file => ({ name: file.name, meta: 'Supplier invoice', href: `/api/finance/purchase-requests?file=${encodeURIComponent(file.id)}&show` })),
     comments: i => {
       try {
         const list = JSON.parse((i as Invoice & { comments?: string }).comments || '[]') as { userName: string; date: string; text: string }[];
@@ -210,6 +218,7 @@ export default function FinancePayablesV2() {
     more: i => [
       ['Supplier', names.get(i.supplierId) || '—'],
       ['Supplier invoice no.', i.supplierInvoiceNo || '—'],
+      ['Purchase', billKey(billKeyOf(i.reference)).purchaseId || '—'],
       ['Invoice date', i.date || '—'],
       ['Due date', i.dueDate || '—'],
       ['Subtotal', money(Number(i.subtotal) || 0)],
@@ -224,39 +233,37 @@ export default function FinancePayablesV2() {
         fields: [
           { name: 'file', label: 'Invoice file (PDF or photo, every page)', kind: 'file', wide: true, required: true },
           { name: 'supplier', label: 'Supplier', kind: 'select', options: suppliers.map(s => s.name), required: true },
-          { name: 'lpo', label: 'LPO', kind: 'text' },
+          { name: 'lpo', label: 'Purchase that arrived (if any)', kind: 'select', options: arrived.map(arrivedName) },
           { name: 'supplierInvoiceNo', label: 'Supplier invoice number', kind: 'text', required: true },
           { name: 'invoiceDate', label: 'Invoice date', kind: 'date', required: true },
           { name: 'dueDate', label: 'Due date', kind: 'date', required: true },
           { name: 'amount', label: 'Amount incl. VAT (AED)', kind: 'money', required: true },
+          { name: 'vat', label: 'VAT on the bill', kind: 'select', options: INVOICE_VAT_CODES.map(code => code.label), required: true },
           { name: 'notes', label: 'Notes', kind: 'textarea', wide: true },
         ],
       }],
       submit: 'Save and check',
-      onSubmit: values => {
-        void (async () => {
-          const supplier = suppliers.find(s => s.name === values.supplier);
-          if (!supplier) return;
-          try {
-            await apiJson('/api/ap/invoices', {
-              method: 'POST',
-              body: JSON.stringify({
-                supplierId: supplier.id,
-                supplierInvoiceNo: values.supplierInvoiceNo || '',
-                date: values.invoiceDate || '',
-                dueDate: values.dueDate || '',
-                subtotal: Number(values.amount) || 0,
-                vatAmount: 0,
-                totalAmount: Number(values.amount) || 0,
-                status: 'Draft',
-              }),
-            });
-            await load();
-          } catch (e) { setError((e as Error).message); }
-        })();
+      onSubmit: async values => {
+        const supplier = suppliers.find(s => s.name === values.supplier);
+        const gross = Number(values.amount), code = INVOICE_VAT_CODES.find(c => c.label === values.vat), vatRate = code?.value === 'STANDARD' ? 5 : 0;
+        if (!supplier || !code || !(gross > 0)) return { error: 'Choose the supplier and the VAT, and enter the amount of the bill.' };
+        const purchase = arrived.find(a => arrivedName(a) === values.lpo);
+        try {
+          await apiJson('/api/ap/invoices', {
+            method: 'POST',
+            body: JSON.stringify({
+              supplierId: supplier.id, purchaseRequestId: purchase?.id || '', supplierInvoiceNo: values.supplierInvoiceNo || '',
+              date: values.invoiceDate || '', dueDate: values.dueDate || '', notes: values.notes || '', files: values.file || '[]',
+              lines: [{ description: purchase?.itemName || values.notes?.trim() || `Supplier invoice ${values.supplierInvoiceNo}`, quantity: 1,
+                unitPrice: Math.round(gross / (1 + vatRate / 100) * 100) / 100, vatRate, taxCode: code.value, recoverablePercent: 100 }],
+            }),
+          });
+          await load();
+          return { message: 'Saved as a draft' };
+        } catch (e) { return { error: (e as Error).message }; }
       },
     },
-  }), [canAct, currentUser, names, suppliers, load]);
+  }), [arrived, canAct, currentUser, names, suppliers, load]);
 
   return (
     <ProtoV2 label="Finance payables">

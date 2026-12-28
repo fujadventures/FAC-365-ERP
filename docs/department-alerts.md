@@ -62,6 +62,20 @@ A closure counts from its first day and holds until somebody reopens the site. A
 A new ranger shift on a day of approved leave is refused, for later days too (`destination-commands.ts`).
 Training already works this way for its trainers (`training-jobs.ts`), and a mission is not approved with a member on leave.
 
+### Goods receipt (Finance, Purchase requests)
+
+"Record what arrived" takes a whole or a part delivery: number, day, delivery note and a file. The order stays Ordered until everything arrived or somebody ticks "Nothing more will come".
+Code: `goods-receipt.ts` (server), `finance-purchase-posting.ts` (rules for both sides), `ReceiptDialog.tsx`. Receipts are kept in the purchase record, files in `finance_files`.
+
+- **Bill:** before everything arrived, bills can reach the value of the pieces that arrived, before VAT. Such a bill has the reference `FINANCE-PURCHASE:<id>#1`, `#2`…; the last one has the number alone. Posting a part bill moves only that part from reserved to spent.
+- **The rest never comes:** if the last delivery already has its bill, the reserved money goes back to the budget and that bill becomes the last one. Otherwise the last bill is awaited, up to what arrived.
+- **Assets to keep:** one draft for each piece in the Asset register, and a message to the Assets manager. Nothing is registered by itself.
+- A department sees a purchase as Paid when the last bill and all part bills are paid (`paidPurchases`).
+
+### Exit checklist (HR, Onboarding & Exit)
+
+Everybody whose resignation the manager approved, with the four parts HR clears: documents, accounts, assets, last payment. A part is late after 7 days (`LEAVER_DAYS`). Code: `exitChecklist` in `hr-lifecycle.ts`.
+
 Already told elsewhere: licences (IT), papers (HR), cash advances and event budgets (Finance), department budgets (Organization),
 permits, notices, complaints and visits (Services), and approvals that wait too long.
 

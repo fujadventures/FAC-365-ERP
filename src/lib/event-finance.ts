@@ -2,6 +2,7 @@ import type { Database } from 'sql.js';
 import { queryAll } from '@/lib/db';
 import { hasOrganizationAccess, inDepartment, isMarketingManager, isOrganizationManager, isSystemAdministrator, normalizeAccess, type AccessActor } from '@/lib/access-policy';
 import { budgetCodec } from '@/lib/finance-datasets';
+import { billKey } from '@/lib/finance-purchase-posting';
 import { ensureWorkflowStore } from '@/lib/finance-workflow-storage';
 import { USERS } from '@/data/users';
 
@@ -192,6 +193,16 @@ export function documentAt(value: unknown, fallback: { name?: unknown; mime?: un
   return part === 0 ? { name: fallback.name, mime: fallback.mime, data: fallback.data } : null;
 }
 
+/** The posted part bills of each purchase. */
+function partBills(postings: FinanceRow[]): Map<string, FinanceRow[]> {
+  const parts = new Map<string, FinanceRow[]>();
+  for (const row of postings) {
+    const { purchaseId, part } = billKey(String(row.requestId || ''));
+    if (part) parts.set(purchaseId, [...parts.get(purchaseId) || [], row]);
+  }
+  return parts;
+}
+
 export function eventLpos(db: Database) {
   ensureWorkflowStore(db);
   const orders = new Map<string, FinanceRow>();
@@ -219,6 +230,7 @@ export function eventLpos(db: Database) {
   }
   const postings = new Map(queryAll(db, 'finance_purchase_postings').map(row => [row.requestId, row]));
   const invoices = queryAll(db, 'supplier_invoices');
+  const parts = partBills([...postings.values()]);
   const supplierNames = new Map(queryAll(db, 'suppliers').map(row => [row.id, normalizeAccess(row.name)]));
   const postedStatuses = ['Approved', 'Partial', 'Paid', 'Overdue'];
   return Array.from(orders, ([key, row]) => {
@@ -234,15 +246,18 @@ export function eventLpos(db: Database) {
       ? invoice.status : row.paymentStatus || 'Pending');
     const voided = /rejected|cancelled|void/i.test(status) || [row.financeApproval, row.managerApproval].includes('Rejected');
     const approved = !voided && (!!posting || row.financeApproval === 'Approved' || /approved|issued|ordered|received|^lpo |closed|completed|paid/i.test(status) || ['Generated', 'Uploaded'].includes(String(row.docStatus)));
+    const part = parts.get(String(row.requestId)) || [];
+    const partInvoices = invoices.filter(i => part.some(bill => bill.actualInvoiceId === i.id));
+    const sumOf = (rows: FinanceRow[], field: string) => rows.reduce((sum, item) => sum + cents(item[field]), 0);
     const posted = !!invoice && postedStatuses.includes(String(invoice.status));
     const paid = paymentStatus === 'Paid' && !voided;
-    const actual = posted ? cents(invoice.totalAmount) : paid ? (row.invoiceAmount ? cents(row.invoiceAmount) + cents(row.invoiceVat) : amount) : 0;
+    const actual = posted ? cents(invoice.totalAmount) + sumOf(partInvoices, 'totalAmount') : paid ? (row.invoiceAmount ? cents(row.invoiceAmount) + cents(row.invoiceVat) : amount) : 0;
     return { key, number: String(row.number), supplier: String(row.supplier || '—'), amount: money(amount),
       status, paymentStatus, actual, committed: !actual && approved ? amount : 0,
       /* What Accounts Payable has actually paid against the supplier bill. */
-      paid: voided ? 0 : cents(invoice?.paidAmount), voided,
+      paid: voided ? 0 : cents(invoice?.paidAmount) + sumOf(partInvoices, 'paidAmount'), voided,
       invoiceRefs: [invoice?.invoiceNo, row.invoiceNo, row.invoiceNumber].map(normalizeAccess).filter(Boolean),
-      requestId: String(row.requestId || ''), budgetId: posting?.budgetId, covered: posting ? cents(posted ? posting.actualAmount : posting.actualInvoiceId ? 0 : posting.amount) : 0,
+      requestId: String(row.requestId || ''), budgetId: posting?.budgetId, covered: posting ? cents(posted ? posting.actualAmount : posting.actualInvoiceId ? 0 : posting.amount) + sumOf(part, 'actualAmount') : 0,
     };
   });
 }

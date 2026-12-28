@@ -12,6 +12,7 @@ import { destRecords, seatHolders } from '@/lib/destination-server';
 import { applyBy, bookingFrom, bookingOpen, bookingTo, permitStage, riskScore, riskStage } from '@/lib/events-rules';
 import { missionLive, peopleOf } from '@/lib/exploration-rules';
 import type { Account } from '@/lib/exploration-server';
+import { LEAVER_DAYS, leavingSince } from '@/lib/hr-lifecycle';
 import { PAUSED_STATUSES, stampMs } from '@/lib/it-service-desk';
 import { isItProject } from '@/lib/it-workflow';
 import { approvedLeave } from '@/lib/leave-days';
@@ -38,7 +39,7 @@ export interface Finding { dept: string; key: string; users: string[]; late: boo
 /** The days before a date when somebody is told, and the shares of a limit. The owner decides these. */
 export const ALERT_DAYS = { bill: 7, owed: [60, 30, 1], milestone: 7, probation: [7, 14, 30], letter: 2, permit: 7, ready: [3, 7, 14], inspectionCycle: 90, content: 2, campaignStart: 3, campaignEnd: 7, newLead: 2, quietLead: 14 };
 /* closed: how far ahead a closed site is compared with plans. leaver: days a part of a resignation may stay open before HR hears it too. */
-export const LINK_DAYS = { closed: 30, leaver: 7 };
+export const LINK_DAYS = { closed: 30, leaver: LEAVER_DAYS };
 export const ALERT_SHARES = { sla: 0.75, budget: 0.9, crowd: 0.85 };
 
 const CLOSED = /^(done|completed?|closed|resolved|cancel+ed|rejected|archived|delivered|posted|published)$/i;
@@ -292,9 +293,7 @@ const PARTS: { part: string; dept: string; en: string; ar: string; link: string 
 function leavers({ today, rows, who, put }: Look) {
   for (const r of rows('hr_service_requests')) {
     if (!live(r) || r.type !== 'Resignation' || !is(r.status, /^(manager approved|hr processing)$/i)) continue;
-    let approved = '';
-    try { approved = day(JSON.parse(str(r.managerApproval) || '{}')?.date); } catch { /* the day it was sent still counts */ }
-    const since = isDate(approved) ? approved : day(r.submittedDate), late = isDate(since) && daysBetween(since, today) >= LINK_DAYS.leaver;
+    const since = leavingSince(r), late = isDate(since) && daysBetween(since, today) >= LINK_DAYS.leaver;
     const own = who.people(r.empName);
     for (const { part, dept, en, ar, link } of PARTS) {
       if (rows('hr_lifecycle_reviews').some(row => row.requestId === r.id && row.kind === `Resignation ${part}` && is(row.decision, /^(cleared|not applicable)$/i))) continue;

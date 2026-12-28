@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { bumpDataStamp } from '@/app/api/sync/store';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
-import { getDb, saveDb, upsert } from '@/lib/db';
+import { accountList, managersOf, sendAlerts } from '@/lib/asset-server';
+import { writeAudit } from '@/lib/audit-store';
+import { getDb, queryById, saveDb, upsert } from '@/lib/db';
 import { dubaiDate } from '@/lib/department-kpis';
 import { eventBudgetHold } from '@/lib/event-finance';
 import { budgetCodec, purchaseCodec } from '@/lib/finance-datasets';
 import { rows } from '@/lib/finance-store';
 import { getSettings, meetsApproverRole, pickApprover } from '@/lib/approval-engine';
 import { isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
-import { canApprovePurchase, canProcessPurchase, financePurchaseInvoicePrefix, purchaseTransitions, selectFinanceBudget } from '@/lib/finance-purchase-posting';
+import { addReceipt, billable, closeOnPart, planReceipt, readReceipt, type ReceiptInput } from '@/lib/goods-receipt';
+import { fileResponse } from '@/lib/marketing-server';
+import { ProjectRecordError } from '@/lib/project-records';
+import { arrivedOf, canApprovePurchase, canProcessPurchase, orderedOf, purchaseTransitions, selectFinanceBudget } from '@/lib/finance-purchase-posting';
 import type { BudgetHistoryEntry, FinanceBudget, PurchaseRequest } from '@/types';
 
 export async function GET(req: NextRequest) {
@@ -18,18 +23,19 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Finance access is required.' }, { status: 403 });
   }
   const db = await getDb();
-  const open = rows<BudgetHistoryEntry>(db, 'finance_purchase_postings')
-    .filter(entry => entry.action === 'Commitment' && !entry.actualInvoiceId);
-  const drafts = new Set(rows<{ status: string; reference?: string }>(db, 'supplier_invoices')
-    .filter(invoice => invoice.status !== 'Cancelled').map(invoice => invoice.reference));
-  const entries = rows<Record<string, unknown>>(db, 'purchase_requests')
-    .filter(row => row.status === 'Received' && !row.isDeleted && purchaseCodec.owns?.(row));
-  const choices = entries.flatMap(row => {
-    const commitment = open.find(entry => entry.requestId === row.id);
-    if (!commitment || drafts.has(financePurchaseInvoicePrefix + String(row.id))) return [];
-    const request = purchaseCodec.fromRow(row);
-    return [{ id: request.id, itemName: request.itemName, department: request.department, amount: commitment.amount }];
-  });
+  const fileId = req.nextUrl.searchParams.get('file');
+  if (fileId) {
+    const file = queryById(db, 'finance_files', fileId);
+    return file?.content instanceof Uint8Array ? fileResponse(file, req.nextUrl.searchParams.has('show')) : NextResponse.json({ error: 'File not found.' }, { status: 404 });
+  }
+  const choices = rows<Record<string, unknown>>(db, 'purchase_requests')
+    .filter(row => ['Ordered', 'Received'].includes(String(row.status)) && !row.isDeleted && purchaseCodec.owns?.(row))
+    .flatMap(row => {
+      const bill = billable(db, String(row.id));
+      if (typeof bill === 'string') return [];
+      const request = purchaseCodec.fromRow(row);
+      return [{ id: request.id, itemName: request.itemName, department: request.department, amount: bill.amount }];
+    });
   return NextResponse.json(choices);
 }
 
@@ -37,12 +43,19 @@ export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
 
-  let body: { id?: string; status?: PurchaseRequest['status'] };
+  let body: { id?: string; status?: PurchaseRequest['status']; receipt?: Record<string, unknown> };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: 'Invalid purchase request.' }, { status: 400 }); }
   if (!body?.id || !body.status) return NextResponse.json({ error: 'Request and status are required.' }, { status: 400 });
 
   const { id, status } = body;
+  // "Received" without a receipt (the button before Dec 2026) means that all the rest arrived today.
+  let arrival: ReceiptInput | undefined;
+  try { if (status === 'Received' && body.receipt) arrival = readReceipt(body.receipt, dubaiDate()); }
+  catch (cause) {
+    if (cause instanceof ProjectRecordError) return NextResponse.json({ error: cause.message }, { status: cause.status });
+    throw cause;
+  }
 
   // Role check, honouring out of office (B4b): a delegate may use the absent
   // approver's authority. Checked before the record is read (see below).
@@ -86,7 +99,7 @@ export async function POST(req: NextRequest) {
   }
 
   const history = rows<BudgetHistoryEntry>(db, 'finance_purchase_postings').find(entry => entry.requestId === id);
-  if (request.status === status) {
+  if (request.status === status || (arrival && request.receipts?.some(receipt => receipt.id === arrival.id))) {
     const currentBudget = history && rows<Record<string, unknown>>(db, 'finance_budgets')
       .find(row => row.id === history.budgetId && !row.isDeleted);
     return NextResponse.json({ request, history, budget: currentBudget ? budgetCodec.fromRow(currentBudget) : undefined });
@@ -128,19 +141,46 @@ export async function POST(req: NextRequest) {
     };
   }
 
-  request.status = status;
+  let close: Record<string, unknown> | undefined;
+  if (arrival) {
+    try {
+      const plan = planReceipt(db, request, arrival);
+      request.status = plan.status;
+      close = plan.close;
+    } catch (cause) {
+      if (cause instanceof ProjectRecordError) return NextResponse.json({ error: cause.message }, { status: cause.status });
+      throw cause;
+    }
+  } else request.status = status;
   db.run('BEGIN');
   try {
+    if (arrival) addReceipt(db, request, arrival, { username: auth.username, name: auth.user.name || auth.username });
+    if (close && history) {
+      const stored = rows<Record<string, unknown>>(db, 'finance_budgets').find(row => row.id === history.budgetId && !row.isDeleted);
+      if (!stored) throw new Error('Budget not found');
+      budget = budgetCodec.fromRow(stored);
+      budget.pendingAmount = Math.max(0, Math.round(((budget.pendingAmount || 0) - closeOnPart(db, id, close)) * 100) / 100);
+      budget.remainingAmount = Math.round((budget.totalAllocated - budget.usedAmount - budget.pendingAmount) * 100) / 100;
+      budget.purchasePostingVersion = (budget.purchasePostingVersion || 0) + 1;
+      entry = rows<BudgetHistoryEntry>(db, 'finance_purchase_postings').find(row => row.requestId === id);
+    }
     if (budget && !upsert(db, 'finance_budgets', budgetCodec.toRow(budget))) throw new Error('Budget write failed');
-    if (entry && !upsert(db, 'finance_purchase_postings', { ...entry })) throw new Error('Posting history write failed');
+    if (entry && !close && !upsert(db, 'finance_purchase_postings', { ...entry })) throw new Error('Posting history write failed');
     if (!upsert(db, 'purchase_requests', purchaseCodec.toRow(request))) throw new Error('Purchase write failed');
     db.run('COMMIT');
-  } catch {
+  } catch (cause) {
     db.run('ROLLBACK');
+    console.error('[purchase]', cause);
     return NextResponse.json({ error: 'The purchase change could not be saved.' }, { status: 500 });
   }
 
   saveDb();
-  bumpDataStamp('purchase_requests', ...(entry ? ['finance_budgets', 'finance_purchase_postings'] : []));
-  return NextResponse.json({ request, budget, history: entry, posted: !!entry });
+  bumpDataStamp('purchase_requests', ...(entry ? ['finance_budgets', 'finance_purchase_postings'] : []), ...(arrival?.assets ? ['asset_records'] : []));
+  if (arrival) {
+    const words = `${arrival.quantity} arrived, ${arrivedOf(request)} of ${orderedOf(request)} in all${arrival.note ? `, delivery note ${arrival.note}` : ''}${arrival.last ? '. Nothing more will come' : ''}`;
+    await writeAudit({ action: 'finance.goods.receipt', actor: auth.username, module: 'Finance', target: id, details: `${words} (op:${arrival.id})` });
+    if (arrival.assets) await sendAlerts([{ users: managersOf(await accountList()).map(user => user.username), title: 'New assets to register',
+      message: `${request.itemName}: ${arrival.quantity} draft(s) are in the Asset register. Add the photo and the tag, then register.`, dedupeKey: `ast-arrived:${arrival.id}` }], auth.username);
+  }
+  return NextResponse.json({ request, budget, history: entry, posted: !!entry && !close });
 }

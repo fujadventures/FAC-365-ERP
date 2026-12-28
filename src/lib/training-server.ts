@@ -7,7 +7,7 @@ import { pickApprover, type DecisionItem } from '@/lib/approval-engine';
 import { accountList, employeeOf, lineManager, sendAlerts, type Account, type Alert } from '@/lib/asset-server';
 import { budgetCodec } from '@/lib/finance-datasets';
 import { approvedLeave } from '@/lib/leave-days';
-import { financePurchaseInvoicePrefix } from '@/lib/finance-purchase-posting';
+import { paidPurchases } from '@/lib/finance-purchase-posting';
 import { dubaiToday, fileResponse, financeSeat, parseData, sqlRows, tableRows } from '@/lib/marketing-server';
 import { addNotification } from '@/lib/notification-store';
 import { checkedFiles, projectCommand, projectRead, putRow, refuse, type CommandResult, type ProjectCommand, type Row } from '@/lib/project-records';
@@ -78,7 +78,7 @@ export const activeStaff = (db: SqlJsDatabase): Row[] => queryAll(db, 'employees
 /** Training's costs with the stage Finance has taken their purchase to. */
 export function costRows(db: SqlJsDatabase): Row[] {
   const purchases = new Map(queryAll(db, 'purchase_requests').map(row => [text(row.id), row]));
-  const paid = new Map(queryAll(db, 'supplier_invoices').filter(row => row.status === 'Paid' && text(row.reference).startsWith(financePurchaseInvoicePrefix)).map(row => [text(row.reference).slice(financePurchaseInvoicePrefix.length), row]));
+  const paid = paidPurchases(queryAll(db, 'supplier_invoices'));
   return tableRows(db, 'training_expenses').map((cost): Row => {
     if (!cost.purchaseId) return cost;
     const invoice = paid.get(text(cost.purchaseId));

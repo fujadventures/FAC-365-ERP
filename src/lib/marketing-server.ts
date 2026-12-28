@@ -6,7 +6,7 @@ import { hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdmini
 import { pickApprover } from '@/lib/approval-engine';
 import { isFinanceManager } from '@/lib/event-finance';
 import { budgetCodec } from '@/lib/finance-datasets';
-import { financePurchaseInvoicePrefix } from '@/lib/finance-purchase-posting';
+import { paidPurchases } from '@/lib/finance-purchase-posting';
 import { expenseStage, lineMoney, num, SETTINGS, type MarketingSettings } from '@/lib/marketing-rules';
 import { checkedFiles, clean, isActor, nextRef, projectCommand, projectRead, putRow, refuse, type CommandResult, type ProjectCommand, type Row } from '@/lib/project-records';
 import { listResolvedUsernames, resolveSystemUser } from '@/lib/user-auth';
@@ -82,8 +82,7 @@ export function marketingSettings(db: SqlJsDatabase): MarketingSettings {
 /** Expenses with their budget line and the stage Finance has taken them to. */
 export function expenseRows(db: SqlJsDatabase): Row[] {
   const purchases = new Map(queryAll(db, 'purchase_requests').map(row => [String(row.id), row]));
-  const paid = new Map(queryAll(db, 'supplier_invoices').filter(row => row.status === 'Paid' && String(row.reference || '').startsWith(financePurchaseInvoicePrefix))
-    .map(row => [String(row.reference).slice(financePurchaseInvoicePrefix.length), row]));
+  const paid = paidPurchases(queryAll(db, 'supplier_invoices'));
   return tableRows(db, 'marketing_expenses').map(row => {
     const invoice = row.purchaseId ? paid.get(String(row.purchaseId)) : undefined;
     return {

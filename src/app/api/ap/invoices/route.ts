@@ -2,8 +2,11 @@ import {saveInvoiceVATMeta,readVATMeta,assertVATUnlocked,invoiceVATMeta} from '@
 import {invoiceVATCode} from '@/lib/vat-codes';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateFinance as authenticate, authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
-import { getDb, queryById, upsert, saveDb } from '@/lib/db';
+import { getDb, saveDb, tableColumns, upsert } from '@/lib/db';
+import { sqlRows } from '@/lib/marketing-server';
+import { checkedFiles, ProjectRecordError } from '@/lib/project-records';
 import { financePurchaseInvoicePrefix } from '@/lib/finance-purchase-posting';
+import { billable, overLimit, saveFinanceFiles, type Billable } from '@/lib/goods-receipt';
 import { round2 } from '@/lib/accounting';
 import {
   rows, str, newId, today, nowIso, postingLedgers,
@@ -48,8 +51,10 @@ export async function GET(req: NextRequest) {
     linesByInvoice.get(key)!.push(line);
   }
 
+  const files = tableColumns(db, 'finance_files').length ? sqlRows(db, 'SELECT id, recordId, name FROM finance_files') : [];
   return NextResponse.json(invoices.map(inv => ({
     ...inv,
+    files: files.filter(file => file.recordId === inv.id).map(file => ({ id: file.id, name: file.name })),
     lines: (linesByInvoice.get(str(inv.id)) || []).map(line=>invoiceVATMeta(db,'supplier_invoices',line as unknown as Record<string,unknown>)),
   })));
 }
@@ -86,16 +91,11 @@ export async function POST(req: NextRequest) {
     const reference = String(body.reference || '').trim();
     const purchaseId = (typeof body.purchaseRequestId === 'string' ? body.purchaseRequestId.trim() : '') ||
       (reference.startsWith(financePurchaseInvoicePrefix) ? reference.slice(financePurchaseInvoicePrefix.length).trim() : '');
+    let arrived: Billable | undefined;
     if (purchaseId) {
-      const purchase = queryById(db, 'purchase_requests', purchaseId);
-      const commitment = queryById(db, 'finance_purchase_postings', 'purchase:' + purchaseId);
-      const reference = financePurchaseInvoicePrefix + purchaseId;
-      const existingInvoice = rows<SupplierInvoiceRow>(db, 'supplier_invoices')
-        .some(invoice => invoice.reference === reference && invoice.status !== 'Cancelled');
-      if (!purchase || purchase.isDeleted || purchase.status !== 'Received' ||
-        commitment?.action !== 'Commitment' || commitment.actualInvoiceId || existingInvoice) {
-        return NextResponse.json({ error: 'Select a received purchase with an open commitment and no supplier invoice.' }, { status: 409 });
-      }
+      const found = billable(db, purchaseId);
+      if (typeof found === 'string') return NextResponse.json({ error: found }, { status: 409 });
+      arrived = found;
     } else if (reference && rows<SupplierInvoiceRow>(db, 'supplier_invoices').some(invoice =>
       invoice.supplierId === supplier.id && invoice.status !== 'Cancelled' &&
       str(invoice.reference).trim().toLowerCase() === reference.toLowerCase())) {
@@ -116,6 +116,7 @@ export async function POST(req: NextRequest) {
     if (!validDate(date) || !validDate(dueDate) || dueDate < date) {
       return NextResponse.json({ error: 'Enter a valid bill date and a due date on or after it.' }, { status: 400 });
     }
+    const files = body.files ? checkedFiles(body.files) : [];
     const id = newId('APINV');
     const now = nowIso();
     const input: LineInput[] = Array.isArray(body.lines) ? body.lines : [];
@@ -138,6 +139,8 @@ export async function POST(req: NextRequest) {
     }
     const subtotal = round2(lines.reduce((sum, line) => sum + line.net, 0));
     const vatAmount = round2(lines.reduce((sum, line) => sum + line.vat, 0));
+    const over = arrived && overLimit(arrived, subtotal);
+    if (over) return NextResponse.json({ error: over }, { status: 409 });
 
     const invoice = {
       id,
@@ -152,7 +155,7 @@ export async function POST(req: NextRequest) {
       totalAmount: round2(subtotal + vatAmount),
       paidAmount: 0,
       status: 'Draft',
-      reference: purchaseId ? financePurchaseInvoicePrefix + purchaseId : reference,
+      reference: arrived ? arrived.reference : reference,
       notes: String(body.notes || ''),
       createdBy: auth.user.username,
       createdAt: now,
@@ -177,12 +180,15 @@ export async function POST(req: NextRequest) {
       saveInvoiceVATMeta(db,'supplier_invoices',lineId,line as Record<string,unknown>,auth.username);
     }
 
+    saveFinanceFiles(db, files, id, auth.user.name || auth.username);
+
     db.run('COMMIT');
     transaction = undefined;
     saveDb();
     return NextResponse.json({ success: true, invoice }, { status: 201 });
-  } catch {
+  } catch (cause) {
     transaction?.run('ROLLBACK');
+    if (cause instanceof ProjectRecordError) return NextResponse.json({ error: cause.message }, { status: cause.status });
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   }
 }

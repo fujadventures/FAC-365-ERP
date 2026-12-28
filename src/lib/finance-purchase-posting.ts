@@ -38,3 +38,45 @@ export const purchaseTransitions: Partial<Record<PurchaseRequest['status'], Purc
 };
 
 export const financePurchaseInvoicePrefix = 'FINANCE-PURCHASE:';
+
+/* ── What arrived, and the bills for it ────────────────────────────────────
+   A bill for a part of an order has '#1', '#2' … after the purchase number. The
+   last bill has the number alone, so a purchase counts as paid only then. */
+
+type Row = Record<string, unknown>;
+const two = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+export const orderedOf = (purchase: Pick<PurchaseRequest, 'quantity'>) => Number(purchase.quantity) > 0 ? Number(purchase.quantity) : 1;
+export function arrivedOf(purchase: Pick<PurchaseRequest, 'quantity' | 'status' | 'receipts'>): number {
+  if (!purchase.receipts?.length) return purchase.status === 'Received' ? orderedOf(purchase) : 0;
+  return two(purchase.receipts.reduce((sum, receipt) => sum + Number(receipt.quantity || 0), 0));
+}
+/** The value of a number of pieces, at the price of the order. */
+export const valueOf = (purchase: Pick<PurchaseRequest, 'quantity' | 'totalCost'>, pieces: number) =>
+  two(Number(purchase.totalCost || 0) * Math.min(1, pieces / orderedOf(purchase)));
+
+/** 'PR-1#2' is the second part bill of PR-1. */
+export function billKey(key: string): { purchaseId: string; part: number } {
+  const match = /^(.+)#(\d+)$/.exec(key);
+  return match ? { purchaseId: match[1], part: Number(match[2]) } : { purchaseId: key, part: 0 };
+}
+export const billKeyOf = (reference: unknown) => {
+  const text = String(reference || '');
+  return text.startsWith(financePurchaseInvoicePrefix) ? text.slice(financePurchaseInvoicePrefix.length).trim() : '';
+};
+
+/** Purchases whose last bill and every part bill are paid: that last bill, with the total of all of them. */
+export function paidPurchases(invoices: Row[]): Map<string, Row> {
+  const bills = new Map<string, Row[]>();
+  for (const invoice of invoices) {
+    const key = billKeyOf(invoice.reference);
+    if (!key || invoice.status === 'Cancelled') continue;
+    const { purchaseId } = billKey(key);
+    bills.set(purchaseId, [...bills.get(purchaseId) || [], invoice]);
+  }
+  return new Map([...bills].flatMap(([id, list]): [string, Row][] => {
+    const last = list.find(invoice => billKeyOf(invoice.reference) === id);
+    return last && list.every(invoice => invoice.status === 'Paid')
+      ? [[id, { ...last, totalAmount: two(list.reduce((sum, invoice) => sum + Number(invoice.totalAmount || 0), 0)) }]] : [];
+  }));
+}

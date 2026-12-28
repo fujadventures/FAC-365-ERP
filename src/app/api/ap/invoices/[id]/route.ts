@@ -9,7 +9,8 @@ import { authenticateFinance as authenticate, authenticateFinanceCsrf as authent
 import { getDb, queryById, upsert, saveDb } from '@/lib/db';
 import { bumpDataStamp } from '@/app/api/sync/store';
 import { budgetCodec } from '@/lib/finance-datasets';
-import { canProcessPurchase, financePurchaseInvoicePrefix } from '@/lib/finance-purchase-posting';
+import { billKey, billKeyOf, canProcessPurchase } from '@/lib/finance-purchase-posting';
+import { openPartBills, partsPosted } from '@/lib/goods-receipt';
 import type { BudgetHistoryEntry, FinanceBudget } from '@/types';
 import { round2 } from '@/lib/accounting';
 import { dubaiDate } from '@/lib/department-kpis';
@@ -143,23 +144,27 @@ export async function POST(
     if (action === 'approve' && isFinancePostingLocked(db, str(invoice.date) || today())) {
       return NextResponse.json({ error: 'Posting date is in a locked fiscal period.' }, { status: 409 });
     }
-    const requestId = invoice.reference?.startsWith(financePurchaseInvoicePrefix)
-      ? invoice.reference.slice(financePurchaseInvoicePrefix.length) : '';
+    // A bill for a part of an order settles only that part of the reserved money.
+    const requestId = billKeyOf(invoice.reference);
+    const { purchaseId, part } = billKey(requestId);
     let budget: FinanceBudget | undefined;
     let commitment: BudgetHistoryEntry | undefined;
+    let settled: BudgetHistoryEntry | undefined;
     if (requestId && (action === 'approve' || action === 'cancel')) {
-      const posting = queryById(db, 'finance_purchase_postings', 'purchase:' + requestId);
-      if (action === 'cancel' && posting?.actualInvoiceId === id) {
+      const posting = queryById(db, 'finance_purchase_postings', 'purchase:' + purchaseId);
+      if (action === 'cancel' && queryById(db, 'finance_purchase_postings', 'purchase:' + requestId)?.actualInvoiceId === id) {
         return NextResponse.json({ error: 'This invoice posted a budget expense. Reverse the posting before cancelling the invoice.' }, { status: 409 });
       }
       if (action === 'approve') {
         if (!poster) {
           return NextResponse.json({ error: 'Only a Finance manager or administrator can post this linked invoice.' }, { status: 403 });
         }
-        const purchase = queryById(db, 'purchase_requests', requestId);
-        if (!purchase || purchase.isDeleted || purchase.status !== 'Received' || posting?.action !== 'Commitment' || posting.actualInvoiceId) {
+        const purchase = queryById(db, 'purchase_requests', purchaseId);
+        if (!purchase || purchase.isDeleted || !(purchase.status === 'Received' || (part && purchase.status === 'Ordered')) || posting?.action !== 'Commitment' || posting.actualInvoiceId) {
           return NextResponse.json({ error: 'The linked purchase must be received and have an open budget commitment.' }, { status: 409 });
         }
+        const waiting = part ? '' : openPartBills(db, purchaseId);
+        if (waiting) return NextResponse.json({ error: waiting }, { status: 409 });
         const rawBudget = queryById(db, 'finance_budgets', String(posting.budgetId));
         if (!rawBudget || rawBudget.isDeleted || invoice.currency !== 'AED') {
           return NextResponse.json({ error: 'The linked budget must exist and the supplier invoice must be in AED.' }, { status: 409 });
@@ -241,10 +246,12 @@ export async function POST(
       });
 
       if (budget && commitment) {
-        const reserved = Math.round(((budget.pendingAmount || 0) - commitment.amount) * 100) / 100;
+        const share = part ? Math.min(expenseTotal, commitment.amount) : commitment.amount;
+        const rest = round2(commitment.amount - share);
+        const reserved = Math.round(((budget.pendingAmount || 0) - share) * 100) / 100;
         const spent = Math.round((budget.usedAmount + expenseTotal) * 100) / 100;
         const available = Math.round((budget.totalAllocated - spent - reserved) * 100) / 100;
-        const eventHold = eventBudgetHold(db, budget.id, { requestId: commitment.requestId, amount: cents(expenseTotal) });
+        const eventHold = eventBudgetHold(db, budget.id, { requestId: commitment.requestId, amount: cents(partsPosted(db, purchaseId) + expenseTotal + rest) });
         if (reserved < 0 || available < eventHold || !Number.isFinite(expenseTotal) || expenseTotal <= 0) {
           return NextResponse.json({ error: 'The invoice exceeds available funds or the commitment needs reconciliation.' }, { status: 409 });
         }
@@ -252,11 +259,14 @@ export async function POST(
         budget.usedAmount = spent;
         budget.remainingAmount = available;
         budget.purchasePostingVersion = (budget.purchasePostingVersion || 0) + 1;
-        commitment.actualInvoiceId = id;
-        commitment.actualInvoiceNo = str(invoice.invoiceNo);
-        commitment.actualAmount = expenseTotal;
-        commitment.actualDate = str(invoice.date) || today();
-        commitment.actualBy = auth.user.name || auth.username;
+        // The part gets its own line in the ledger; the commitment keeps the rest.
+        settled = part ? { ...commitment, id: 'purchase:' + requestId, requestId, amount: share, description: `${commitment.description} (part ${part})` } : commitment;
+        if (part) commitment.amount = rest;
+        settled.actualInvoiceId = id;
+        settled.actualInvoiceNo = str(invoice.invoiceNo);
+        settled.actualAmount = expenseTotal;
+        settled.actualDate = str(invoice.date) || today();
+        settled.actualBy = auth.user.name || auth.username;
       }
 
       db.run('BEGIN');
@@ -265,7 +275,7 @@ export async function POST(
         const official = issueDocumentNumber(db, 'PI', invoice.date, 'purchase-invoice:' + id);
         invoice.invoiceNo = official;
         updates.invoiceNo = official;
-        if (commitment) commitment.actualInvoiceNo = official;
+        if (settled) settled.actualInvoiceNo = official;
       }
       const jeId = postJournalEntry(db, {
         date: str(invoice.date) || today(),
@@ -281,7 +291,8 @@ export async function POST(
       }
       if (budget && commitment && (
         !upsert(db, 'finance_budgets', budgetCodec.toRow(budget)) ||
-        !upsert(db, 'finance_purchase_postings', { ...commitment })
+        !upsert(db, 'finance_purchase_postings', { ...commitment }) ||
+        (settled && settled !== commitment && !upsert(db, 'finance_purchase_postings', { ...settled }))
       )) throw new Error('Could not settle the purchase commitment');
       newStatus = 'Approved';
     }

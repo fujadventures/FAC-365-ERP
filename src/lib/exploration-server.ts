@@ -7,7 +7,7 @@ import { pickApprover } from '@/lib/approval-engine';
 import { siteStage } from '@/lib/destination-rules';
 import { alarmLevel, budgetLines, FINANCE, HEAD, isManagerTitle, lateBy, listOf, MAIN, nextDue, num, RISK, text } from '@/lib/exploration-rules';
 import { budgetCodec } from '@/lib/finance-datasets';
-import { financePurchaseInvoicePrefix } from '@/lib/finance-purchase-posting';
+import { paidPurchases } from '@/lib/finance-purchase-posting';
 import { approvedLeave } from '@/lib/leave-days';
 import { dubaiToday, fileResponse, financeSeat, parseData, sqlRows, tableRows } from '@/lib/marketing-server';
 import { addNotification } from '@/lib/notification-store';
@@ -146,10 +146,10 @@ const hasLevel = (value: unknown) => !!text(value) && value !== 'None';
 /** Equipment requests with the stage Finance has taken their purchase to. */
 export function equipmentRows(db: SqlJsDatabase): Row[] {
   const purchases = queryAll(db, 'purchase_requests');
-  const invoices = queryAll(db, 'supplier_invoices').filter(row => row.status === 'Paid');
+  const paid = paidPurchases(queryAll(db, 'supplier_invoices'));
   return expRecords(db, 'equipment').map((row): Row => {
     if (!row.purchaseId) return row;
-    const invoice = invoices.find(item => text(item.reference) === financePurchaseInvoicePrefix + text(row.purchaseId));
+    const invoice = paid.get(text(row.purchaseId));
     const at = text(purchases.find(item => item.id === row.purchaseId)?.status);
     return { ...row, finance: invoice ? 'Paid' : ['Ordered', 'Received'].includes(at) ? 'LPO issued' : at === 'Rejected' ? 'Rejected by Finance' : 'With Finance', ...(invoice ? { paidAmount: num(invoice.totalAmount) || num(row.amount) } : {}) };
   });

@@ -11,7 +11,7 @@ vi.mock('@/lib/db', async load => ({ ...await load<typeof import('@/lib/db')>(),
 import { getDb, upsert } from '@/lib/db';
 import { alertText, dailyFindings, readiness, sendFindings, ticketNotice, watchFindings, type Finding } from '@/lib/dept-alerts';
 import type { Account } from '@/lib/exploration-server';
-import { ensureLifecycle } from '@/lib/hr-lifecycle';
+import { ensureLifecycle, exitChecklist } from '@/lib/hr-lifecycle';
 import { listNotifications } from '@/lib/notification-store';
 import { alertSource } from '@/lib/workspace-rules';
 
@@ -291,6 +291,21 @@ describe('Somebody who leaves', () => {
     resign({ managerApproval: JSON.stringify({ by: 'Mia Head', date: '2031-06-09' }) });
     for (const kind of ['IT', 'Assets', 'Documents']) put('hr_lifecycle_reviews', { id: kind, empId: 'E5', requestId: 'R1', kind: `Resignation ${kind}`, decision: 'Cleared' });
     expect(leaving()).toEqual({ 'leaver:R1:Finance:late': ['fin.head', 'hr.head'] });
+  });
+  it('shows HR the four parts, what is done, and how long the others wait', () => {
+    db.run("DELETE FROM employees WHERE id = 'E5'");
+    put('employees', { id: 'E5', name: 'Max One', dept: 'Marketing', status: 'Active' });
+    put('assets', { id: 'HELD', name: 'Radio', status: 'Active', assignedEmp: 'E5', custodian: 'Max One' });
+    resign({ status: 'Pending' });
+    expect(exitChecklist(db, today)).toEqual([]);
+    resign({ managerApproval: JSON.stringify({ by: 'Mia Head', date: '2031-06-08' }) });
+    put('hr_lifecycle_reviews', { id: 'D', empId: 'E5', requestId: 'R1', kind: 'Resignation Documents', decision: 'Cleared' });
+    expect(exitChecklist(db, today)).toEqual([{ id: 'R1', name: 'Max One', dept: 'Marketing', parts: [
+      { part: 'Documents', done: true, days: 8, late: false, held: 0 }, { part: 'IT', done: false, days: 8, late: true, held: 0 },
+      { part: 'Assets', done: false, days: 8, late: true, held: 1 }, { part: 'Finance', done: false, days: 8, late: true, held: 0 }] }]);
+    resign({ status: 'Completed' });
+    expect(exitChecklist(db, today)).toEqual([]);
+    db.run("DELETE FROM assets WHERE id = 'HELD'"); db.run("DELETE FROM employees WHERE id = 'E5'");
   });
   it('tells IT about an ERP account that is still open for somebody who left', () => {
     put('employees', { id: 'E5', name: 'Max One', dept: 'Marketing', status: 'Resigned' });

@@ -1,6 +1,7 @@
 import type {Database} from 'sql.js';
 import {queryAll,queryById,upsert} from '@/lib/db';
 import {assetsHeldBy,returnBlock} from '@/lib/asset-holders';
+import {daysBetween} from '@/lib/finance-dashboard';
 export function ensureLifecycle(db:Database){db.run('CREATE TABLE IF NOT EXISTS hr_lifecycle_reviews(id TEXT PRIMARY KEY,empId TEXT,requestId TEXT,kind TEXT,decision TEXT,documentId TEXT,notes TEXT,nextReview TEXT,reviewedBy TEXT,reviewedAt TEXT,version INTEGER)')}
 export function lifecycleRows(db:Database){ensureLifecycle(db);return queryAll(db,'hr_lifecycle_reviews')}
 export function saveLifecycle(db:Database,data:Record<string,unknown>,actor:string){
@@ -26,4 +27,27 @@ export function resignationReady(db:Database,requestId:string){
  const rows=lifecycleRows(db).filter(r=>r.requestId===requestId&&r.empId===emp.id);
  if(assetsHeldBy(db,String(emp.id)).length)return false;
  return ['Resignation Documents','Resignation IT','Resignation Assets','Resignation Finance'].every(kind=>rows.some(r=>{const doc=queryById(db,'employee_documents',String(r.documentId));return r.kind===kind&&['Cleared','Not Applicable'].includes(String(r.decision))&&doc?.empId===emp.id&&!['Deleted','Archived','Rejected'].includes(String(doc?.status));}));
+}
+
+/** The day the manager approved a resignation, or the day it was sent. */
+export function leavingSince(request:Record<string,unknown>):string{
+ const day=(value:unknown)=>/^\d{4}-\d{2}-\d{2}/.test(String(value||''))?String(value).slice(0,10):'';
+ let approved='';try{approved=day(JSON.parse(String(request.managerApproval||'{}'))?.date);}catch{/* the day it was sent still counts */}
+ return approved||day(request.submittedDate);
+}
+/** Days a part of a resignation may stay open before it is late. */
+export const LEAVER_DAYS=7;
+export const EXIT_PARTS=['Documents','IT','Assets','Finance'] as const;
+export interface ExitPart{part:typeof EXIT_PARTS[number];done:boolean;days:number;late:boolean;held:number}
+export interface ExitCheck{id:string;name:string;dept:string;parts:ExitPart[]}
+/** Everybody whose resignation the manager approved, with the four parts HR clears before it can be completed. */
+export function exitChecklist(db:Database,today:string):ExitCheck[]{
+ const reviews=lifecycleRows(db),employees=queryAll(db,'employees');
+ return queryAll(db,'hr_service_requests').filter(r=>r.type==='Resignation'&&!Number(r.isDeleted||0)&&['Manager Approved','HR Processing'].includes(String(r.status))).map(r=>{
+  const emp=employees.find(e=>e.id===r.empId),since=leavingSince(r),days=since?Math.max(0,daysBetween(since,today)||0):0;
+  return {id:String(r.id),name:String(emp?.name||r.empName||''),dept:String(emp?.dept||r.dept||''),parts:EXIT_PARTS.map(part=>{
+   const done=reviews.some(row=>row.requestId===r.id&&row.kind==='Resignation '+part&&['Cleared','Not Applicable'].includes(String(row.decision)));
+   return {part,done,days,late:!done&&days>=LEAVER_DAYS,held:part==='Assets'&&!done?assetsHeldBy(db,String(r.empId)).length:0};
+  })};
+ });
 }

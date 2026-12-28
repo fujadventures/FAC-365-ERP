@@ -62,6 +62,9 @@ async function settle(work: unknown): Promise<SaveResult> {
   }
 }
 
+/** A long form is scrolled: bring the reason it was not saved into view. */
+const showError = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'nearest' });
+
 /** Files travel as JSON [{ name, size, data }]; anything over the limit is left out and named in `tooBig`. */
 async function readFiles(input: HTMLInputElement, maxMb = 10) {
   const picked = Array.from(input.files ?? []);
@@ -1045,7 +1048,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               ))}
               {form?.hint ? form.hint(values) : null}
               {!editing && form?.flowNote ? <p className="fnote"><Icon name="history" size={15} />After you submit: {form.flowNote}</p> : null}
-              {saveError ? <p className="rnote cr" role="alert"><Icon name="alert" /><span>{saveError}</span></p> : null}
+              {saveError ? <p className="rnote cr" role="alert" ref={showError}><Icon name="alert" /><span>{saveError}</span></p> : null}
             </div>
             <footer>
               <button type="button" className="btn btn-secondary" onClick={() => setFormOpen(false)}>Cancel</button>
@@ -1091,7 +1094,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                   );
                 })}
               </div>
-              {saveError ? <p className="rnote cr" role="alert"><Icon name="alert" /><span>{saveError}</span></p> : null}
+              {saveError ? <p className="rnote cr" role="alert" ref={showError}><Icon name="alert" /><span>{saveError}</span></p> : null}
             </div>
             <footer>
               <button type="button" className="btn btn-secondary" onClick={() => setAsking(null)}>Cancel</button>

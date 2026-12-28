@@ -801,6 +801,15 @@ export interface PurchaseRequest {
   attachments: PurchaseAttachment[];
   notes: string;
   files?: { name: string; size: number; type: string }[];
+  /** Each delivery, oldest first. Without any, a Received purchase arrived in full (before Dec 2026). */
+  receipts?: GoodsReceipt[];
+}
+
+export interface GoodsReceipt {
+  id: string; quantity: number; date: string; note: string; by: string; at: string;
+  files: { id: string; name: string }[];
+  /** How many asset drafts were opened from it. */
+  assets: number;
 }
 
 export type GoalStatus = 'Not Started' | 'In Progress' | 'Completed' | 'On Hold';

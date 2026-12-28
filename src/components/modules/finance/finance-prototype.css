@@ -262,3 +262,38 @@ body.dark #content .fip .fip-pane table tbody tr { background: transparent !impo
 /* the header bar's colour comes from an inline <tr> background */
 body.dark #content .fip .fip-pane table thead tr { background: #282212 !important; }
 body.dark #content .fip .fip-pane table thead th { background: transparent !important; }
+
+/* Record what arrived (goods receipt) */
+.fip-rcv { --r-ocean: var(--ocean-blue, #005172); --r-sun: #A85622; --r-ink: #27251F; --r-mute: #5A5750; --r-line: #D9D5C9; padding: 16px; color: var(--r-ink); }
+.fip-rcv *, .fip-rcv *::before { box-sizing: border-box; }
+.fip-rcv .fip-rcv-box { width: min(720px, 100%); max-height: 92vh; overflow-y: auto; background: #fff; border-radius: 22px; padding: 26px 28px; box-shadow: 0 24px 60px rgba(39, 37, 31, .28); text-align: start; }
+.fip-rcv h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; color: var(--r-ink); }
+.fip-rcv .fip-rcv-sub { margin: 0 0 18px; font-size: 13px; color: var(--r-mute); }
+.fip-rcv .fip-rcv-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.fip-rcv .fip-rcv-sum > div { padding: 12px 14px; border-radius: 14px; background: #F6F4EE; font-size: 12px; color: var(--r-mute); }
+.fip-rcv .fip-rcv-sum b { display: block; margin-top: 4px; font-size: 22px; color: var(--r-ink); }
+.fip-rcv .fip-rcv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.fip-rcv .fip-rcv-grid label { display: block; min-width: 0; font-size: 13px; font-weight: 700; }
+.fip-rcv .fip-rcv-grid :is(input:not([type=file]), .fip-rcv-file) { display: flex; align-items: center; width: 100%; height: 44px !important; margin-top: 6px; padding: 0 14px; border: 1px solid var(--r-line) !important; border-radius: 12px !important; background: #fff !important; color: var(--r-ink); font-size: 14px; font-weight: 400; font-family: inherit; }
+.fip-rcv .fip-rcv-grid :is(input:not([type=file]):focus, .fip-rcv-file:focus-within) { outline: none; border-color: var(--r-ocean) !important; box-shadow: 0 0 0 3px rgba(0, 81, 114, .14); }
+.fip-rcv .fip-rcv-file { position: relative; cursor: pointer; }
+.fip-rcv .fip-rcv-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.fip-rcv .fip-rcv-file > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--r-mute); }
+.fip-rcv .fip-rcv-tick { position: relative; display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; padding: 13px 15px; border-radius: 14px; background: #E8F1F5; font-size: 13px; line-height: 1.5; cursor: pointer; }
+.fip-rcv .fip-rcv-tick + .fip-rcv-tick { margin-top: 10px; background: #F6F4EE; }
+.fip-rcv .fip-rcv-tick input { position: absolute; opacity: 0; width: 20px; height: 20px; }
+.fip-rcv .fip-rcv-tick i { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border: 2px solid var(--r-ocean); border-radius: 6px; background: #fff; color: #fff; }
+.fip-rcv .fip-rcv-tick input:checked + i { background: var(--r-ocean); }
+.fip-rcv .fip-rcv-tick input:focus-visible + i { outline: 2px solid var(--r-ocean); outline-offset: 2px; }
+.fip-rcv .fip-rcv-tick b { display: block; font-size: 14px; }
+.fip-rcv :is(.fip-rcv-news, .fip-rcv-bad) { margin: 12px 0 0; padding: 11px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; background: #F6EAE2; color: #8a4519; }
+.fip-rcv .fip-rcv-bad { background: #F5E4E2; color: #8E2A22; font-weight: 700; }
+.fip-rcv .fip-rcv-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.fip-rcv .fip-rcv-foot button { height: 44px; padding: 0 22px; border: 1px solid var(--r-line); border-radius: 22px; background: #fff; color: var(--r-ink); font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; }
+.fip-rcv .fip-rcv-foot button.main { border-color: var(--r-sun); background: var(--r-sun); color: #fff; }
+.fip-rcv .fip-rcv-foot button:focus-visible { outline: 2px solid var(--r-ocean); outline-offset: 2px; }
+.fip-rcv .fip-rcv-foot button:disabled { opacity: .6; cursor: default; }
+@media (max-width: 600px) {
+  .fip-rcv .fip-rcv-box { padding: 20px 16px; }
+  .fip-rcv .fip-rcv-grid { grid-template-columns: minmax(0, 1fr); }
+}

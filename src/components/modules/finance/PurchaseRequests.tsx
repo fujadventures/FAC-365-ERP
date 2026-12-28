@@ -7,11 +7,11 @@ import '@/components/modules/finance/finance-prototype.css';
 
 const money = (value: number) => 'AED ' + Math.round(value).toLocaleString('en-GB');
 
-const STATUSES = ['Draft', 'Pending manager approval', 'Approved', 'Ordered', 'Received', 'Rejected'] as const;
+const STATUSES = ['Draft', 'Pending Manager Approval', 'Approved', 'Ordered', 'Received', 'Rejected'] as const;
 
 const TONE: Record<string, { bg: string; fg: string }> = {
   Draft: { bg: '#EEEDE6', fg: '#5A5750' },
-  'Pending manager approval': { bg: 'rgba(168,86,34,.13)', fg: '#8a4519' },
+  'Pending Manager Approval': { bg: 'rgba(168,86,34,.13)', fg: '#8a4519' },
   Approved: { bg: 'rgba(75,71,26,.12)', fg: '#3c3625' },
   Ordered: { bg: 'rgba(0,81,114,.10)', fg: '#005172' },
   Received: { bg: 'rgba(0,81,114,.10)', fg: '#005172' },
@@ -21,6 +21,7 @@ const TONE: Record<string, { bg: string; fg: string }> = {
 export type PurchaseRow = {
   id?: string;
   item?: string;
+  itemName?: string;
   name?: string;
   reference?: string;
   facRef?: string;
@@ -61,7 +62,7 @@ export default function PurchaseRequests({ rows, year, canCreate, onCreate, onOp
     return rows.filter(row => {
       if (status && (row.status || '') !== status) return false;
       if (!needle) return true;
-      return `${row.item ?? row.name ?? ''} ${row.reference ?? row.facRef ?? ''} ${row.department} ${row.requestedBy ?? row.requestedByName ?? ''}`
+      return `${row.itemName ?? row.item ?? row.name ?? ''} ${row.reference ?? row.facRef ?? row.id ?? ''} ${row.department} ${row.requestedBy ?? row.requestedByName ?? ''}`
         .toLowerCase().includes(needle);
     });
   }, [rows, status, query]);
@@ -69,7 +70,7 @@ export default function PurchaseRequests({ rows, year, canCreate, onCreate, onOp
   const cards = [
     { label: 'Total', value: counts.total, foot: 'Records on this page', icon: <Layers size={16} />, tone: 'in' },
     { label: 'Draft', value: counts.Draft, foot: 'In this list', icon: <FileText size={16} />, tone: 'ok' },
-    { label: 'Pending manager approval', value: counts['Pending manager approval'], foot: 'Need action', icon: <Clock size={16} />, tone: 'at' },
+    { label: 'Pending manager approval', value: counts['Pending Manager Approval'], foot: 'Need action', icon: <Clock size={16} />, tone: 'at' },
     { label: 'Approved', value: counts.Approved, foot: 'In this list', icon: <Check size={16} />, tone: 'ok' },
     { label: 'Ordered', value: counts.Ordered, foot: 'In this list', icon: <Package size={16} />, tone: 'in' },
     { label: 'Received', value: counts.Received, foot: 'In this list', icon: <Package size={16} />, tone: 'ok' },
@@ -161,9 +162,9 @@ export default function PurchaseRequests({ rows, year, canCreate, onCreate, onOp
               {visible.map(row => {
                 const tone = TONE[row.status || ''] ?? TONE.Draft;
                 return (
-                  <tr key={row.id ?? (row.reference ?? row.item)} onClick={() => onOpenRow?.(row)} style={{ cursor: onOpenRow ? 'pointer' : undefined }}>
-                    <td>{row.item ?? row.name ?? '—'}</td>
-                    <td>{row.reference ?? row.facRef ?? '—'}</td>
+                  <tr key={row.id ?? row.reference ?? row.itemName} onClick={() => onOpenRow?.(row)} style={{ cursor: onOpenRow ? 'pointer' : undefined }}>
+                    <td>{row.itemName ?? row.item ?? row.name ?? '—'}</td>
+                    <td>{row.reference ?? row.facRef ?? row.id ?? '—'}</td>
                     <td>{row.department}</td>
                     <td>{row.requestedBy ?? row.requestedByName ?? '—'}</td>
                     <td className="r">{row.quantity ?? '—'}</td>

@@ -8,7 +8,7 @@ import { isWorkingDay, policyFromSettings, type AttendancePolicy } from '@/lib/a
 import { liveSites } from '@/lib/destination-server';
 import { accountList, nextNumberIn, type Account } from '@/lib/exploration-server';
 import { budgetCodec } from '@/lib/finance-datasets';
-import { financePurchaseInvoicePrefix } from '@/lib/finance-purchase-posting';
+import { paidPurchases } from '@/lib/finance-purchase-posting';
 import { dubaiToday, fileResponse, financeSeat, parseData, records as marketingRecords, sqlRows, tableRows } from '@/lib/marketing-server';
 import { addNotification } from '@/lib/notification-store';
 import { trainingSettings } from '@/lib/training-server';
@@ -109,9 +109,9 @@ export function invoiceRows(db: SqlJsDatabase): Row[] {
 /** Purchases with the stage Finance has taken them to. */
 export function purchaseRows(db: SqlJsDatabase): Row[] {
   const purchases = queryAll(db, 'purchase_requests');
-  const paid = queryAll(db, 'supplier_invoices').filter(row => row.status === 'Paid');
+  const paid = paidPurchases(queryAll(db, 'supplier_invoices'));
   return svcRecords(db, 'purchase').map((row): Row => {
-    const invoice = paid.find(item => text(item.reference) === financePurchaseInvoicePrefix + text(row.purchaseId));
+    const invoice = paid.get(text(row.purchaseId));
     const at = text(purchases.find(item => item.id === row.purchaseId)?.status);
     return { ...row, finance: invoice ? 'Paid' : ['Ordered', 'Received'].includes(at) ? 'LPO issued' : at === 'Rejected' ? 'Rejected by Finance' : 'With Finance', ...(invoice ? { paidAmount: num(invoice.totalAmount) || num(row.amount) } : {}) };
   });
