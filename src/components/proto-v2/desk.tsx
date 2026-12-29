@@ -38,6 +38,14 @@ export const inside = (href: string) => (e: MouseEvent) => {
   navigateTo(href);
 };
 
+/** On a narrow screen the bar scrolls sideways: the open tab is always in sight. */
+const showTab = (tab: HTMLElement | null) => {
+  const bar = tab?.parentElement;
+  if (!tab || !bar || bar.scrollWidth <= bar.clientWidth) return;
+  const a = tab.getBoundingClientRect(), b = bar.getBoundingClientRect();
+  if (a.left < b.left || a.right > b.right) bar.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
+};
+
 export function DeskHead({ desk, extra }: { desk: DeskSetup; extra?: ReactNode }) {
   return (
     <>
@@ -54,7 +62,7 @@ export function DeskHead({ desk, extra }: { desk: DeskSetup; extra?: ReactNode }
       </section>
       <nav className="pn dk-bar" aria-label={desk.title}>
         {desk.tabs.map(t => (
-          <a key={t.id} href={t.href} aria-current={t.id === desk.active ? 'page' : undefined} onClick={inside(t.href)}>
+          <a key={t.id} ref={t.id === desk.active ? showTab : undefined} href={t.href} aria-current={t.id === desk.active ? 'page' : undefined} onClick={inside(t.href)}>
             <Icon name={t.icon} size={17} />{t.label}{t.count === undefined ? null : <b>{t.count}</b>}
           </a>
         ))}

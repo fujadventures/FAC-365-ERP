@@ -15,6 +15,8 @@ import AdminCalendarV2 from '@/components/modules/administration/AdminCalendarV2
 import AdminRecordsV2 from '@/components/modules/administration/AdminRecordsV2';
 
 const user = { name: 'Halima', username: 'halima', role: 'Manager', dept: 'Administration' };
+/** Every letter is decided and signed by the General Manager. */
+const head = { name: 'Omar', username: 'omar.z', role: 'Manager', dept: 'Management' };
 const staff = { name: 'Rashid', username: 'rashid.s', role: 'Employee', dept: 'Administration' };
 
 const letter = (over: Partial<AdvancedLetter>): AdvancedLetter => ({
@@ -83,10 +85,10 @@ describe('Administration · FAC Official Letters (approved layout)', () => {
     expect(screen.queryByText('General letter')).toBeNull();
   });
 
-  it('a manager signs an approved FAC letter and a signature is stored', () => {
+  it('the General Manager signs an approved FAC letter and a signature is stored', () => {
     const setLetters = vi.fn();
     render(<AdminFacLettersV2 letters={[letter({ id: 'F1', direction: 'Outgoing', subject: 'Salary certificate', tags: ['FAC'], status: 'Approved', signatures: [] })]}
-      setLetters={setLetters} currentUser={user} isManager isAdmin={false} onNew={vi.fn()} onEdit={vi.fn()} />);
+      setLetters={setLetters} currentUser={head} isManager isAdmin={false} onNew={vi.fn()} onEdit={vi.fn()} />);
     fireEvent.click(screen.getByText('Salary certificate'));
     fireEvent.click(screen.getByRole('button', { name: 'Sign' }));
     const next = action(setLetters, letter({ id: 'F1' }));
@@ -115,10 +117,10 @@ describe('Administration · Pending Approvals (approved layout)', () => {
     expect(screen.getAllByText('Trade licence 2026').some(el => el.closest('tr'))).toBe(true);
   });
 
-  it('a manager approves a waiting letter and the status is written', () => {
+  it('the General Manager approves a waiting letter and the status is written', () => {
     const setLetters = vi.fn();
     render(<AdminApprovalsV2 letters={[pending]} setLetters={setLetters} documents={[]} setDocuments={vi.fn()}
-      currentUser={user} isManager isAdmin={false} onOpenLetter={vi.fn()} onOpenDocument={vi.fn()} />);
+      currentUser={head} isManager isAdmin={false} onOpenLetter={vi.fn()} onOpenDocument={vi.fn()} />);
     fireEvent.click(screen.getByText('Letter for review'));
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     const next = action(setLetters, pending);

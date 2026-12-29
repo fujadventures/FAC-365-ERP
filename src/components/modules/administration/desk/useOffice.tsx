@@ -20,6 +20,8 @@ interface Snapshot {
   library: { id: string; name: string; folder: string; version: number; day: string; file: boolean }[];
 }
 const NONE = { directive: [], paper: [], committee: [], room: [], booking: [], visit: [], trip: [], gift: [], contract: [], contact: [], disposal: [], rule: [], search: [], template: [], auto: [] } as Record<OfficeKind, OfficeRow[]>;
+// A title, not a common word: it keeps its capitals from the first picture on.
+keepNames(['General Manager']);
 const EMPTY: Snapshot = { me: { username: '', name: '', role: '', dept: '' }, today: todayIso(), office: false, head: false, records: NONE, reads: [], files: [], people: [], away: [], series: [], auto: [], slots: [], signer: null, library: [] };
 
 function useSnapshot() {
@@ -33,7 +35,7 @@ function useSnapshot() {
     try {
       const next = await apiJson<Partial<Snapshot>>('/api/office');
       if (mine !== turn.current) return;
-      keepNames([...(next.people ?? []).map(p => p.name), ...(next.records?.contact ?? []).flatMap(c => [text(c.org), text(c.name)]), 'General Manager']);
+      keepNames([...(next.people ?? []).map(p => p.name), ...(next.records?.contact ?? []).flatMap(c => [text(c.org), text(c.name)])]);
       setData({ ...EMPTY, ...next, records: { ...NONE, ...next.records } });
       setError('');
     } catch (cause) { if (mine === turn.current) setError(cause instanceof Error ? cause.message : 'Could not load this page.'); } finally { if (mine === turn.current) setLoading(false); }

@@ -183,12 +183,14 @@ export function TodayTab() {
   const words = letters.filter(l => !l.archivedAt && work.needsWord(l)), told = mayInstruct(currentUser) ? words : [];
   const held = letters.filter(l => !l.archivedAt && work.mine(l) && !work.decides(l) && !told.includes(l));
   const directives = office.records.directive.filter(directiveOpen), late = directives.filter(d => directiveFace(d, today) === 'Late');
-  const asked = office.records.directive.filter(d => isMe(office.me, d.asker) && text(d.status) !== 'Cancelled'), closed = asked.filter(d => directiveFace(d, today) === 'Closed');
+  const asked = office.records.directive.filter(d => isMe(office.me, d.asker) && text(d.status) !== 'Cancelled');
+  /* Somebody who gave none sees the ones given to them. */
+  const given = asked.length ? asked : office.records.directive.filter(d => worksOnDirective(d, office.me) && text(d.status) !== 'Cancelled'), over = given.filter(d => directiveFace(d, today) === 'Closed');
   const followed = directives.filter(d => isMe(office.me, d.asker) || worksOnDirective(d, office.me));
   const acts = actions.filter(a => !['Completed', 'Cancelled'].includes(a.status) && isMe(currentUser, a.assignee));
   const day = diary.filter(i => i.date === today && i.from !== null), meets = day.filter(i => i.kind === 'Meeting'), visits = day.filter(i => i.kind === 'Visitor');
   const instruct = (l: AdvancedLetter) => setAsk({ title: 'What must be done', note: `${l.senderName || '—'}: ${l.subject}`, submit: 'Send', fields: [{ name: 'kind', label: 'Instruction', kind: 'select', required: true, options: INSTRUCTIONS }, { name: 'assign', label: 'Person who answers', kind: 'select', options: office.names }, { name: 'due', label: 'Answer by', kind: 'date', value: l.dueDate?.slice(0, 10) }, { name: 'note', label: 'In your words', kind: 'textarea' }], run: async v => { const r = await work.instruct(l, v) as Answer; if (!r.error) say(r); return r; } });
-  const direct = () => setAsk({ title: 'Give a directive', submit: 'Send', note: 'The ERP follows it and reminds the person.', fields: directiveSections(office).flatMap(s => s.fields).filter(f => ['title', 'owner', 'due', 'note', 'priority'].includes(f.name)).map(f => ({ name: f.name, label: f.label, kind: f.kind as 'text' | 'select' | 'date' | 'textarea' | undefined, options: f.options as string[] | undefined, required: f.required })), run: async v => { const r = await addDirective(office, v); if (!r.error) say(r); return r; } });
+  const direct = () => setAsk({ title: 'Give a directive', submit: 'Send', note: 'The ERP follows it and reminds the person.', fields: directiveSections(office).flatMap(s => s.fields).filter(f => ['asker', 'title', 'owner', 'due', 'note', 'priority'].includes(f.name)).map(f => ({ name: f.name, label: f.label, kind: f.kind as 'text' | 'select' | 'date' | 'textarea' | undefined, options: f.options as string[] | undefined, required: f.required })), run: async v => { const r = await addDirective(office, v); if (!r.error) say(r); return r; } });
 
   const jobs: Job[] = [
     ...mine.map((i): Job => ({ id: i.id, code: shortCode(i.code), title: i.title, type: signing.includes(i) ? 'Sign' : 'Decide', from: i.from, dept: i.dept, due: i.due, since: i.since, status: i.state, tone: STATE_TONE[i.state], open: () => (i.kind === 'Letter' ? i.open() : go('approvals')) })),
@@ -200,12 +202,18 @@ export function TodayTab() {
   ].sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
 
   const next = [...signing].sort((a, b) => (a.due || '9').localeCompare(b.due || '9'))[0], away = office.away.filter(a => !a.cover);
+  const now0 = jobs.find(j => j.due > today && ['My work', 'Follow up'].includes(j.type));
+  const behind = jobs.find(j => j.due && j.due < today && ['My work', 'Follow up'].includes(j.type) && !late.some(d => 'dir:' + d.id === j.id));
+  const unread = office.records.paper.filter(r => paperFace(r, today) === 'In force' && isFor(r.audience, office.me) && !office.reads.some(x => x.recordId === r.id && x.username === office.me.username));
   const brief: { key: string; head: string; line: string; run: () => void; tone: Tone; icon: IconName }[] = [
     ...(next ? [{ key: 'sign', head: 'Sign first', line: `${next.title}. ${next.due ? dueText(next.due, today) : `Waiting ${spell(hoursSince(next.since))}`}`, run: next.open, tone: 'at' as Tone, icon: 'edit' as IconName }] : []),
     ...(visits[0] ?? meets[0] ? [{ key: 'ready', head: 'Be ready', line: `${(visits[0] ?? meets[0]).title} at ${timeText((visits[0] ?? meets[0]).from!)}${(visits[0] ?? meets[0]).place ? `, ${(visits[0] ?? meets[0]).place}` : ''}`, run: (visits[0] ?? meets[0]).run, tone: 'in' as Tone, icon: 'cal' as IconName }] : []),
     ...(late[0] ? [{ key: 'late', head: 'Watch', line: `${office.nameOf(late[0].owner)} is late with ${text(late[0].title)}. ${dueText(late[0].due, today)}`, run: () => openIn('directives', late[0].id), tone: 'cr' as Tone, icon: 'alert' as IconName }] : []),
+    ...(behind ? [{ key: 'behind', head: 'Finish first', line: `${behind.title}. ${dueText(behind.due, today)}`, run: behind.open, tone: 'cr' as Tone, icon: 'flag' as IconName }] : []),
     ...(told[0] ? [{ key: 'word', head: 'Give a word', line: `${count(told.length, 'new letter')} without an instruction. The first is from ${told[0].senderName || '—'}`, run: () => openIn('incoming', told[0].id), tone: 'in' as Tone, icon: 'inbox' as IconName }] : []),
     ...(away[0] ? [{ key: 'away', head: 'Choose a cover', line: `${away[0].name} is away until ${short(away[0].until)} and nobody decides for them`, run: openOutOfOffice, tone: 'at' as Tone, icon: 'users' as IconName }] : []),
+    ...(unread[0] ? [{ key: 'read', head: 'Read this', line: `${text(unread[0].title)}${unread.length > 1 ? ` and ${unread.length - 1} more` : ''}`, run: () => openIn(text(unread[0].type) === 'Circular' ? 'circulars' : 'decisions', unread[0].id), tone: 'in' as Tone, icon: 'mega' as IconName }] : []),
+    ...(now0 ? [{ key: 'next', head: 'Next for you', line: `${now0.title}. ${dueText(now0.due, today)}`, run: now0.open, tone: 'ok' as Tone, icon: 'clock' as IconName }] : []),
   ];
   const now: { key: string; icon: IconName; tone: Tone; kind: string; title: string; text: string; pill: string; pillTone: Tone; label: string; act: () => void; open: () => void }[] = [
     ...mine.map(i => ({ key: i.id, icon: ICON[i.kind], tone: (i.due && i.due <= today ? 'cr' : 'at') as Tone, kind: signing.includes(i) ? 'Sign' : 'Approve', title: i.title, text: `${i.amount ? aed(i.amount) : i.from}${i.due ? ` · ${dueText(i.due, today)}` : ''}`, pill: i.warning || 'No problem found', pillTone: (i.warning ? 'cr' : 'ok') as Tone, label: signing.includes(i) ? 'Sign' : 'Approve', act: () => setAsk({ title: `${yesWord(i)}: ${i.title}`, note: i.warning ? `Look first: ${i.warning}.` : `${i.code} · ${i.from}`, submit: yesWord(i), fields: [], run: async () => { const r = await settle(i.yes!, '', 'Approved'); if (!r.error) say(r); return r; } }), open: i.open })),
@@ -246,8 +254,8 @@ export function TodayTab() {
   );
   const aside = (
     <div className="dk-g">
-      <Card icon="flag" title="My directives" sub="What I asked for" span="s5" side={<button type="button" className="btn btn-secondary btn-xs" onClick={() => go('my-directives')}>All</button>}>
-        <div className="dk-r" style={{ flexWrap: 'nowrap', gap: 14 }}><Ring big share={percent(closed.length, asked.length) ?? 0}>{asked.length ? `${percent(closed.length, asked.length)}%` : '—'}</Ring><div><b>{closed.length} of {asked.length} finished</b><br /><small>{asked.filter(d => directiveFace(d, today) === 'Late').length} late</small></div></div>
+      <Card icon="flag" title="My directives" sub={asked.length ? 'What I asked for' : 'Asked from me'} span="s5" side={<button type="button" className="btn btn-secondary btn-xs" onClick={() => go('my-directives')}>All</button>}>
+        <div className="dk-r" style={{ flexWrap: 'nowrap', gap: 14 }}><Ring big share={percent(over.length, given.length) ?? 0}>{given.length ? `${percent(over.length, given.length)}%` : '—'}</Ring><div><b>{over.length} of {given.length} finished</b><br /><small>{given.filter(d => directiveFace(d, today) === 'Late').length} late</small></div></div>
         {followed.length ? <Lines items={[...followed].sort((a, b) => text(a.due).localeCompare(text(b.due))).slice(0, 3).map(d => ({ key: d.id, mark: initials(office.nameOf(d.owner)), title: text(d.title), text: `${office.nameOf(d.owner)} · ${num(d.progress)}%`, pill: dueText(d.due, today), pillTone: dueTone(d.due, today), run: () => openIn('my-directives', d.id) }))} /> : <Nothing icon="flag" title="No open directive" text="Give one with a person and a date. The ERP follows it for you." action="Give a directive" run={direct} />}
       </Card>
       <Card icon="history" title="Last on my desk" sub="The newest steps on letters and directives" span="s7">{(() => { const lines = [...letters.flatMap(l => (l.auditTrail ?? []).slice(0, 2).map(t => ({ key: l.id + t.id, at: t.date, title: l.subject, text: `${t.action} · ${t.userName}`, run: () => (l.direction === 'Incoming' ? openIn('incoming', l.id) : openLetter(l.id)) }))), ...office.records.directive.flatMap(d => stepsOf(d).slice(0, 1).map(h => ({ key: d.id, at: h.at, title: text(d.title), text: `${h.what} · ${h.by}`, run: () => openIn('directives', d.id) })))].sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 4); return lines.length ? <Lines items={lines.map(l => ({ key: l.key, icon: 'history', title: l.title, text: `${l.text} · ${short(l.at.slice(0, 10))}`, run: l.run }))} /> : <Nothing icon="history" title="No activity yet" text="The last steps on letters and directives are shown here." />; })()}</Card>
@@ -260,5 +268,5 @@ export function TodayTab() {
 
 export function DashboardTab() {
   const desk = useDeskSetup('dashboard', { buttons: [{ label: 'Official KPIs', icon: 'target', href: '/administration/official-kpis' }] });
-  return <><ProtoV2 label="Manager's desk"><div className="v2g"><DeskHead desk={desk} /></div></ProtoV2><DeptHome id="administration" /></>;
+  return <><ProtoV2 label="Manager's desk"><div className="v2g dk-only"><DeskHead desk={desk} /></div></ProtoV2><DeptHome id="administration" /></>;
 }

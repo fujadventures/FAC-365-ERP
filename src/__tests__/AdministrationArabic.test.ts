@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ADMINISTRATION_AR, administrationWordAr } from '@/i18n/administration-ar';
 import { COMMON_AR, shellAr } from '@/i18n/shell-ar';
@@ -14,6 +15,15 @@ describe('Arabic on the Administration pages', () => {
     at('/administration/letters');
     const words = ADMINISTRATION_PAGES.flatMap(page => [page.label, ...page.tabs.map(tab => tab.label)]);
     expect(words.filter(word => !administrationWordAr(word, known))).toEqual([]);
+  });
+  it('has a word for every sentence written in the pages', () => {
+    const desk = 'src/components/modules/administration/desk/';
+    const files = [...readdirSync(desk).filter(f => f.endsWith('.tsx')).map(f => desk + f), 'src/components/modules/organization/FromAdministration.tsx'];
+    const words = files.flatMap(file => { const code = readFileSync(file, 'utf8').replace(/^import.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''); return [...code.matchAll(/'((?:[^'\\\n]|\\.)*)'/g), ...code.matchAll(/>([A-Z][^<>{}\n]+)</g)].map(m => m[1].replace(/\\'/g, "'")); }).filter(word => /^[A-Z].*[a-z]/.test(word));
+    expect(words.length).toBeGreaterThan(900);
+    // Not words of the page: keys, a time zone, a product name and the ready sentences of an English letter.
+    const kept = ['Asia/Dubai', 'Enter', 'Escape', 'Excel', 'We hope for your kind approval.', 'Thank you for your cooperation.', 'Yours sincerely,', 'Whom it may concern'];
+    expect([...new Set(words)].filter(word => !kept.includes(word) && !administrationWordAr(word, known, true))).toEqual([]);
   });
   it('holds only Arabic answers', () => {
     expect(Object.entries(ADMINISTRATION_AR).filter(([, ar]) => !/[\u0600-\u06FF]/.test(ar))).toEqual([]);

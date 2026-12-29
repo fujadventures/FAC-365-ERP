@@ -511,10 +511,11 @@ describe('official letter approval permissions', () => {
     expect(canReviewOfficialLetter(pending, { role: 'Employee', username: 'employee' })).toBe(false);
   });
 
-  it('allows the assigned manager and administrators to review a pending letter', () => {
+  it('leaves every decision to the General Manager, whoever the letter was assigned to', () => {
     const assigned = { ...pending, managerAssignedTo: 'reviewer' };
-    expect(canReviewOfficialLetter(assigned, { role: 'Manager', username: 'other' })).toBe(false);
-    expect(canReviewOfficialLetter(assigned, { role: 'Manager', username: 'reviewer' })).toBe(true);
+    expect(canReviewOfficialLetter(assigned, { role: 'Manager', dept: 'Administration', username: 'other' })).toBe(false);
+    expect(canReviewOfficialLetter(assigned, { role: 'Manager', dept: 'Marketing', username: 'reviewer' })).toBe(false);
+    expect(canReviewOfficialLetter(assigned, { role: 'Manager', dept: 'Management', username: 'gm' })).toBe(true);
     expect(canReviewOfficialLetter(assigned, { role: 'Super Admin', username: 'admin' })).toBe(true);
     expect(canReviewOfficialLetter({ ...assigned, createdBy: 'reviewer' }, { role: 'Manager', username: 'reviewer' })).toBe(false);
   });

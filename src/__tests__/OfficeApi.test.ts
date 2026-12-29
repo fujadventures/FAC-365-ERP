@@ -22,12 +22,12 @@ vi.mock('@/lib/notification-store', async load => ({ ...await load<object>(), ad
 import { GET, POST } from '@/app/api/office/route';
 import { GET as DATA, POST as SAVE } from '@/app/api/data/route';
 import { INITIAL_MEETINGS } from '@/data/administration';
-import { adminMeetingCodec } from '@/lib/admin-datasets';
+import { adminDocumentCodec, adminMeetingCodec } from '@/lib/admin-datasets';
 import { inboxFor } from '@/lib/approval-inbox';
 import { getDb, queryById, upsert } from '@/lib/db';
 import { runOfficeDaily } from '@/lib/office-jobs';
 import { officeRecords } from '@/lib/office-store';
-import type { AdminMeeting } from '@/types';
+import type { AdminDocument, AdminMeeting } from '@/types';
 
 type Rec = Record<string, unknown>;
 let db: Database;
@@ -184,5 +184,19 @@ describe('the daily run', () => {
     state.bell.length = 0;
     await runOfficeDaily(today, true);
     expect(late()).toEqual([]);
+  });
+});
+
+describe('documents for the staff of the other departments', () => {
+  const shelf = async (who: string) => { state.username = who; return ((await (await GET(new NextRequest('http://t/api/office'))).json()) as { library: Rec[] }).library.map(d => d.id); };
+  const file = async (who: string, id: string) => { state.username = who; return GET(new NextRequest(`http://t/api/office?doc=${id}`)); };
+  it('shows and gives out only the published ones that are for the reader', async () => {
+    const add = (id: string, over: Partial<AdminDocument>) => upsert(db, 'admin_documents', adminDocumentCodec.toRow({ id, name: id, type: 'PDF', category: 'Policies', uploadedBy: 'Sara', uploadDate: today, size: 5, status: 'Published', description: '', tags: [], audience: 'All staff', version: 1, attachments: [{ id: 'f', name: 'Policy.pdf', type: 'application/pdf', size: 5, url: `data:application/pdf;base64,${Buffer.from('hello').toString('base64')}` }], ...over } as unknown as AdminDocument) as never);
+    add('L-ALL', {}); add('L-DRAFT', { status: 'Draft' } as never); add('L-MGR', { audience: 'Managers' } as never); add('L-OLD', { validUntil: inDays(-1) } as never);
+    expect(await shelf('mia')).toEqual(['L-ALL']);
+    expect((await shelf('mark')).sort()).toEqual(['L-ALL', 'L-MGR']);
+    const got = await file('mia', 'L-ALL');
+    expect([got.status, await got.text()]).toEqual([200, 'hello']);
+    for (const id of ['L-DRAFT', 'L-MGR', 'L-OLD', 'nothing']) expect((await file('mia', id)).status).toBe(404);
   });
 });

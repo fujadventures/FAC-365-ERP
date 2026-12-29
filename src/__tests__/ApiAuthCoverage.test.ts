@@ -44,7 +44,7 @@ describe('API auth coverage', () => {
       if (PUBLIC_ALLOWLIST.has(rel)) continue;
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       // The Projects, Marketing, Events, Destinations, Assets and Training registers log in through these helpers (checked below).
-      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination|asset|training|exploration|strategy|services|plan|reports|links|org|workspace)(Read|Command)\(req[,)]|await assetWriter\(req\);|^export const (POST|PUT|PATCH|DELETE) = closedWrite;$/m.test(src)) {
+      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination|asset|training|exploration|strategy|services|plan|reports|links|org|workspace|office)(Read|Command)\(req[,)]|await assetWriter\(req\);|^export const (POST|PUT|PATCH|DELETE) = closedWrite;$/m.test(src)) {
         missing.push(rel);
       }
     }
@@ -112,6 +112,11 @@ describe('API auth coverage', () => {
   it('the My workspace helper goes through the same check', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/workspace-server.ts'), 'utf8');
     expect(src).toMatch(/function workspaceRead\([^\n]*\n\s*return projectRead\(req,/);
+  });
+  it('the Administration office helpers go through the same check', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/lib/office-server.ts'), 'utf8');
+    expect(src).toMatch(/function officeRead\([^\n]*\n\s*return projectRead\(req,/);
+    expect(src).toMatch(/function officeCommand\([^\n]*\n(?:[^\n]*\n){0,8}?\s*const response = await projectCommand\(req,/);
   });
   it('the Exploration helpers go through the same check', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/exploration-server.ts'), 'utf8');

@@ -22,8 +22,8 @@ export function useFromAdministration(): (() => ReactNode) | undefined {
   const read = new Set(office.reads.filter(r => r.username === me.username).map(r => r.recordId));
   const papers = records.paper.filter(r => paperFace(r, today) === 'In force' && isFor(r.audience, me)).sort((a, b) => Number(read.has(a.id)) - Number(read.has(b.id)) || text(b.signedAt).localeCompare(text(a.signedAt)));
   const work = records.directive.filter(r => directiveOpen(r) && worksOnDirective(r, me)).sort((a, b) => text(a.due).localeCompare(text(b.due)));
-  const visits = records.visit.filter(r => text(r.status) === 'Asked' && isMe(me, r.host) && text(r.date) >= today);
-  const trips = records.trip.filter(r => text(r.status) === 'Invited' && isMe(me, r.person));
+  const visits = records.visit.filter(r => text(r.status) === 'Waiting' && isMe(me, r.host) && text(r.date) >= today);
+  const trips = records.trip.filter(r => text(r.status) === 'To answer' && isMe(me, r.person));
   const one = papers.find(r => r.id === open) ?? papers.find(r => !read.has(r.id));
   if (!papers.length && !work.length && !visits.length && !trips.length && !office.library.length) return undefined;
 
@@ -62,7 +62,12 @@ export function useFromAdministration(): (() => ReactNode) | undefined {
     <Card key="library" icon="folder" span={span} title="Documents for staff" sub="Published by Administration">
       <Lines items={office.library.slice(0, 5).map(d => ({ key: d.id, icon: 'file', title: d.name, text: [d.folder, `Version ${d.version}`].filter(Boolean).join(' · '), ...(d.file ? { action: 'Download', onAction: () => { window.location.href = `/api/office?doc=${encodeURIComponent(d.id)}`; } } : { pill: 'No file' }) }))} />
     </Card>) });
-  // The cards fill every row, whatever their number is.
-  const spans = ({ 1: ['s12'], 2: ['s6', 's6'], 3: ['s4', 's4', 's4'], 4: ['s6', 's6', 's6', 's6'], 5: ['s6', 's6', 's4', 's4', 's4'] } as Record<number, string[]>)[cards.length];
-  return () => <div className="v2g" style={{ gridColumn: '1/-1', zIndex: ask ? 60 : undefined }}><div className="dk-g">{cards.map((c, i) => c.node(spans[i]))}{ask ? <AskWindow key={ask.title} ask={ask} close={() => setAsk(null)} /> : null}{toast}</div></div>;
+  // The paper to read stands beside a column of the other cards, so every row is full whatever their number is.
+  const rest = one ? cards.slice(1) : cards, beside = one ? rest.slice(0, rest.length === 3 ? 3 : 2) : [], below = one ? rest.slice(beside.length) : rest;
+  const wide = below.length === 1 ? 's12' : below.length === 3 ? 's4' : 's6';
+  return () => <div className="v2g" style={{ gridColumn: '1/-1', zIndex: ask ? 60 : undefined }}><div className="dk-g">
+    {one ? cards[0].node(beside.length ? 's6' : 's12') : null}
+    {beside.length ? <div className="dk-col s6">{beside.map(c => c.node(''))}</div> : null}
+    {below.map(c => c.node(wide))}
+    {ask ? <AskWindow key={ask.title} ask={ask} close={() => setAsk(null)} /> : null}{toast}</div></div>;
 }

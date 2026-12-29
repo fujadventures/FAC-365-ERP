@@ -30,7 +30,8 @@ describe('Arabic on the Organization pages', () => {
   });
   it('has a word for every sentence written in the seven pages', () => {
     at('/requests');
-    const words = readdirSync(PAGES).flatMap(file => {
+    // The cards of Administration on the Approvals page have their words in its own list: AdministrationArabic.test.ts.
+    const words = readdirSync(PAGES).filter(file => file !== 'FromAdministration.tsx').flatMap(file => {
       const code = readFileSync(PAGES + file, 'utf8').replace(/^import.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
       return [...code.matchAll(/'((?:[^'\\\n]|\\.)*)'/g), ...code.matchAll(/>([A-Z][^<>{}\n]+)</g)].map(m => m[1]).filter(word => /^[A-Z].*[a-z]/.test(word));
     });

@@ -4,6 +4,8 @@
  * so the pages of the other departments do not change.
  */
 export const deskCss = `
+/* Only the head and the tab bar: the page itself follows below, so this part must not fill the screen. */
+.app:has(.dk-only){min-height:0}.app:has(.dk-only) main{min-height:0;padding-bottom:0}
 .v2g{position:relative;isolation:isolate;display:flex;flex-direction:column;gap:16px;--glass:rgba(255,255,255,.66);--glass2:rgba(255,255,255,.5);--gl:rgba(255,255,255,.85);--mu:#55534c}
 .v2g::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;-webkit-mask:linear-gradient(to right,transparent,#000 12%,#000 88%,transparent),linear-gradient(transparent,#000 160px,#000 calc(100% - 200px),transparent);-webkit-mask-composite:source-in;mask:linear-gradient(to right,transparent,#000 12%,#000 88%,transparent) intersect,linear-gradient(transparent,#000 160px,#000 calc(100% - 200px),transparent);background:radial-gradient(620px 420px at 92% 2%,rgba(0,81,114,.20),transparent 70%),radial-gradient(560px 460px at 6% 26%,rgba(168,86,34,.13),transparent 70%),radial-gradient(760px 560px at 78% 62%,rgba(75,71,26,.15),transparent 70%),radial-gradient(620px 520px at 14% 92%,rgba(0,81,114,.15),transparent 70%)}
 .v2g>*{margin:0!important;min-width:0}
@@ -60,7 +62,7 @@ export const deskCss = `
 .dk-g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:stretch}
 .dk-g>*{min-width:0}
 .dk-g>.dk-col{display:flex;flex-direction:column;gap:16px}
-.dk-g>.dk-col>*{flex:1 1 auto}
+.dk-g>.dk-col>*{flex:1 1 auto}.dk-g>.dk-col>.dk-brief{flex:0 0 auto}
 .s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s9{grid-column:span 9}.s12{grid-column:1/-1}
 .v2g .dk-c{display:flex;flex-direction:column;padding:17px 18px!important;min-width:0}
 .dk-c>header{display:flex;align-items:flex-start;gap:10px;margin-bottom:13px}
@@ -95,7 +97,7 @@ export const deskCss = `
 .dk-t.at{border-color:var(--sun)}.dk-t.cr{border-color:var(--crit)}.dk-t.in{border-color:var(--ocean)}.dk-t.nu{border-color:#b9b5a6}
 .dk-t>div{flex:1;min-width:0}.dk-t b{display:block;font-size:14px;line-height:1.35;overflow-wrap:anywhere}.dk-t small{display:block}
 .dk-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dk-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.dk-3>*,.dk-2>*{min-width:0}
+.dk-3>*,.dk-2>*{min-width:0}.dk-3:has(>.dk-quick){flex:1}.v2g .dk-3>.dk-quick{align-content:center}
 .dk-stp{list-style:none;margin:2px 0 4px;padding:0;display:flex}
 .dk-stp li{flex:1;text-align:center;position:relative;padding:0 4px;min-width:0}
 .dk-stp li:not(:last-child)::after{content:"";position:absolute;top:14px;inset-inline-start:calc(50% + 19px);width:calc(100% - 38px);height:2px;background:#d6d1c2}
@@ -147,7 +149,10 @@ export const deskCss = `
 .dk-seg button{all:unset;cursor:pointer;padding:6px 12px;border-radius:9px;font-size:13px;font-weight:600;color:#55534c}.dk-seg button.on{background:#fff;color:var(--ocean);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .dk-seg button:focus-visible{outline:2px solid var(--ocean)}
 .v2g .tabs2{flex-wrap:wrap}
-@media(max-width:1180px){.dk-k{grid-template-columns:repeat(3,minmax(0,1fr))}.s3,.s4{grid-column:span 6}.s5,.s6,.s7,.s8,.s9{grid-column:1/-1}}
+@media(max-width:1180px){.dk-k{grid-template-columns:repeat(3,minmax(0,1fr))}.s3,.s4{grid-column:span 6}.s5,.s6,.s7,.s8,.s9{grid-column:1/-1}
+/* A small card without a neighbour fills its row, so no half row stays empty. */
+.dk-g>:is(.s3,.s4):not(:has(+:is(.s3,.s4))):not(:is(.s3,.s4)+*),.dk-g>:is(.s3,.s4)+:is(.s3,.s4)+:is(.s3,.s4):not(:has(+:is(.s3,.s4))):not(:is(.s3,.s4)+:is(.s3,.s4)+:is(.s3,.s4)+*){grid-column:1/-1}
+.dk-bd{grid-template-columns:repeat(var(--n),minmax(176px,1fr));overflow-x:auto;padding-bottom:4px}}
 @media(max-width:760px){.dk-k{grid-template-columns:repeat(2,minmax(0,1fr))}.dk-g>*{grid-column:1/-1!important}.dk-2,.dk-3,.dk-bd{grid-template-columns:minmax(0,1fr)}.dk-h h1{font-size:22px}.dk-stp{flex-direction:column;gap:8px}.dk-stp li{text-align:start;display:grid;grid-template-columns:30px 1fr;column-gap:10px}.dk-stp li::after{display:none}.dk-stp i{margin:0;grid-row:span 2}}
 @media(max-width:760px){.dk-write{grid-template-columns:minmax(0,1fr)!important}}
 .dk-sheet{position:relative;overflow:hidden;border-radius:6px;background:#fff;box-shadow:0 1px 3px rgba(39,37,31,.2),0 22px 44px -26px rgba(39,37,31,.6)}
@@ -182,12 +187,12 @@ export const deskCss = `
 .v2g .dk-ev.at{background:#f6e3d6;color:#6e3511;border-color:var(--sun)}.v2g .dk-ev.ok{background:#e8e7da;color:#3a3713;border-color:var(--moss)}.v2g .dk-ev.cr{background:#f5dcd8;color:#6e1f18;border-color:var(--crit)}
 .dk-ev b{display:block;font-weight:700;overflow-wrap:anywhere}
 .dk-ev.free{background:transparent!important;border:1px dashed rgba(39,37,31,.25)!important;color:var(--mu)!important}
-.dk-heat{display:grid;gap:7px;grid-template-columns:minmax(110px,1.3fr) repeat(var(--n),minmax(0,1fr));align-items:stretch;font-size:14px}
-.dk-heat>b,.dk-heat>span{display:flex;align-items:center}.dk-heat>.hh{font-size:12px;color:var(--mu);font-weight:600;justify-content:center;text-align:center}
-.v2g .dk-heat>button{all:unset;box-sizing:border-box;cursor:pointer;border-radius:11px;min-height:44px;display:grid;place-items:center;font-weight:700;background:rgba(39,37,31,.05);color:#55534c}
-.v2g .dk-heat>button:hover{box-shadow:0 0 0 2px rgba(0,81,114,.4)}.v2g .dk-heat>button:focus-visible{outline:2px solid var(--ocean)}
-.v2g .dk-heat>.l1{background:rgba(0,81,114,.15);color:#063b52}.v2g .dk-heat>.l2{background:rgba(0,81,114,.32);color:#04293a}.v2g .dk-heat>.l3{background:var(--ocean);color:#fff}
-.v2g .dk-heat>.c1{background:rgba(142,42,34,.14);color:var(--crit)}.v2g .dk-heat>.c2{background:var(--crit);color:#fff}
+.dk-heat{flex:1;display:grid;gap:7px;grid-template-columns:minmax(110px,1.3fr) repeat(var(--n),minmax(0,1fr));align-items:stretch;font-size:14px}
+.dk-heat b,.dk-heat>span{display:flex;align-items:center}.dk-heat>.hh{font-size:12px;color:var(--mu);font-weight:600;justify-content:center;text-align:center}
+.v2g .dk-heat button{all:unset;box-sizing:border-box;cursor:pointer;border-radius:11px;min-height:44px;display:grid;place-items:center;font-weight:700;background:rgba(39,37,31,.05);color:#55534c}
+.v2g .dk-heat button:hover{box-shadow:0 0 0 2px rgba(0,81,114,.4)}.v2g .dk-heat button:focus-visible{outline:2px solid var(--ocean)}
+.v2g .dk-heat button.l1{background:rgba(0,81,114,.15);color:#063b52}.v2g .dk-heat button.l2{background:rgba(0,81,114,.32);color:#04293a}.v2g .dk-heat button.l3{background:var(--ocean);color:#fff}
+.v2g .dk-heat button.c1{background:rgba(142,42,34,.14);color:var(--crit)}.v2g .dk-heat button.c2{background:var(--crit);color:#fff}
 .dk-pt{display:flex;gap:12px;padding:4px 0 14px;border-bottom:1px solid rgba(39,37,31,.09)}.dk-pt:last-child{border:0;padding-bottom:0}.dk-pt>i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ocean);color:#fff;font-style:normal;font-weight:700;font-size:13px;display:grid;place-items:center}.dk-pt>div{flex:1;min-width:0}.dk-pt p{margin:3px 0 0;font-size:14px;color:#55534c}
 .dk-cal>.all{border-bottom:1px solid rgba(39,37,31,.12);background:none;padding:4px 3px;display:grid;gap:4px;align-content:start}.dk-cal>.t.all{font-size:12px;color:var(--mu)}
 .v2g .dk-cal>button.h{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 4px 9px;text-align:center;font-weight:700;font-size:13px;border-bottom:1px solid rgba(39,37,31,.12)}.v2g .dk-cal>button.h.on{color:var(--ocean);border-color:var(--ocean)}.v2g .dk-cal>button.h:focus-visible{outline:2px solid var(--ocean)}

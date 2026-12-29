@@ -14,10 +14,10 @@ const letter = (over: Partial<AdvancedLetter>): AdvancedLetter => ({
   ...over,
 } as AdvancedLetter);
 
-function setup(letters: AdvancedLetter[], manager = true) {
+function setup(letters: AdvancedLetter[], manager = true, dept = 'Administration') {
   const setLetters = vi.fn();
   const onEdit = vi.fn();
-  render(<AdminOutgoingV2 letters={letters} setLetters={setLetters} currentUser={{ name: 'Halima', username: 'halima', role: manager ? 'Manager' : 'Employee', dept: 'Administration' }}
+  render(<AdminOutgoingV2 letters={letters} setLetters={setLetters} currentUser={{ name: 'Halima', username: 'halima', role: manager ? 'Manager' : 'Employee', dept }}
     isManager={manager} isAdmin={false} onNew={vi.fn()} onEdit={onEdit} />);
   return { setLetters, onEdit };
 }
@@ -36,8 +36,8 @@ describe('Administration · Outgoing Letters (approved layout)', () => {
     expect(screen.getByRole('link', { name: 'Administration' })).toHaveAttribute('href', '/administration');
   });
 
-  it('a manager approves a letter in review and the history is written', () => {
-    const { setLetters } = setup([letter({ id: 'L2', subject: 'In review', status: 'Pending Manager Approval' })]);
+  it('the General Manager approves a letter in review and the history is written', () => {
+    const { setLetters } = setup([letter({ id: 'L2', subject: 'In review', status: 'Pending Manager Approval' })], true, 'Management');
     fireEvent.click(screen.getByText('In review'));
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     const next = setLetters.mock.calls[0][0]([letter({ id: 'L2', status: 'Pending Manager Approval' })])[0];
