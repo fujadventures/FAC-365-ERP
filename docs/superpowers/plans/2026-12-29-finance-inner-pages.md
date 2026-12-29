@@ -2,6 +2,9 @@
 
 Read this instead of the old chat. Decided with the owner on 29 Dec 2026. Built so far: Purchasing (29 Dec 2026, see `docs/finance-v2.md`). Next: Suppliers.
 
+## Design first (owner, 29 Dec 2026)
+The owner did not like the built Purchasing page: the request button was too low and the page was hard to understand. One design of all Finance pages was made: `docs/design-proposals/finance/finance-all-pages.html` (sources in `src/`, build with `node docs/design-proposals/finance/src/build.mjs`). **It waits for the owner's approval. Do not change ERP pages before that.** Main points: one big button at the top, the list directly under the numbers, one next step in each row, everything else in the side window.
+
 ## Working with the owner
 - Reply only in simple Malayalam, short. Honest: never say "saved" or "done" without checking.
 - Do not deploy, do not touch port 3404, do not delete, stash, reset or merge. No PR unless asked.

@@ -1,0 +1,5 @@
+// Makes ../finance-all-pages.html, one file with everything inside. Run: node build.mjs
+import fs from 'node:fs'; const r = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), F = '../../../../public/fonts/almarai-';
+const font = (set, w) => `@font-face{font-family:Almarai;font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${fs.readFileSync(new URL(`${F}${set}-${w}-normal.woff2`, import.meta.url)).toString('base64')})}`;
+const js = ['data1.js', 'data2.js', 'panels.js', 'app.js'].map(r).join('\n'), paths = new Function(js.match(/const PATHS = \{[^\n]+/)[0] + ';return PATHS')();
+fs.writeFileSync(new URL('../finance-all-pages.html', import.meta.url), r('shell.html').replace('/*CSS*/', () => font('latin', 400) + font('latin', 700) + r('style.css')).replace(/\/\*I:(\w+)\*\//g, (_, n) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="${paths[n]}"/></svg>`).replace('/*LOGO*/', () => 'data:image/png;base64,' + fs.readFileSync(new URL('../../../../public/brand/fac-logo.png', import.meta.url)).toString('base64')).replace('/*JS*/', () => js));
