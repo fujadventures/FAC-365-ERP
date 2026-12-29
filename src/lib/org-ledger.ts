@@ -95,7 +95,7 @@ export function reconcile(saved: Row[], live: WaitingFace[], audit: Row[], accou
     // Seen before: this step starts now, not on the day the record was written.
     const again = saved.some(line => line.key === item.key);
     changed.push({
-      id: `WAIT:${item.key}@${now}`, key: item.key, module: item.module, kind: item.kind, refId: item.id, title: item.title, dept: item.dept, by: item.submittedBy, amount: item.amount, money: !!item.money, href: item.href,
+      id: `WAIT:${item.key}@${now}`, key: item.key, module: item.module, kind: item.kind, refId: item.id, ...(item.code ? { code: item.code } : {}), title: item.title, dept: item.dept, by: item.submittedBy, amount: item.amount, money: !!item.money, href: item.href,
       status: item.status, holders: item.holders, since: again ? now : item.submittedAt || now, firstSeen: now, ...(item.raised ? { raised: item.raised.why, raisedAt: now, raisedTo: item.raised.to } : {}),
     });
   }

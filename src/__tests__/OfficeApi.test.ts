@@ -85,7 +85,7 @@ describe('circulars and decisions', () => {
     id = await ok('sec', 'paper.save', { type: 'Circular', title: 'Working hours', body: 'From eight to three.', audience: ['Marketing'] });
     expect((await page('mia')).records.paper).toHaveLength(0);
     await ok('sec', 'paper.send', { id });
-    expect((await inboxFor({ username: 'gm', ...PEOPLE.gm })).some(item => item.id === id && item.kind === 'Circular')).toBe(true);
+    expect((await inboxFor({ username: 'gm', ...PEOPLE.gm })).some(item => item.id === id && item.kind === 'Circular' && /^FAC-CIR-/.test(String(item.code)) && !/FAC-CIR/.test(item.title))).toBe(true);
     await no('boss', 'paper.sign', { id }, 403, /General Manager/);
     await ok('gm', 'paper.sign', { id });
     expect((await page('mia')).records.paper).toHaveLength(1);

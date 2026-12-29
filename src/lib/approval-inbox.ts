@@ -57,6 +57,8 @@ export interface InboxItem {
   href: string;
   /** The record belongs to this account: the module will refuse their approval. */
   preparedByMe: boolean;
+  /** The code people know it by, when its id is only a key. */
+  code?: string;
   /** The department it belongs to, when the module name does not say. */
   dept?: string;
   /** Out of office: waiting on the person this account covers for. */
@@ -439,14 +441,15 @@ async function collect(actor: Actor): Promise<InboxItem[]> {
     if (!mayDecideLetter({ ...letter, ...(wrote ? { createdBy: '', createdByName: '' } : {}) }, actor)) continue;
     const item = row('Administration', 'Letter', letter, '/administration/outgoing', { title: short(letter.subject), status: 'Awaiting the General Manager', by: short(letter.createdByName || letter.createdBy), at: short(letter.date) });
     item.preparedByMe = wrote;
+    if (letter.letterNo) item.code = String(letter.letterNo);
     items.push(item);
   }
 
   /* Administration: circulars and decisions the General Manager signs, and disposals a head of Administration agrees to. */
   for (const paper of officeRecords(db, 'paper').filter(item => item.status === 'Signature' && signsPapers(actor)))
-    items.push(row('Administration', short(paper.type), { id: paper.id }, paper.type === 'Circular' ? '/administration/circulars' : '/administration/decisions', { title: `${paper.code} ${short(paper.title)}`, status: 'Awaiting the General Manager', by: short(paper.createdByName), at: short(paper.createdAt) }));
+    items.push({ code: paper.code, ...row('Administration', short(paper.type), { id: paper.id }, paper.type === 'Circular' ? '/administration/circulars' : '/administration/decisions', { title: short(paper.title), status: 'Awaiting the General Manager', by: short(paper.createdByName), at: short(paper.createdAt) }) });
   for (const ask of officeRecords(db, 'disposal').filter(item => item.status === 'Waiting' && headOfOffice(actor) && !same(item.createdBy)))
-    items.push(row('Administration', 'Disposal', { id: ask.id }, '/administration/records', { title: `${ask.code} ${short(ask.title)}`, status: 'Awaiting Administration', by: short(ask.createdByName), at: short(ask.createdAt) }));
+    items.push({ code: ask.code, ...row('Administration', 'Disposal', { id: ask.id }, '/administration/records', { title: short(ask.title), status: 'Awaiting Administration', by: short(ask.createdByName), at: short(ask.createdAt) }) });
 
   /* Projects: a project waits on the seat its approval stage names. */
   const projects = queryAll(db, 'projects').filter(project => !project.isDeleted);

@@ -187,9 +187,16 @@ export function IncomingLetters() {
     } : {}),
   };
   const columns = (['Registered', 'Assigned', 'In progress', 'Replied', 'Closed'] as const).map(label => ({ label, tone: IN_TONE[label], empty: { Registered: 'Everything has an owner', Assigned: 'Nobody has a new letter', 'In progress': 'No reply is being written', Replied: 'Replies appear here', Closed: 'Letters without a reply' }[label], cards: rows.filter(l => work.inFace(l) === label).map(l => card(work, l, office.today, () => openIn('incoming', l.id))) }));
+  // Without a letter to instruct, the two cards stand side by side under it, so nothing is stretched.
+  const answerFirst = (
+    <Card icon="clock" title="Answer first" sub="The closest dates" span={one ? '' : 's7'}>
+          {rows.some(work.open) ? <Lines items={rows.filter(work.open).sort((a, b) => (a.dueDate || '9').localeCompare(b.dueDate || '9')).slice(0, 4).map(l => ({ key: l.id, mark: initials(work.holder(l)), title: l.subject, text: `${partyOf(l)} · ${work.holder(l)}`, pill: dueText(l.dueDate, office.today), pillTone: dueTone(l.dueDate, office.today), run: () => openIn('incoming', l.id) }))} /> : <Nothing icon="check" title="Every letter is answered" text="Open letters are listed here with the days left." />}
+        </Card>
+  );
+  const writers = <Card icon="bars" title="Who writes to us" sub="Number of letters" span={one ? '' : 's5'}>{senders.length ? senders.map(([k, n]) => <Bar key={k} label={k} value={String(n)} share={(n / senders[0][1]) * 100} tone="in" />) : <Nothing icon="inbox" title="No letters yet" text="The offices that write to us most are shown here." />}</Card>;
   const panels = (
     <div className="dk-g">
-      <Card icon="flag" span="s7" title="The General Manager's instruction" sub={one ? `${shortCode(one.letterNo)} · ${one.subject}` : 'What to do with a letter we received'} side={waiting.length > 1 ? <button type="button" className="pill at" style={{ border: 0, cursor: 'pointer', font: 'inherit', fontSize: 12 }} onClick={() => setAt(waiting[(waiting.indexOf(one!) + 1) % waiting.length].id)}>{waiting.length} waiting · next</button> : undefined}>
+      <Card icon="flag" span={one ? 's7' : 's12'} title="The General Manager's instruction" sub={one ? `${shortCode(one.letterNo)} · ${one.subject}` : 'What to do with a letter we received'} side={waiting.length > 1 ? <button type="button" className="pill at" style={{ border: 0, cursor: 'pointer', font: 'inherit', fontSize: 12 }} onClick={() => setAt(waiting[(waiting.indexOf(one!) + 1) % waiting.length].id)}>{waiting.length} waiting · next</button> : undefined}>
         {one ? <>
           <div className="dk-r">{INSTRUCTIONS.map(i => <button key={i} type="button" disabled={!may} aria-pressed={v.kind === i} className={`dk-ch${v.kind === i ? ' on' : ''}`} onClick={() => setV({ ...v, kind: i })}>{i}</button>)}</div>
           <div className="dk-3">
@@ -204,12 +211,7 @@ export function IncomingLetters() {
             <button type="button" className="btn btn-primary" disabled={!may || !(v.dept || v.assign)} title={!may ? 'Only the General Manager or the Administration manager writes the instruction' : !(v.dept || v.assign) ? 'Choose who answers' : undefined} onClick={() => void Promise.resolve(work.instruct(one, v)).then(say)}><Icon name="send" />Send</button></div>
         </> : <Nothing icon="check" title="No letter waits for an instruction" text="A new letter comes here as soon as it is registered. Choose what must be done, who answers and who gets a copy." />}
       </Card>
-      <div className="dk-col s5">
-        <Card icon="clock" title="Answer first" sub="The closest dates" span="">
-          {rows.some(work.open) ? <Lines items={rows.filter(work.open).sort((a, b) => (a.dueDate || '9').localeCompare(b.dueDate || '9')).slice(0, 4).map(l => ({ key: l.id, mark: initials(work.holder(l)), title: l.subject, text: `${partyOf(l)} · ${work.holder(l)}`, pill: dueText(l.dueDate, office.today), pillTone: dueTone(l.dueDate, office.today), run: () => openIn('incoming', l.id) }))} /> : <Nothing icon="check" title="Every letter is answered" text="Open letters are listed here with the days left." />}
-        </Card>
-        <Card icon="bars" title="Who writes to us" sub="Number of letters" span="">{senders.length ? senders.map(([k, n]) => <Bar key={k} label={k} value={String(n)} share={(n / senders[0][1]) * 100} tone="in" />) : <Nothing icon="inbox" title="No letters yet" text="The offices that write to us most are shown here." />}</Card>
-      </div>
+      {one ? <div className="dk-col s5">{answerFirst}{writers}</div> : <>{answerFirst}{writers}</>}
       <Card icon="kanban" span="s12" title="Where the letters are" sub="The colour shows the time left">{<Board columns={columns} max={2} />}</Card>
       {toast}
     </div>

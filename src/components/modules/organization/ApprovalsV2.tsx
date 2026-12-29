@@ -23,10 +23,10 @@ const OTHERS = 'Waiting for others';
 const BACK = ['Returned', 'Rejected', 'Withdrawn'];
 const TONE: Record<string, Tone> = { [MINE]: 'at', [LENT]: 'in', [RAISED]: 'cr', [OTHERS]: 'nu', Approved: 'ok', Returned: 'at', Rejected: 'cr', Withdrawn: 'nu', 'Result not recorded': 'nu' };
 const FLOW = ['Submitted', 'Department Manager', 'Finance', 'General Manager', 'Done'];
-interface Row { id: string; refId: string; title: string; kind: string; module: string; dept: string; by: string; amount: number | null; days: number; at: string; face: string; decide?: Decision; raw: Rec }
+interface Row { id: string; refId: string; code: string; title: string; kind: string; module: string; dept: string; by: string; amount: number | null; days: number; at: string; face: string; decide?: Decision; raw: Rec }
 
 const rowOf = (raw: Rec, face: string): Row => ({
-  id: face === text(raw.result) && raw.id ? text(raw.id) : text(raw.key), refId: text(raw.refId || raw.id), title: text(raw.title), kind: text(raw.kind), module: text(raw.module), dept: text(raw.dept), by: text(raw.by || raw.submittedBy),
+  id: face === text(raw.result) && raw.id ? text(raw.id) : text(raw.key), refId: text(raw.refId || raw.id), code: text(raw.code || raw.refId || raw.id), title: text(raw.title), kind: text(raw.kind), module: text(raw.module), dept: text(raw.dept), by: text(raw.by || raw.submittedBy),
   amount: raw.amount === null || raw.amount === undefined ? null : num(raw.amount), days: num(raw.days), at: text(raw.since || raw.submittedAt), face, decide: raw.decide as Decision | undefined, raw,
 });
 const sizeOf = (r: Row) => r.amount === null ? 'No amount' : r.amount < 5000 ? 'Under AED 5,000' : r.amount <= 50000 ? 'AED 5,000 to 50,000' : 'Above AED 50,000';
@@ -73,10 +73,10 @@ function Approvals() {
     const speed = data.speed as { mine: { average: number | null; count: number }; all: { average: number | null; count: number } } | undefined;
     return {
       title: 'Approvals Inbox', purpose: 'Organization · every decision waiting on you, from every department. You open it here and decide in the module that owns it', crumb: 'Approvals Inbox', home: HOME, icon: 'inbox', titleFirst: true, onRefresh: page.reload,
-      idOf: r => r.id, detailRef: r => r.refId, detailTitle: r => r.title, statusOf: r => r.face, statusTone: TONE, dateOf: r => day(r.at), searchText: r => [r.title, r.refId, r.dept, r.kind, r.module, person(r.by)].join(' '), listTitle: 'Decisions', emptyText: 'Nothing waits for a decision.',
+      idOf: r => r.id, detailRef: r => r.code, detailTitle: r => r.title, statusOf: r => r.face, statusTone: TONE, dateOf: r => day(r.at), searchText: r => [r.title, r.refId, r.code, r.dept, r.kind, r.module, person(r.by)].join(' '), listTitle: 'Decisions', emptyText: 'Nothing waits for a decision.',
       note: `${escalation ? `An item with no decision for ${plural(num(escalation), 'working day')} moves up to the next person in the chain.` : 'Items do not move up by themselves, because no number of days is set.'} Approving many at once is only allowed for the same type and small amounts.`,
       columns: [
-        { key: 'title', label: 'Item', clamp: true }, { key: 'refId', label: 'Ref', kind: 'ref' }, { key: 'dept', label: 'Department' }, { key: 'by', label: 'From', kind: 'person', value: r => person(r.by) }, { key: 'kind', label: 'Type' },
+        { key: 'title', label: 'Item', clamp: true }, { key: 'code', label: 'Ref', kind: 'ref' }, { key: 'dept', label: 'Department' }, { key: 'by', label: 'From', kind: 'person', value: r => person(r.by) }, { key: 'kind', label: 'Type' },
         { key: 'amount', label: 'Amount', kind: 'money', value: r => r.amount === null ? '—' : money(r.amount) }, { key: 'days', label: 'Waiting', value: waiting }, { key: 'face', label: 'Status', kind: 'status', value: r => r.face },
       ],
       kpis: list => {
@@ -97,7 +97,7 @@ function Approvals() {
       },
       noAllTab: true, tabs: [...[MINE, LENT, RAISED, OTHERS, 'Approved'].map(label => ({ label, match: (r: Row) => r.face === label })), { label: 'Returned or rejected', match: r => BACK.includes(r.face) }, ...(rows.some(r => r.face === 'Result not recorded') ? [{ label: 'Closed', match: (r: Row) => r.face === 'Result not recorded' }] : [])],
       filters: [{ key: 'dept', label: 'Department', value: r => r.dept }, { key: 'kind', label: 'Type', value: r => r.kind }, { key: 'size', label: 'Amount', value: sizeOf, options: ['No amount', 'Under AED 5,000', 'AED 5,000 to 50,000', 'Above AED 50,000'] }],
-      views: [{ label: 'Cards', render: (list, open) => <CardsView rows={list} open={open} face={r => ({ id: r.id, title: r.title, ref: r.refId, status: r.face, tone: TONE[r.face] || 'nu', lines: [['Department', r.dept || '—'], ['From', person(r.by)], ['Type', r.kind], ['Amount', r.amount === null ? '—' : money(r.amount)], ['Waiting', waiting(r)]] })} /> }],
+      views: [{ label: 'Cards', render: (list, open) => <CardsView rows={list} open={open} face={r => ({ id: r.id, title: r.title, ref: r.code, status: r.face, tone: TONE[r.face] || 'nu', lines: [['Department', r.dept || '—'], ['From', person(r.by)], ['Type', r.kind], ['Amount', r.amount === null ? '—' : money(r.amount)], ['Waiting', waiting(r)]] })} /> }],
       flow: FLOW, flowStage: r => !live(r) ? 'Done' : /general manager|main manager|director|final/i.test(text(r.raw.status)) ? FLOW[3] : /finance/i.test(text(r.raw.status)) ? FLOW[2] : FLOW[1],
       extraButtons: [
         {

@@ -670,6 +670,7 @@ const SENTENCES: [string, string][] = [
   ['{} without an instruction. The first is from {}', '{} بلا توجيه. الأولى من {}'],
   ['{} is away until {} and nobody decides for them', '{} غائب حتى {} ولا أحد يقرر عنه'],
   ['Finance has no active {n} lines to copy', 'لا توجد لدى المالية بنود {} لنسخها'],
+  ['{n} new letters without an instruction', 'رسائل جديدة بلا توجيه: {}'], ['{n} new letter without an instruction', 'رسالة جديدة بلا توجيه: {}'],
   ['No active {n} budget from Finance yet', 'لا توجد ميزانية {} معتمدة من المالية بعد'],
   ['A letter cannot go from "{}" to "{}".', 'لا يمكن نقل الرسالة من «{}» إلى «{}».'], ['It goes to {} after the signature', 'يُرسل إلى {} بعد التوقيع'],
   ['{n}% used, {n}% of the year is over', 'استُخدم {}% وانقضى {}% من السنة'], ['{} is not in the user accounts.', '{} ليس ضمن حسابات المستخدمين.'],
