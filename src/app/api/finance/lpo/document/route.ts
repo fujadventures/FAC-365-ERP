@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateFinanceCsrf } from '@/lib/finance-access';
-import { attachLpoDocument } from '@/lib/lpo-document';
+import { attachLpoDocument, lpoBlocked } from '@/lib/lpo-document';
 import { checkRateLimit } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +34,9 @@ export async function POST(req: NextRequest) {
   const fileType = String(file.type || '').slice(0, 120);
   const fileData = String(file.data || '');
   if (fileData.length > 7 * 1024 * 1024) return NextResponse.json({ error: 'The signed LPO is larger than 5 MB.' }, { status: 400 });
+
+  const blocked = await lpoBlocked(lpoId, false);
+  if (blocked) return NextResponse.json({ error: blocked }, { status: 409 });
 
   let result;
   try {

@@ -1,6 +1,6 @@
 # Finance inner pages: agreed list and working rules
 
-Read this instead of the old chat. Decided with the owner on 29 Dec 2026. Nothing here is built yet.
+Read this instead of the old chat. Decided with the owner on 29 Dec 2026. Built so far: Purchasing (29 Dec 2026, see `docs/finance-v2.md`). Next: Suppliers.
 
 ## Working with the owner
 - Reply only in simple Malayalam, short. Honest: never say "saved" or "done" without checking.
@@ -53,6 +53,7 @@ Settings: gear button. Left out by the owner: disputes and bad debts, rent & lea
 The ERP never sends money or posts by itself: a person approves.
 
 ## Faults found (29 Dec 2026)
+(The first three are solved for the Purchasing page; the old files are no longer used there.)
 - `useFinanceWorkflow.setRows` hides server errors, so PageV2 says "Saved" when the server refused. It needs a save that returns `{ error }`.
 - `FinanceRequestsV2`: new request is sent as `Submitted` with `budgetChoice`; the server refuses both. Start at `Assigned`; choose the budget at Finance review.
 - `FinanceProcurementV2`: new LPO uses status `LPO approval`; hold and cancel use statuses that `/api/finance/workflow` does not know.

@@ -6,7 +6,7 @@ export const purchaseStorage = {
   requests: 'fin_purchases_v2',
 };
 
-export type PurchaseActor = { role?: string; dept?: string };
+export type PurchaseActor = { role?: string | null; dept?: string | null };
 
 export function canApprovePurchase(user: PurchaseActor | null | undefined) {
   return ['super admin', 'admin', 'manager'].includes(user?.role?.toLowerCase() ?? '');

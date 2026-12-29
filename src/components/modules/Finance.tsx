@@ -31,9 +31,8 @@ import type { ButtonVariant } from '@/components/ui/FAC360Buttons';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
 import FinanceRequestWorkflow from '@/components/modules/FinanceRequestWorkflow';
-import FinanceRequestsV2 from '@/components/modules/finance/FinanceRequestsV2';
 import FinanceApprovalsV2 from '@/components/modules/finance/FinanceApprovalsV2';
-import FinanceProcurementV2 from '@/components/modules/finance/FinanceProcurementV2';
+import Purchasing, { type PurchasingView } from '@/components/modules/finance/purchasing/Purchasing';
 import FinanceBudgetsV2 from '@/components/modules/finance/FinanceBudgetsV2';
 import FinanceSuppliersV2 from '@/components/modules/finance/FinanceSuppliersV2';
 import FinancePayablesV2 from '@/components/modules/finance/FinancePayablesV2';
@@ -275,6 +274,9 @@ export default function Finance() {
   const { currentUser, syncDeptBudgets, syncBudgetHistory, lpoData } = useERP();
   const ORG_DEPARTMENTS_FINANCE = useAdminDeptNames(STATIC_ORG_DEPARTMENTS_FINANCE);
   const [view, , viewHref] = useModuleView<View>('finance', 'dashboard', VIEWS, FINANCE_VIEW_ALIAS, undefined, FINANCE_VIEW_ROUTES);
+  /* The older purchase addresses open the tab that replaced them; ?legacy still opens the old screen. */
+  const purchasingTab = typeof window !== 'undefined' && window.location.search.includes('legacy') ? undefined
+    : ({ finreq: 'finreq', procurement: 'finreq', purchases: 'finreq', quotations: 'quotations', lpos: 'lpos', 'lpo-mgmt': 'lpos', 'goods-received': 'goods-received' } as Partial<Record<View, PurchasingView>>)[view];
   const [ledgerLegacy, setLedgerLegacy] = useState<{ kind?: string; editId?: string } | null>(null);
   const { rows: budgets, setRows: setBudgets, acceptServerRow: acceptBudget } = useServerDataset<FinanceBudget>(
     FIN_TABLES.BUDGETS, LS.BUDGETS, INITIAL_FINANCE_BUDGETS, budgetCodec);
@@ -558,10 +560,10 @@ export default function Finance() {
     ? scopedRegister.find(p => p.source === prDetail.source && p.id === prDetail.id) ?? null
     : null;
   /* A dashboard link opens one purchase request (?open=<id>) or the empty form (?add=1), once. */
-  const askedPurchase = view === 'purchases' ? asked : '';
+  const askedPurchase = view === 'purchases' && !purchasingTab ? asked : '';
   const purchaseFound = askedPurchase ? scopedRegister.find(p => p.id === askedPurchase) : undefined;
   useEffect(() => { if (purchaseFound) { setPrDetail(purchaseFound); navigateTo(window.location.pathname, true); } }, [purchaseFound]);
-  const askedAdd = view === 'purchases' && adding && isFinanceAdmin;
+  const askedAdd = view === 'purchases' && !purchasingTab && adding && isFinanceAdmin;
   useEffect(() => { if (askedAdd) { setEditId(null); setShowForm('purchase'); navigateTo(window.location.pathname, true); } }, [askedAdd]);
   const receivingRow = purchaseReqs.find(request => request.id === receiving);
   const purchaseDrawer = () => {
@@ -997,7 +999,7 @@ export default function Finance() {
     <div>
       {/* Rebuilt pages draw their own prototype header, so the legacy module
           header is skipped for them to avoid two titles. */}
-      {view !== 'dashboard' && view !== 'finreq' && view !== 'approvals' && view !== 'procurement' && view !== 'settings' && (
+      {!purchasingTab && view !== 'dashboard' && view !== 'finreq' && view !== 'approvals' && view !== 'procurement' && view !== 'settings' && (
         <ModuleHeader moduleId="finance" title={VIEWS.find(v => v.id === view)?.label} />
       )}
 
@@ -1114,7 +1116,7 @@ export default function Finance() {
           )}
 
           {/* â”€â”€â”€ PURCHASE REQUESTS â”€â”€â”€ */}
-          {view === 'purchases' && (
+          {view === 'purchases' && !purchasingTab && (
             <div className={detailRow ? 'fin-with-drawer' : undefined}>
             <PurchaseRequests
               rows={register as unknown as import('./finance/PurchaseRequests').PurchaseRow[]}
@@ -1462,19 +1464,16 @@ export default function Finance() {
           {/* Project budgets are prepared here as well as in the project: the
               same engine, seen from the side that holds the money. */}
           {view === 'project-budgets' && <ProjectFinanceQueue />}
-          {/* Rebuilt Requests page (prototype-v2 layout, real records).
-              The old three-dashboard screen stays reachable at ?legacy. */}
-          {view === 'finreq' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
-            ? <FinanceRequestWorkflow />
-            : <FinanceRequestsV2 />)}
+          {/* Purchasing: requests, quotations, LPOs and goods on one page.
+              Every older screen stays reachable at its own address with ?legacy. */}
+          {purchasingTab && <Purchasing view={purchasingTab} />}
+          {view === 'finreq' && !purchasingTab && <FinanceRequestWorkflow />}
           {view === 'approvals' && <FinanceApprovalsV2 />}
           {view === 'suppliers' && <FinanceSuppliersV2 />}
           {view === 'settings' && <FinanceSettingsV2 />}
-          {view === 'lpos' && <LPOSystem embedded />}
-          {view === 'lpo-mgmt' && <LPOManagementSystem />}
-          {view === 'procurement' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
-            ? <Procurement embedded />
-            : <FinanceProcurementV2 />)}
+          {view === 'lpos' && !purchasingTab && <LPOSystem embedded />}
+          {view === 'lpo-mgmt' && !purchasingTab && <LPOManagementSystem />}
+          {view === 'procurement' && !purchasingTab && <Procurement embedded />}
           {view === 'accounting' && (
             ledgerLegacy ? (
               <div>

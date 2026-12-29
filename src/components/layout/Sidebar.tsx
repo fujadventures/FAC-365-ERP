@@ -10,7 +10,7 @@ import { useERP } from '@/context/ERPContext';
 import { NAV_ITEMS, getAllowedModules } from '@/data/constants';
 import type { ModuleId, NavItemChild } from '@/types';
 import { modulePath, navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
-import { FINANCE_VIEWS, FINANCE_VIEW_GROUPS, FINANCE_LEGACY_PATHS, financeViewHref, type FinanceView } from '@/data/finance-navigation';
+import { FINANCE_VIEWS, FINANCE_VIEW_GROUPS, FINANCE_LEGACY_PATHS, financeViewHref, type FinanceView, PURCHASING_PATHS } from '@/data/finance-navigation';
 import { HR_VIEWS, HR_VIEW_GROUPS, hrViewHref, type HrView } from '@/data/hr-navigation';
 import { SERVICE_SIDEBAR_VIEWS, serviceSidebarSection } from '@/data/services-navigation';
 import { PROJECT_SIDEBAR_VIEWS, projectSidebarSection } from '@/data/project-navigation';
@@ -198,7 +198,7 @@ const sections = [
 ];
 const financeScreen = (view: FinanceView): SidebarLink => {
   const meta = FINANCE_VIEWS.find(item => item.id === view)!;
-  return { id: 'finance-' + view, label: meta.label, icon: meta.icon, href: financeViewHref(view), children: [] };
+  return { id: 'finance-' + view, label: meta.label, icon: meta.icon, href: financeViewHref(view), children: [], ...(view === 'finreq' ? { also: PURCHASING_PATHS } : {}) };
 };
 
 const hrScreen = (view: HrView): SidebarLink => {
@@ -206,9 +206,9 @@ const hrScreen = (view: HrView): SidebarLink => {
   return { id: 'hr-' + view, label: meta.label, icon: meta.icon, href: hrViewHref(view), children: [] };
 };
 
-/** The approved Finance design's order: 14 pages under the dashboard. */
+/** The Finance order under the dashboard. Purchasing holds the requests, quotations, LPOs and goods. */
 const financeMenuOrder = new Map<string, number>([
-  'approvals', 'finreq', 'procurement', 'payables', 'suppliers', 'receivables', 'banking',
+  'approvals', 'finreq', 'payables', 'suppliers', 'receivables', 'banking',
   'budget', 'event-finance', 'accounting', 'vat', 'fixedassets', 'statements', 'settings',
 ].map((id, index) => ['finance-' + id, index]));
 
@@ -523,7 +523,7 @@ export function Sidebar() {
   /* A tab lights the page it belongs to; the dashboard and the official KPIs belong to the Manager's desk. */
   const administrationTab = pathname.split('/')[1] === 'administration' ? pathname.split('?')[0].split('/')[2] || 'dashboard' : null;
   const administrationActive = administrationTab ? 'administration-' + (pageOfView((administrationTab === 'outgoing' ? 'outgoing-letters' : ['official', 'facfiles'].includes(administrationTab) ? 'letters' : administrationTab) as AdministrationView)?.id ?? 'desk') : '';
-  const active = administrationActive && panelLinks.some(link => link.id === administrationActive) ? administrationActive : serviceSection && panelLinks.some(link => link.id === serviceActive) ? serviceActive : strategySection && panelLinks.some(link => link.id === strategyActive) ? strategyActive : explorationSection && panelLinks.some(link => link.id === explorationActive) ? explorationActive : trainingSection && panelLinks.some(link => link.id === trainingActive) ? trainingActive : destinationSection && panelLinks.some(link => link.id === destinationActive) ? destinationActive : projectSection && panelLinks.some(link => link.id === projectActive) ? projectActive : itSection && panelLinks.some(link => link.id === itActive) ? itActive : eventSection && panelLinks.some(link => link.id === eventActive) ? eventActive : panelLinks.filter(link=>hrefMatches(link.href,pathname)).sort((a,b)=>(b.href.length+(b.href.includes('?')?1000:0))-(a.href.length+(a.href.includes('?')?1000:0)))[0]?.id;
+  const active = administrationActive && panelLinks.some(link => link.id === administrationActive) ? administrationActive : serviceSection && panelLinks.some(link => link.id === serviceActive) ? serviceActive : strategySection && panelLinks.some(link => link.id === strategyActive) ? strategyActive : explorationSection && panelLinks.some(link => link.id === explorationActive) ? explorationActive : trainingSection && panelLinks.some(link => link.id === trainingActive) ? trainingActive : destinationSection && panelLinks.some(link => link.id === destinationActive) ? destinationActive : projectSection && panelLinks.some(link => link.id === projectActive) ? projectActive : itSection && panelLinks.some(link => link.id === itActive) ? itActive : eventSection && panelLinks.some(link => link.id === eventActive) ? eventActive : panelLinks.find(link => link.id === 'finance-finreq' && link.also?.some(href => hrefMatches(href, pathname)))?.id ?? panelLinks.filter(link=>hrefMatches(link.href,pathname)).sort((a,b)=>(b.href.length+(b.href.includes('?')?1000:0))-(a.href.length+(a.href.includes('?')?1000:0)))[0]?.id;
   const activeLink = panelLinks.find(link => link.id === active);
   const autoSegment: PageSegment = activeLink && !pinnedLink(activeLink) ? pageSegment(activeLink.label, activeLink.href) : 'work';
   const segmentKey = selected + '|' + pathname;

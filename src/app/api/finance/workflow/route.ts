@@ -14,21 +14,8 @@ import {POST as createSupplierBill} from '@/app/api/ap/invoices/route';
 import {rows} from '@/lib/finance-store';
 import {dubaiToday} from '@/lib/marketing-server';
 import {lpoStop} from '@/lib/org-records';
+import {procurementTransitions,requestTransitions} from '@/lib/purchasing-rules';
 
-const requestTransitions:Record<string,string[]>={
- Draft:['Draft','Assigned'],Submitted:['Assigned'],Assigned:['Under Finance Review'],
- 'Under Finance Review':['Returned for Correction','Pending Manager Approval','Rejected'],
- 'Returned for Correction':['Assigned'],'Returned by Manager':['Assigned'],
- 'Pending Manager Approval':['Approved','Returned by Manager','Rejected'],
- Approved:['LPO Created','Invoice Submitted'],'LPO Created':['LPO Available for Download'],'LPO Uploaded':['LPO Available for Download'],
- 'LPO Available for Download':['LPO Downloaded','Invoice Submitted'],'LPO Downloaded':['Invoice Submitted'],
- 'Invoice Submitted':['Invoice Under Review'],'Invoice Under Review':['Invoice Approved','Invoice Returned'],
- 'Invoice Returned':['Invoice Submitted'],'Invoice Approved':['Payment Processing'],'Payment Processing':['Payment Completed'],'Payment Completed':['Completed']
-};
-const procurementTransitions:Record<string,string[]>={
- Draft:['Manager Approval','Quotations Pending'],'Quotations Pending':['Manager Approval'],'Manager Approval':['Finance Review','Rejected'],'Finance Review':['LPO Generated','Rejected','Manager Approval'],
- 'LPO Generated':['Goods Received'],'Goods Received':['Invoice Submitted'],'Invoice Submitted':['Invoice Verified','Goods Received'],'Invoice Verified':['Paid'],Paid:['Closed','Completed']
-};
 function reserveSequence(db:Awaited<ReturnType<typeof getDb>>,key:string,seed:number){
  db.run('CREATE TABLE IF NOT EXISTS finance_sequences (id TEXT PRIMARY KEY,value INTEGER NOT NULL)');
  const value=Math.max(seed,Number(db.exec('SELECT value FROM finance_sequences WHERE id=?',[key])[0]?.values[0]?.[0]||0))+1;
@@ -67,6 +54,8 @@ export async function POST(req:NextRequest){
   const from=String(existing?.status||''),to=String(data.status||'');
   const transition=kind==='requests'?requestTransitions:procurementTransitions;
   if(existing&&version!==Number(existing._version))return NextResponse.json({error:'Record changed in another session. Refresh first.'},{status:409});
+  if(from==='Cancelled')return NextResponse.json({error:'This record is cancelled.'},{status:409});
+  if(existing?.hold&&from!==to)return NextResponse.json({error:'This record is on hold. Release it first.'},{status:409});
   if(!existing){
    if(owner!==auth.username&&!finance&&!manager)return NextResponse.json({error:'Requester must match your account.'},{status:403});
    if(migrate&&!manager&&!['Draft','Assigned','Submitted','Manager Approval'].includes(to))return NextResponse.json({error:'Ask Finance to import legacy approved records. Recovery copy retained.'},{status:409});
@@ -104,6 +93,8 @@ export async function POST(req:NextRequest){
     data.lpoNumber = issueDocumentNumber(db, 'LPO', data.lpoDate || new Date().toISOString(), 'workflow-lpo:' + kind + ':' + data.id);
   }
   const savedData={...data};
+  /* Set only through /api/finance/purchasing; an older screen that saves the whole record cannot change them. */
+  for(const key of ['hold','receipts','goodsClosed','cancelledBy'])if(existing?.[key]===undefined)delete savedData[key];else savedData[key]=existing[key];
   if(existing)savedData.history=[{action:from===to?'Record updated':from+' → '+to,user:auth.username,userName:auth.user.name||auth.username,date:new Date().toISOString(),details:'Saved on the server'},...(Array.isArray(existing.history)?existing.history:[])];
   if(existing?._legacyFinancial)savedData._legacyFinancial=true;
   if(migrate&&!existing)savedData._legacyFinancial=true;
@@ -243,7 +234,7 @@ export async function POST(req:NextRequest){
     const number=String(data.lpoNumber||'');const id='WF-LPO:'+kind+':'+data.id;
     const prior=rows<Record<string,unknown>>(db,'lpos').find(l=>{try{const d=JSON.parse(String(l.data||'{}'));return d.requestId===data.id||d.lpoNumber===number}catch{return false}});
     const priorDoc=JSON.parse(String(prior?.data||'{}'));
-    const doc={attachments:[],files:[],priority:'Medium',category:'Procurement',description:data.title||data.justification||'',invoiceNo:data.invoiceNumber||'',closedDate:'',...priorDoc,id:String(prior?.id||id),requestId:data.id,requestTitle:data.title||data.justification,supplier:data.vendorName||data.selectedVendor||'',amount:data.estimatedAmount||data.lpoTotal||data.totalEstimated||0,lpoNumber:number,date:data.date||data.lpoDate,dept:data.dept,status:'Generated',docStatus:data.lpoAttachment?'Uploaded':'Generated',attachmentData:data.lpoAttachment||'',attachmentName:data.lpoAttachmentName||'',budgetChoice:data.budgetChoice,managerApproval:data.managerApproval||data.mgrApproval||'Approved',financeApproval:priorDoc.financeApproval||data.financeApproval||'Pending',paymentStatus:['Payment Completed','Paid','Completed'].includes(to)?'Paid':priorDoc.paymentStatus||'Pending',createdBy:auth.username,requestSubmittedBy:owner};
+    const doc={attachments:[],files:[],priority:'Medium',category:'Procurement',description:data.title||data.justification||'',invoiceNo:data.invoiceNumber||'',closedDate:'',...priorDoc,id:String(prior?.id||id),requestId:data.id,requestTitle:data.title||data.justification,supplier:data.vendorName||data.selectedVendor||'',amount:(kind==='requests'&&data.lpoTotal)||data.estimatedAmount||data.lpoTotal||data.totalEstimated||0,lpoNumber:number,date:data.date||data.lpoDate,dept:data.dept,status:'Generated',docStatus:data.lpoAttachment?'Uploaded':'Generated',attachmentData:data.lpoAttachment||'',attachmentName:data.lpoAttachmentName||'',budgetChoice:data.budgetChoice,managerApproval:data.managerApproval||data.mgrApproval||'Approved',financeApproval:priorDoc.financeApproval||data.financeApproval||'Pending',paymentStatus:['Payment Completed','Paid','Completed'].includes(to)?'Paid':priorDoc.paymentStatus||'Pending',createdBy:auth.username,requestSubmittedBy:owner};
     if(number&&!upsert(db,'lpos',{...(prior||{}),id:doc.id,lpoNo:number,desc:String(doc.requestTitle||''),supplier:String(doc.supplier),amount:Number(doc.amount),date:String(doc.date||''),dept:String(doc.dept||''),managerApproval:doc.managerApproval,paymentStatus:doc.paymentStatus,invoiceNo:data.invoiceNumber||'',status:doc.docStatus,data:JSON.stringify({...JSON.parse(String(prior?.data||'{}')),...doc})}))throw new Error('LPO document could not be linked.');
   }
   const saved=await writeWorkflow(kind,savedData,owner,version);saveDb();bumpDataStamp('lpos','finance_workflow_records');

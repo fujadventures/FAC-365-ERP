@@ -104,6 +104,7 @@ export async function POST(req: NextRequest) {
       .find(row => row.id === history.budgetId && !row.isDeleted);
     return NextResponse.json({ request, history, budget: currentBudget ? budgetCodec.fromRow(currentBudget) : undefined });
   }
+  if (request.hold) return NextResponse.json({ error: 'This purchase is on hold. Release it first.' }, { status: 409 });
   if (!purchaseTransitions[request.status]?.includes(status)) {
     return NextResponse.json({ error: 'The request status has changed. Refresh before continuing.' }, { status: 409 });
   }

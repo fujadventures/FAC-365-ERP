@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticateFinanceCsrf } from '@/lib/finance-access';
 import { getDb, queryById, saveDb } from '@/lib/db';
 import { bumpDataStamp } from '@/app/api/sync/store';
-import { findSupplierContact, markLpoSent } from '@/lib/lpo-document';
+import { findSupplierContact, lpoBlocked, markLpoSent } from '@/lib/lpo-document';
 import { sendEmail, isEmailConfigured } from '@/lib/email';
 import { writeAudit } from '@/lib/audit-store';
 import { dubaiDate } from '@/lib/department-kpis';
@@ -38,6 +38,9 @@ export async function POST(req: NextRequest) {
   }
   const lpoId = String(body.lpoId || '').trim().slice(0, 120);
   if (!lpoId) return NextResponse.json({ error: 'LPO id is required.' }, { status: 400 });
+
+  const blocked = await lpoBlocked(lpoId, true);
+  if (blocked) return NextResponse.json({ error: blocked }, { status: 409 });
 
   const db = await getDb();
   const row = queryById(db, 'lpos', lpoId);

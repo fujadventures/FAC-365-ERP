@@ -803,6 +803,19 @@ export interface PurchaseRequest {
   files?: { name: string; size: number; type: string }[];
   /** Each delivery, oldest first. Without any, a Received purchase arrived in full (before Dec 2026). */
   receipts?: GoodsReceipt[];
+  /* Set on the Purchasing page. */
+  hold?: { by: string; at: string; reason: string };
+  assignedTo?: string;
+  assignedToName?: string;
+  supplier?: string;
+  lpoNumber?: string;
+  deliveryDate?: string;
+  paymentTerms?: string;
+  quotations?: import('@/lib/purchasing-rules').Quote[];
+  singleSourceJustification?: string;
+  papers?: { id: string; name: string; by: string; at: string }[];
+  comments?: { userName: string; date: string; text: string }[];
+  history?: { action: string; userName: string; date: string; details?: string }[];
 }
 
 export interface GoodsReceipt {

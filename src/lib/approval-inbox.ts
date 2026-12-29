@@ -70,6 +70,8 @@ export interface InboxItem {
   /** The username whose authority is used, when it is not the reader's own. */
   holder?: string;
   reassignedBy?: string;
+  /** The saved version, for a register that refuses a decision on an older one. */
+  version?: number;
   /** The owning module's own call. Missing when the decision needs more than a yes or a reason. */
   decide?: Decision;
 }
@@ -97,7 +99,11 @@ function decisionOf(item: InboxItem): Decision | undefined {
     const about = { table: kind === 'Event approval' ? 'events' : 'event_requests', id, eventTitle: item.title, ...(kind === 'Event approval' ? { eventId: id } : {}) };
     return { url: '/api/events?action=approve', reasonKey: 'comments', approve: { ...about, decision: 'Approved' }, back: { ...about, decision: 'Returned for Revision' }, reject: { ...about, decision: 'Rejected' } };
   }
-  if (kind === 'Purchase request' && item.status === 'Awaiting manager approval') return { url: '/api/finance/purchase-requests', method: 'PATCH', approve: { id, status: 'Approved' }, reject: { id, status: 'Rejected' } };
+  if (kind === 'Purchase request' && item.status === 'Awaiting manager approval') return { url: '/api/finance/purchasing', approve: { action: 'approve', key: 'purchase:' + id }, reject: { action: 'reject', key: 'purchase:' + id } };
+  if (kind === 'Requisition') {
+    const about = { key: 'requisition:' + id, version: item.version };
+    return { url: '/api/finance/purchasing', approve: { action: 'approve', ...about }, reject: { action: 'reject', ...about } };
+  }
   if (kind === 'Leave request') return { url: '/api/org/leave', approve: { action: 'approve', id }, reject: { action: 'reject', id } };
   if (kind === 'Work report') return { url: `/api/work-reports/${encodeURIComponent(id)}/actions`, reasonKey: 'comment', approve: { action: 'approve' }, back: { action: 'manager-return' }, reject: { action: 'reject' } };
   return undefined;
@@ -369,9 +375,9 @@ async function collect(actor: Actor): Promise<InboxItem[]> {
 
   /* Purchasing: the manager's yes, then Finance placing the order. */
   for (const request of queryAll(db, 'purchase_requests')) {
-    if (Number(request.isDeleted || 0)) continue;
+    if (Number(request.isDeleted || 0) || parseProjectJson<Record<string, unknown>>(request.data, {}).hold) continue;
     const status = String(request.status || '');
-    const wantsManager = status === 'Pending Manager Approval' && canApprovePurchase(actor);
+    const wantsManager = status === 'Pending Manager Approval' && canApprovePurchase(actor) && (org || inDepartment(actor, 'Finance') || canApproveDepartmentWorkflow(actor, { dept: request.dept }));
     const wantsFinance = status === 'Approved' && canProcessPurchase(actor);
     if (!wantsManager && !wantsFinance) continue;
     const item = row('Procurement', 'Purchase request', request, '/finance/purchases', {
@@ -411,8 +417,9 @@ async function collect(actor: Actor): Promise<InboxItem[]> {
   for (const [kind, label, status, owner] of [['requests', 'Finance request', 'Pending Manager Approval', 'submittedBy'], ['procurement', 'Requisition', 'Manager Approval', 'requester']] as const) {
     const waits = (record: Record<string, unknown>) => org || (normalizeAccess(actor.role) === 'manager' && normalizeAccess(actor.dept) === 'finance') || (kind === 'procurement' && canApproveDepartmentWorkflow(actor, record));
     for (const record of await readWorkflow(kind).catch(() => [])) {
-      if (record.status !== status || !waits(record)) continue;
+      if (record.status !== status || record.hold || !waits(record)) continue;
       const item = row('Finance', label, record, kind === 'requests' ? '/finance/requests' : '/finance/purchases', { title: short(record.title || record.justification), amount: record.estimatedAmount ?? record.totalEstimated, status: 'Awaiting manager approval', by: short(record[owner]), at: short(record.date) });
+      item.version = Number(record._version) || 0;
       item.preparedByMe = same(record[owner]) || same(record.financeReviewedBy);
       items.push(item);
     }

@@ -235,6 +235,8 @@ export async function POST(req: NextRequest) {
       for(const row of list){
         const prior=queryById(db,'lpos',String(row.id));
         if(!prior)return NextResponse.json({error:'Create LPO documents from an approved workflow request.'},{status:409});
+        // A browser that still has the old list cannot bring a cancelled order back.
+        if(prior.status==='Cancelled'){Object.assign(row,prior);continue;}
         const original=JSON.parse(String(prior.data||'{}')),incoming=JSON.parse(String(row.data||'{}'));
         for(const key of ['requestId','lpoNumber','amount','managerApproval','financeApproval','paymentStatus']){
           if(incoming[key]!==undefined&&JSON.stringify(incoming[key])!==JSON.stringify(original[key]))return NextResponse.json({error:'LPO financial and approval fields must be updated through their workflow.'},{status:409});

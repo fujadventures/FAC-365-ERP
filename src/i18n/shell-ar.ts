@@ -129,6 +129,9 @@ export const SHELL_AR: Record<string, string> = {
   // Finance
   'General Ledger': 'دفتر الأستاذ العام',
   'Procurement & LPO': 'المشتريات وأوامر الشراء',
+  'Purchasing': 'المشتريات',
+  'Quotations': 'عروض الأسعار',
+  'Goods Received': 'البضائع المستلمة',
   'Payables': 'الذمم الدائنة',
   'Receivables': 'الذمم المدينة',
   'Suppliers': 'الموردون',

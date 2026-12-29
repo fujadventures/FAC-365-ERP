@@ -2,7 +2,7 @@ import {hasOrganizationAccess,inDepartment} from '@/lib/access-policy';
 import { NextResponse, type NextRequest } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 
-type Actor = { role?: string; dept?: string };
+type Actor = { role?: string | null; dept?: string | null };
 export const isFinanceStaff = (user: Actor) => hasOrganizationAccess(user) || inDepartment(user,'Finance','Accounting');
 export const canReadFinance = (user: Actor) => isFinanceStaff(user);
 

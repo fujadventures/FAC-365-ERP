@@ -18,6 +18,8 @@ export function departmentApiDenial(user:AccessActor,path:string):string|null{
  if(hasOrganizationAccess(user))return null;
  const route=path.replace(/\/$/,'');
  // Shared requisitions retain their existing requester/assigned-officer controls.
+ // Purchasing shows a person their own purchases and a manager their department's; the route checks the person and the row.
+ if(route==='/api/finance/purchasing')return null;
  if(route==='/api/finance/workflow'||route==='/api/finance/event-finance')return null;
  if(route==='/api/projects/workspace')return null;
  if(route==='/api/projects/budget' && inDepartment(user, 'Finance', 'Accounting'))return null;

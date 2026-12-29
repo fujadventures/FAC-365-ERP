@@ -45,6 +45,20 @@ async function findRequisition(requestId: string): Promise<{ kind: WorkflowKind;
   return null;
 }
 
+/** Why this order may not be changed or sent now, or ''. */
+export async function lpoBlocked(lpoId: string, sending: boolean): Promise<string> {
+  const db = await getDb();
+  const found = readLpo(db, lpoId);
+  if (!found) return '';
+  if (asText(found.row.status) === 'Cancelled') return 'This LPO is cancelled.';
+  if (!sending) return '';
+  const id = asText(found.blob.requestId);
+  const purchase = id ? queryById(db, 'purchase_requests', id) : null;
+  let held: unknown = (await findRequisition(id))?.record.hold;
+  if (!held && purchase) try { held = JSON.parse(asText(purchase.data) || '{}').hold; } catch { /* an old row without data */ }
+  return held ? 'This purchase is on hold. Release it before the LPO is sent.' : '';
+}
+
 /**
  * Attaches the signed document to the LPO and to its requisition, and brings
  * the Finance approval stamp onto the document when the requisition already

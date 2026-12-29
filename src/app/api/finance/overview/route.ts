@@ -34,7 +34,7 @@ export async function GET(req:NextRequest){
  const workflows=[...await readWorkflow('requests'),...await readWorkflow('procurement')];
  const requests=workflows.filter(r=>!['Completed','Closed','Paid','Payment Completed','Rejected'].includes(String(r.status)));
  const petty=readPettyCashLedger(db).balance;
- const lpos=queryAll(db,'lpos').filter(r=>!r.isDeleted&&r.paymentStatus!=='Paid'&&r.status!=='Rejected');
+ const lpos=queryAll(db,'lpos').filter(r=>!r.isDeleted&&r.paymentStatus!=='Paid'&&!['Rejected','Cancelled'].includes(String(r.status)));
  const assets=queryAll(db,'fixed_assets').filter(a=>a.status==='Active');
  return NextResponse.json({budgets,cashBalance:cashBalance(db,today),pettyCash:Math.round(petty*100)/100,openLpos:lpos.length,openRequests:requests.length,legacyRecords:workflows.filter(r=>r._legacyFinancial).length,assetBookValue:assets.reduce((n,a)=>n+num(a.purchaseCost)-num(a.accumulatedDepreciation),0),monthly:monthly.map(m=>({...m,expenses:Math.round(m.expenses*100)/100,revenue:Math.round(m.revenue*100)/100})),asOf:today});
 }

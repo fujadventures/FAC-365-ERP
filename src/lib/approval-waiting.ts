@@ -51,7 +51,7 @@ export async function collectWaitingItems(): Promise<WaitingItem[]> {
 
   const db = await getDb();
   for (const p of queryAll(db, 'purchase_requests')) {
-    if (Number(p.isDeleted || 0) || String(p.status || '') !== 'Pending Manager Approval') continue;
+    if (Number(p.isDeleted || 0) || String(p.status || '') !== 'Pending Manager Approval' || /"hold":\{/.test(String(p.data || ''))) continue;
     const requester = people.find(u => [u.username, u.name].map(normalizeAccess).includes(normalizeAccess(p.requester || p.requestedBy)));
     // Without a named manager, the managers of the requesting department decide.
     const heads = requester?.managerUsername ? [requester.managerUsername] : people.filter(u => String(u.role) === 'Manager' && departmentName(u.dept) === departmentName(p.dept) && u !== requester).map(u => u.username);
