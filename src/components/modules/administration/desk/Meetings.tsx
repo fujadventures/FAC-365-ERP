@@ -105,7 +105,8 @@ export function MeetingsTab() {
   const onTime = written.filter(m => Date.parse(writtenAt(m)!.slice(0, 10)) - Date.parse(m.date) <= 2 * 864e5);
   const openRooms = office.records.room.filter(r => r.open !== false);
   const busy = openRooms.filter(r => office.slots.some(s => s.date === office.today && s.room.toLowerCase() === text(r.name).toLowerCase()));
-  const best = openRooms.flatMap(r => Array.from({ length: 5 }, (_, i) => shift(office.today, i + 1)).filter(d => ![0, 6].includes(new Date(d + 'T00:00:00Z').getUTCDay())).flatMap(d => freeTimes(office.slots, text(r.name), d, minutes).filter(t => t >= '09:00').slice(0, 1).map(t => ({ room: text(r.name), date: d, time: t })))).slice(0, 4);
+  /* The first free time of each working day, in the first room that has it. */
+  const best = Array.from({ length: 7 }, (_, i) => shift(office.today, i + 1)).filter(d => ![0, 6].includes(new Date(d + 'T00:00:00Z').getUTCDay())).flatMap(date => openRooms.map(r => ({ room: text(r.name), date, time: freeTimes(office.slots, text(r.name), date, minutes).find(t => t >= '09:00') ?? '' })).filter(b => b.time).sort((a, b) => a.time.localeCompare(b.time)).slice(0, 1)).slice(0, 4);
   const actionWords = (m: AdminMeeting) => { const all = w.actionsOf(m), open = all.filter(openAction).length; return all.length ? `${open} of ${all.length}` : '—'; };
   const config: PageConfig<AdminMeeting> = {
     title: 'Meetings', purpose: 'Administration · plan, record, follow', crumb: 'Meetings', home: HOME, icon: 'users', idOf: m => m.id, detailTitle: m => m.title, detailRef: m => m.refNo || m.id, dateOf: m => m.date,

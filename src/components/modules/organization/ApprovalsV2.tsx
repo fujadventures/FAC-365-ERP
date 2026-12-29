@@ -10,6 +10,8 @@ import { day, DECISION_TARGET_DAYS, num, text, type Rec } from '@/lib/org-rules'
 import { ticks } from '../assets/parts';
 import { PanelButtons, useAsk, Window } from '../events/useEvents';
 import { CardsView, dayText, Facts, goto, money, plural, stampText, sum, type Saved } from '../projects/shared';
+import { OfficeProvider } from '../administration/desk/useOffice';
+import { useFromAdministration } from './FromAdministration';
 import { facts, HOME, listOf, useOrganization } from './useOrganization';
 
 /* Organization · Approvals Inbox (01-Organization--approvals-inbox.html). One list of every decision; the owning module's own rules take it. */
@@ -31,6 +33,10 @@ const sizeOf = (r: Row) => r.amount === null ? 'No amount' : r.amount < 5000 ? '
 const daysText = (n: number) => n < 1 ? 'Today' : plural(Math.round(n), 'day');
 
 export default function ApprovalsV2() {
+  return <OfficeProvider><Approvals /></OfficeProvider>;
+}
+function Approvals() {
+  const fromAdministration = useFromAdministration();
   const page = useOrganization('approvals');
   const { ask, node } = useAsk();
   const [rules, setRules] = useState(false);
@@ -127,7 +133,7 @@ export default function ApprovalsV2() {
 
   return (
     <ProtoV2 label="Approvals inbox">
-      <PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} />
+      <PageV2 config={fromAdministration ? { ...config, panels: fromAdministration, panelColumns: 1 } : config} rows={rows} loading={page.loading} error={page.error || undefined} />
       {rules ? <Window title="Approval rules" onClose={() => setRules(false)}>
         <Facts items={[['Approve many at once', `Same type, each under ${money(num(settings.bulkLimit))}`], ['Moves up after', data.escalationDays ? plural(num(data.escalationDays), 'working day') : 'Never'], ['Target', `${DECISION_TARGET_DAYS} working days for one decision`]]} />
         <PanelButtons items={[

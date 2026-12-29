@@ -139,7 +139,7 @@ export function IncomingLetters() {
   const closed = rows.filter(l => ['Replied', 'Closed'].includes(work.inFace(l)));
   const onTime = closed.filter(l => !l.dueDate || !l.sentDate || l.sentDate <= l.dueDate.slice(0, 10));
   const linked = rows.filter(l => work.thread(l).answers.length);
-  const senders = Object.entries(rows.reduce<Record<string, number>>((m, l) => { m[partyOf(l)] = (m[partyOf(l)] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const senders = Object.entries(rows.reduce<Record<string, number>>((m, l) => { m[partyOf(l)] = (m[partyOf(l)] || 0) + 1; return m; }, {})).filter(([name]) => name && name !== '—').sort((a, b) => b[1] - a[1]).slice(0, 5);
   const knownOffices = [...new Set([...office.records.contact.map(c => text(c.org)), ...rows.map(partyOf)])].filter(o => o && o !== '—').sort();
 
   const fields = (edit: boolean): NonNullable<PageConfig<AdvancedLetter>['form']>['sections'] => [{
@@ -197,7 +197,7 @@ export function IncomingLetters() {
             <label className="dk-f">Person<select className="dk-in" disabled={!may} value={v.assign || ''} onChange={e => setV({ ...v, assign: e.target.value })}><option value="">Its manager</option>{office.names.map(n => <option key={n}>{n}</option>)}</select></label>
             <label className="dk-f">Answer by<input type="date" className="dk-in" disabled={!may} min={office.today} value={v.due || ''} onChange={e => setV({ ...v, due: e.target.value })} /></label>
           </div>
-          <label className="dk-f">In your words<textarea className="dk-in" rows={2} disabled={!may} value={v.note || ''} onChange={e => setV({ ...v, note: e.target.value })} placeholder="What you want to happen" /></label>
+          <label className="dk-f grow">In your words<textarea className="dk-in" rows={2} disabled={!may} value={v.note || ''} onChange={e => setV({ ...v, note: e.target.value })} placeholder="What you want to happen" /></label>
           <div className="dk-r"><small>Copies to</small>{DEPARTMENT_NAMES.filter(d => d !== v.dept).slice(0, 13).map(d => <button key={d} type="button" disabled={!may} aria-pressed={copies.includes(d)} className={`dk-ch${copies.includes(d) ? ' on' : ''}`} style={{ padding: '5px 10px', fontSize: 12 }} onClick={() => setV({ ...v, copies: (copies.includes(d) ? copies.filter(c => c !== d) : [...copies, d]).join(', ') })}>{d}</button>)}</div>
           <div className="dk-r"><label className="dk-r" style={{ fontSize: 14, fontWeight: 600 }}><input type="checkbox" disabled={!may || !v.assign} checked={v.follow === 'Yes'} onChange={e => setV({ ...v, follow: e.target.checked ? 'Yes' : 'No' })} />Follow it up as a directive</label><span className="sp" />
             <button type="button" className="btn btn-secondary" onClick={() => openIn('incoming', one.id)}>Read</button>

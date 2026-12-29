@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import type { Database as SqlJsDatabase } from 'sql.js';
 import { listDelegations, isActiveOn } from '@/lib/approval-engine';
-import { adminMeetingCodec } from '@/lib/admin-datasets';
+import { adminDocumentCodec, adminMeetingCodec } from '@/lib/admin-datasets';
 import { queryAll, queryById } from '@/lib/db';
 import { officeRecords } from '@/lib/office-store';
 import { accountList } from '@/lib/exploration-server';
 import { leaveOf } from '@/lib/leave-days';
 import { markOf } from '@/lib/letter-print';
 import { dubaiToday, fileResponse } from '@/lib/marketing-server';
-import { closesDirective, headOfOffice, hosts, inOffice, isManager, isMe, mayReadPaper, meetingSlot, recordSlot, text, worksOnDirective, type OfficeKind, type OfficeRow, type Person, type Slot } from '@/lib/office-rules';
+import { closesDirective, EVERYBODY, headOfOffice, hosts, inOffice, isFor, isManager, isMe, MANAGERS, mayReadPaper, meetingSlot, recordSlot, text, worksOnDirective, type OfficeKind, type OfficeRow, type Person, type Slot } from '@/lib/office-rules';
 import { sendAlerts, type Alert } from '@/lib/org-server';
 import { checkedFiles, projectCommand, projectRead, refuse, type CommandResult, type ProjectCommand } from '@/lib/project-records';
 import { workPolicy } from '@/lib/services-server';
@@ -44,6 +44,14 @@ function visible(kind: OfficeKind, row: OfficeRow, me: Person): boolean {
   return kind === 'room' || (kind === 'booking' && isMe(me, row.createdBy)) || (kind === 'contract' && isMe(me, row.owner));
 }
 
+/** The documents Administration published for all staff or for the managers, as this person may read them. */
+function library(db: SqlJsDatabase, me: Person, today: string) {
+  type Doc = ReturnType<typeof adminDocumentCodec.fromRow> & { audience?: string; validUntil?: string; version?: number };
+  return queryAll(db, 'admin_documents').filter(row => !row.isDeleted).map(row => adminDocumentCodec.fromRow(row) as Doc)
+    .filter(d => ['Published', 'Approved'].includes(d.status) && [EVERYBODY, MANAGERS].includes(text(d.audience)) && isFor(d.audience, me) && !(text(d.validUntil) && text(d.validUntil) < today))
+    .sort((a, b) => text(b.uploadDate).localeCompare(text(a.uploadDate)));
+}
+
 const KINDS: OfficeKind[] = ['directive', 'paper', 'committee', 'room', 'booking', 'visit', 'trip', 'gift', 'contract', 'contact', 'disposal', 'rule', 'search', 'template'];
 
 /** The one snapshot of the Administration pages, or one file with `?file=`. */
@@ -57,6 +65,13 @@ export async function officeRead(req: NextRequest) {
       const file = queryById(db, 'office_files', fileId);
       const mine = file && KINDS.some(kind => seen[kind].some(row => row.id === file.recordId));
       return mine && file.content instanceof Uint8Array ? fileResponse(file, req.nextUrl.searchParams.has('show')) : NextResponse.json({ error: 'File not found.' }, { status: 404 });
+    }
+    const shelf = library(db, me, today);
+    const docId = req.nextUrl.searchParams.get('doc');
+    if (docId) {
+      const file = shelf.find(d => d.id === docId)?.attachments?.at(-1);
+      const data = /^data:[^,]*;base64,([\s\S]+)$/.exec(text(file?.url));
+      return file && data ? fileResponse({ id: docId, name: file.name, content: new Uint8Array(Buffer.from(data[1], 'base64')) }, false) : NextResponse.json({ error: 'File not found.' }, { status: 404 });
     }
     const accounts = await accountList();
     const office = inOffice(me);
@@ -82,6 +97,7 @@ export async function officeRead(req: NextRequest) {
       me: { ...people.find(p => p.username === username), username, name: me.name, role: text(me.role), dept: text(me.dept) }, today, office, head: headOfOffice(me),
       records: seen, reads, files, people, away, series, auto,
       slots: roomSlots(db).filter(s => s.date >= today.slice(0, 8) + '01').map(s => (office || seen.booking.some(b => b.id === s.id) || seen.visit.some(v => v.id === s.id) ? s : { ...s, title: 'Busy' })),
+      library: shelf.map(d => ({ id: d.id, name: d.name, folder: text(d.category), version: d.version || 1, day: text(d.uploadDate), file: text(d.attachments?.at(-1)?.url).startsWith('data:') })),
       signer: signer ? { name: signer.name, username: signer.username, signature: !!markOf(db, 'signature', signer.username), stamp: !!markOf(db, 'stamp', '') } : null,
     };
   });

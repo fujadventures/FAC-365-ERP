@@ -9,12 +9,12 @@ import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import DeptHome from '@/components/ui/DeptHome';
 import { openOutOfOffice } from '@/lib/approval-ui';
 import { answeredLetter, decidesLetter, letterStage, mayInstruct, replyDays } from '@/lib/letter-rules';
-import { directiveFace, directiveOpen, isMe, paperFace, signsPapers, text, timeText, worksOnDirective } from '@/lib/office-rules';
+import { directiveFace, directiveOpen, isFor, isMe, listOf, paperFace, signsPapers, text, timeText, worksOnDirective } from '@/lib/office-rules';
 import { num, transferChain } from '@/lib/org-rules';
 import type { AdvancedLetter } from '@/types';
 import { useBudget, useSpending } from './Budget';
 import { useDiary, type DayItem } from './Calendar';
-import { directiveSections, addDirective } from './Directives';
+import { directiveSections, addDirective, paperLetter } from './Directives';
 import { useDocuments } from './Documents';
 import { INSTRUCTIONS, overLimit, spell, useLetterWork, waited } from './letterWork';
 import { useMeetingWork } from './Meetings';
@@ -85,7 +85,7 @@ export function useDecisions() {
       const waiting = text(p.status) === 'Signature', kind: Kind = p.type === 'Circular' ? 'Circular' : 'Decision', empty = !text(p.body);
       list.push({
         id: 'paper:' + p.id, kind, code: p.code, title: text(p.title), from: office.nameOf(p.createdBy), dept: office.deptOf(p.createdBy) || 'Administration', amount: 0, since: text(p.updatedAt) || text(p.createdAt), due: text(p.from), decided: text(p.signedAt).slice(0, 10), state: waiting ? (signs ? 'Waiting' : 'With somebody else') : 'Approved', warning: waiting && empty ? 'No text' : '', why: 'The General Manager signs',
-        checks: [{ title: 'Text', text: empty ? 'The page is empty' : 'On the letterhead', pill: empty ? 'Missing' : 'Complete', tone: empty ? 'cr' : 'ok' }, { title: 'In force from', text: short(p.from), pill: text(p.from) && text(p.from) < office.today ? 'In the past' : 'Fine', tone: text(p.from) && text(p.from) < office.today ? 'at' : 'ok' }], facts: [['Type', text(p.type)], ['Status', face]], steps: steps(['Written', 'Your signature', 'Sent and read'], waiting ? 1 : 2, ['', waiting ? 'Now' : '']), open: () => openIn(kind === 'Circular' ? 'circulars' : 'decisions', p.id),
+        checks: [{ title: 'Text', text: empty ? 'The page is empty' : 'On the letterhead', pill: empty ? 'Missing' : 'Complete', tone: empty ? 'cr' : 'ok' }, { title: 'In force from', text: short(p.from), pill: text(p.from) && text(p.from) < office.today ? 'In the past' : 'Fine', tone: text(p.from) && text(p.from) < office.today ? 'at' : 'ok' }, { title: 'Who gets it', text: listOf(p.audience).map(a => office.nameOf(a)).join(', ') || 'Nobody', pill: count(office.people.filter(w => isFor(p.audience, w)).length, 'person', 'people'), tone: 'in' }, { title: 'Until', text: text(p.until) ? short(p.until) : 'No end date', pill: text(p.until) ? 'Ends' : 'Open', tone: 'nu' }], letter: paperLetter(p), facts: [['Type', text(p.type)], ['Status', face]], steps: steps(['Written', 'Your signature', 'Sent and read'], waiting ? 1 : 2, ['', waiting ? 'Now' : '']), open: () => openIn(kind === 'Circular' ? 'circulars' : 'decisions', p.id),
         ...(waiting && signs ? { yes: () => office.act('paper.sign', { id: p.id }, 'Signed and sent'), back: (reason: string) => office.act('paper.back', { id: p.id, reason }, 'Returned') } : {}),
       });
     }
@@ -154,7 +154,7 @@ export function ApprovalsTab() {
   const panels = (
     <div className="dk-g">
       <Card icon="list" span="s4" title="Waiting for me" sub={mine.length ? 'Due first' : 'Nothing at the moment'}>
-        {mine.length ? <div className="dk-wait">{mine.slice(0, 6).map(i => <button key={i.id} type="button" aria-pressed={one?.id === i.id} onClick={() => pick(i.id)}><span><b>{i.title}</b><small className={i.due && i.due < office.today ? 'cr' : ''}>{i.due ? dueText(i.due, office.today) : ''}</small></span><small>{i.kind} · {i.amount ? aed(i.amount) : i.from}</small><i className={`pill ${i.warning ? 'cr' : 'ok'}`}>{i.warning || 'No problem'}</i></button>)}{mine.length > 6 ? <small>+ {mine.length - 6} more in the list below</small> : null}</div>
+        {mine.length ? <div className="dk-wait">{mine.slice(0, 4).map(i => <button key={i.id} type="button" aria-pressed={one?.id === i.id} onClick={() => pick(i.id)}><span><b>{i.title}</b><small className={i.due && i.due < office.today ? 'cr' : ''}>{i.due ? dueText(i.due, office.today) : ''}</small></span><small>{i.kind} · {i.amount ? aed(i.amount) : i.from}</small><i className={`pill ${i.warning ? 'cr' : 'ok'}`}>{i.warning || 'No problem'}</i></button>)}{mine.length > 4 ? <small>+ {mine.length - 4} more in the list below</small> : null}</div>
           : <><Nothing icon="check" title="Everything is decided" text="Letters, circulars, documents, minutes and money come here when they need you." />{waiting.length ? <Lines items={waiting.slice(0, 4).map(i => ({ key: i.id, icon: ICON[i.kind], tone: 'nu', title: i.title, text: 'With somebody else', run: i.open }))} /> : null}</>}
       </Card>
       <Card icon={one ? ICON[one.kind] : 'checks'} span="s8" title={one ? one.title : 'Your decision'} sub={one ? `${one.code} · ${one.from} · ${one.dept}` : 'The checks of the ERP stand beside each request'} side={one ? <button type="button" className="btn btn-secondary btn-xs" onClick={one.open}><Icon name="eye" />Open</button> : undefined} spread>

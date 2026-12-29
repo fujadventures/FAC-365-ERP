@@ -34,7 +34,7 @@ const dmy = (value: string) => {
 };
 
 export function cellText<T>(col: Column<T>, row: T): string {
-  if (col.value) return col.value(row);
+  if (col.value) { const v = col.value(row); return col.kind === 'date' && /^\d{4}-\d\d-\d\d$/.test(v) ? dmy(v) : v; }
   const raw = (row as unknown as Record<string, unknown>)[col.key];
   if (raw === undefined || raw === null || raw === '') return '—';
   if (col.kind === 'money') return money(Number(raw));
@@ -331,7 +331,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     const keyOf = (r: T): number | string => {
       const raw = (r as unknown as Record<string, unknown>)[col.key];
       if ((col.kind === 'money' || col.kind === 'num') && raw !== '' && raw != null && Number.isFinite(Number(raw))) return Number(raw);
-      if (col.kind === 'date' && raw) return String(raw);
+      if (col.kind === 'date' && (raw || col.value)) return String(raw || col.value?.(r) || '');
       return cellText(col, r).toLowerCase();
     };
     return [...list].sort((a, b) => { const x = keyOf(a), y = keyOf(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });

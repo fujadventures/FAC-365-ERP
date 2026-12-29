@@ -13,6 +13,7 @@ import { PAGES_AR } from '@/i18n/pages-ar';
 import { pageWordAr } from '@/i18n/services-ar';
 import { planWordAr } from '@/i18n/it-plan-ar';
 import { orgWordAr } from '@/i18n/organization-ar';
+import { administrationWordAr } from '@/i18n/administration-ar';
 import { sentenceCase } from '@/i18n/sentence-case';
 /* Where BV-01 asks for sentence case: headings, buttons, tabs, links, labels and table heads. */
 const SC_SCOPE = 'h1, h2, h3, h4, h5, h6, button, [role="button"], [role="tab"], a, th, label, legend, summary, option, [data-metric-label], .kpi-label, .stat-lbl, .section-label, .nav-label, .rail-context-section, [class*="title" i], [class*="label" i], [class*="head" i]';
@@ -76,6 +77,8 @@ function translate(text: string, el: Element | null): string | null {
   if (plan) return plan;
   /* First, because a page's own word is more exact than the common one. */
   const known = (word: string) => shellAr(word) || COMMON_AR[word] || DASH_AR[word] || PAGES_AR[word] || null;
+  const office = t === 'Open' ? null : administrationWordAr(t, word => orgWordAr(word) ?? pageWordAr(word, known) ?? known(word));
+  if (office) return office;
   /* "Open" is a state on a figure card and a verb on a button. */
   const org = t === 'Open' && el?.closest('button, a, [role="button"]') && !el.closest('.k6') ? null : orgWordAr(t, word => pageWordAr(word, known) ?? known(word));
   if (org) return org;
@@ -83,7 +86,7 @@ function translate(text: string, el: Element | null): string | null {
   if (page) return page;
   const s = shellAr(t);
   if (s) return s;
-  if (t === 'Open') return el?.closest('button, a, [role="button"]') ? 'افتح' : 'مفتوح';
+  if (t === 'Open') return el?.closest('button, a, [role="button"]') && !el.closest('.dk-k, [role="tab"]') ? 'افتح' : 'مفتوح';
   if (COMMON_AR[t]) return COMMON_AR[t];
   if (DASH_AR[t]) return DASH_AR[t];
   if (PAGES_AR[t]) return PAGES_AR[t];
@@ -93,7 +96,8 @@ function translate(text: string, el: Element | null): string | null {
   m = t.match(/^(.+) \((\d+)\)$/); if (m) { const inner = translate(m[1], el); if (inner) return `${inner} (${m[2]})`; }
   const pat = dashPatternAr(t); if (pat) return pat;
   void inFrame;
-  return null;
+  /* What Administration sends to other people is shown on their Approvals page. */
+  return window.location.pathname === '/approvals-inbox' ? administrationWordAr(t, known, true) : null;
 }
 
 function swapNode(n: Text) {

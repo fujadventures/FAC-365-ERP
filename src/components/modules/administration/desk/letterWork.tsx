@@ -1,5 +1,6 @@
 'use client';
 
+import { keepNames } from '@/i18n/sentence-case';
 import { useMemo } from 'react';
 import type { RowAction, Tone } from '@/components/proto-v2/types';
 import { answeredLetter, decidesLetter, handlesLetters, letterStage, mayInstruct, mayReadLetter } from '@/lib/letter-rules';
@@ -36,6 +37,7 @@ export function useLetterWork() {
     const me = currentUser;
     const handles = isAdmin || handlesLetters(me);
     const mail = letters.filter(l => !l.archivedAt);
+    keepNames(mail.flatMap(l => [l.recipient, l.senderName, l.senderDept].filter((n): n is string => !!n)));
     const answered = new Set(mail.filter(l => l.direction === 'Outgoing').flatMap(l => [l.threadId, l.referenceNo]).filter(Boolean) as string[]);
     const inFace = (l: AdvancedLetter) => {
       if (['Archived', 'Completed', 'Rejected'].includes(l.status)) return l.status === 'Completed' ? 'Replied' : 'Closed';

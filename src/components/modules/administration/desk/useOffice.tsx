@@ -16,9 +16,11 @@ interface Snapshot {
   me: OfficePerson; today: string; office: boolean; head: boolean; records: Record<OfficeKind, OfficeRow[]>; reads: { recordId: string; username: string; at: string }[]; files: OfficeFile[];
   people: OfficePerson[]; away: { username: string; name: string; until: string; cover: string }[]; series: { series: string; last: number }[]; auto: OfficeRow[]; slots: Slot[];
   signer: { name: string; username: string; signature: boolean; stamp: boolean } | null;
+  /** Published documents this person may read. */
+  library: { id: string; name: string; folder: string; version: number; day: string; file: boolean }[];
 }
 const NONE = { directive: [], paper: [], committee: [], room: [], booking: [], visit: [], trip: [], gift: [], contract: [], contact: [], disposal: [], rule: [], search: [], template: [], auto: [] } as Record<OfficeKind, OfficeRow[]>;
-const EMPTY: Snapshot = { me: { username: '', name: '', role: '', dept: '' }, today: todayIso(), office: false, head: false, records: NONE, reads: [], files: [], people: [], away: [], series: [], auto: [], slots: [], signer: null };
+const EMPTY: Snapshot = { me: { username: '', name: '', role: '', dept: '' }, today: todayIso(), office: false, head: false, records: NONE, reads: [], files: [], people: [], away: [], series: [], auto: [], slots: [], signer: null, library: [] };
 
 function useSnapshot() {
   const { currentUser } = useERP();
@@ -31,7 +33,7 @@ function useSnapshot() {
     try {
       const next = await apiJson<Partial<Snapshot>>('/api/office');
       if (mine !== turn.current) return;
-      keepNames((next.people ?? []).map(p => p.name));
+      keepNames([...(next.people ?? []).map(p => p.name), ...(next.records?.contact ?? []).flatMap(c => [text(c.org), text(c.name)]), 'General Manager']);
       setData({ ...EMPTY, ...next, records: { ...NONE, ...next.records } });
       setError('');
     } catch (cause) { if (mine === turn.current) setError(cause instanceof Error ? cause.message : 'Could not load this page.'); } finally { if (mine === turn.current) setLoading(false); }
