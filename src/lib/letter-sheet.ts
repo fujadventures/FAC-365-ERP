@@ -32,7 +32,8 @@ export const dashDate = (iso: unknown) => { const [y, m, d] = String(iso || '').
 /** The text as it is printed: safe, without empty template fields, with the salary for the person who signs. */
 export function bodyOf(letter: Partial<AdvancedLetter>, pay: Record<string, string> = {}): string {
   const raw = letter.body || letter.description || '';
-  const html = /<[a-z][^>]*>/i.test(raw) ? raw : esc(raw).split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+  // One line typed in the editor has no tag, only entities such as &nbsp;.
+  const html = /<[a-z][^>]*>|&(?:nbsp|amp|lt|gt|quot|#\d+);/i.test(raw) ? raw : esc(raw).split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
   const told = html.replace(/\{\{salary(?:\.ar)?:[^}]+\}\}/g, token => (pay[token] ? esc(pay[token]) : /\.ar:/.test(token) ? '[الراتب: يضاف عند التوقيع]' : '[salary: added when signed]'));
   return sanitizeRichHtml(told.replace(/\{\{[^}]*\}\}/g, ''));
 }

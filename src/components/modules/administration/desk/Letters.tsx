@@ -91,7 +91,7 @@ export function AllLetters() {
         <Card icon={next.direction === 'Incoming' ? 'inbox' : 'send'} title={next.subject || 'Letter'} sub={`${mine.length ? 'Next for you' : 'Newest letter'} · ${kindOf(next)}`} span="s8">
           <div className="dk-2">
             <div className="dk-b">{next.letterNo ? <CodeCard code={next.letterNo} /> : null}<Facts rows={[[next.direction === 'Incoming' ? 'From' : 'To', partyOf(next)], ['Waiting on', work.holder(next)], ['Status', work.face(next)]]} /></div>
-            {next.direction === 'Incoming' ? <div className="dk-tip in"><b><Icon name="flag" size={16} />{next.instruction || 'Waits for an instruction'}</b>{next.description || partyOf(next)}</div> : <div className="dk-pw m"><Paper letter={next} height={260} /></div>}
+            {next.direction === 'Incoming' ? <div className="dk-tip in"><b><Icon name="flag" size={16} />{next.instruction || 'Waits for an instruction'}</b>{next.description || (partyOf(next) !== '—' ? partyOf(next) : 'Choose what must be done, who answers and who gets a copy.')}</div> : <div className="dk-pw m"><Paper letter={next} height={260} /></div>}
           </div>
           <div className="dk-r"><button type="button" className="btn btn-secondary" onClick={() => (next.direction === 'Incoming' ? openIn('letters', next.id) : openLetter(next.id))}>Open</button><span className="sp" />
             {work.decides(next) ? <button type="button" className="btn btn-primary" onClick={() => work.sign(next)}><Icon name="edit" />Sign</button> : null}</div>

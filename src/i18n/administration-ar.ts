@@ -654,7 +654,9 @@ export const ADMINISTRATION_AR: Record<string, string> = {
   'You can ask for money here. The manager sees what each line has, spent and has left.': 'يمكنك طلب الصرف من هنا. المدير يرى ما في كل بند وما صُرف وما تبقى.',
   'The manager sees the pace of the spending': 'المدير يرى وتيرة الصرف', 'The manager is told at 90%': 'يُبلَّغ المدير عند 90%',
   'The manager asks for a transfer. Tell them which line needs money.': 'المدير يطلب التحويل. أخبره بالبند الذي يحتاج إلى مال.',
-  'Only the manager sees the transfers': 'التحويلات يراها المدير فقط', 'Close the directive': 'أغلق التكليف',
+  'Only the manager sees the transfers': 'التحويلات يراها المدير فقط', 'Close the directive': 'أغلق التكليف', 'Last official letter': 'آخر رسالة رسمية',
+  'Last incoming letter': 'آخر رسالة واردة', 'Last outgoing letter': 'آخر رسالة صادرة',
+  'Choose what must be done, who answers and who gets a copy.': 'اختر المطلوب ومن يرد ومن يستلم نسخة.',
 };
 
 /**
