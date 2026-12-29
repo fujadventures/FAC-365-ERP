@@ -9,7 +9,7 @@ import type { FormSection, PageConfig, Tone } from '@/components/proto-v2/types'
 import { clashWith, daysTo, freeTimes, isMe, listOf, minutesOf, text, type OfficeRow } from '@/lib/office-rules';
 import type { AdminActionItem, AdminMeeting } from '@/types';
 import { AskWindow, AutoStrip, bookAsk, codeTop, go, ListTab, nowText, openIn, OpenTab, RoomDay, roomAsk, timeField, uid, useAdmin, useSay, type Ask } from './shared';
-import { count, dueText, dueTone, historyOf, initials, monday, percent, shift, short, sixMonths, useOffice } from './useOffice';
+import { count, dueText, dueTone, historyOf, initials, monday, percent, shift, short, useOffice } from './useOffice';
 
 /* Meetings, their record, the actions, the committees and the rooms. */
 
@@ -160,7 +160,7 @@ export function MeetingsTab() {
       {ask ? <AskWindow ask={ask} close={() => setAsk(null)} /> : null}{toast}
     </div>
   );
-  return <ListTab view="meetings" panels={panels} strip={<AutoStrip keys={['action-remind']} />} buttons={[{ label: 'Book a room', icon: 'grid', run: () => setAsk(bookAsk(office, say)) }]} trend={{ 'This week': { spark: sixMonths(rows.filter(live).map(m => m.date), office.today) }, ...(written.length ? { 'Minutes on time': { share: percent(onTime.length, written.length) ?? 0 } } : {}) }}><ProtoV2 label="Meetings"><PageV2 config={config} rows={rows} /></ProtoV2></ListTab>;
+  return <ListTab view="meetings" panels={panels} strip={<AutoStrip keys={['action-remind']} />} buttons={[{ label: 'Book a room', icon: 'grid', run: () => setAsk(bookAsk(office, say)) }]}><ProtoV2 label="Meetings"><PageV2 config={config} rows={rows} /></ProtoV2></ListTab>;
 }
 
 /* ── The record of one meeting ─────────────────────────────────────────── */
@@ -184,7 +184,7 @@ export function MeetingRecord() {
     <OpenTab view="meeting-record" buttons={[{ label: 'Print', icon: 'printer', run: () => window.print() }]} kpis={[
       { label: 'Came', value: m.attendance?.length ? `${came.length} of ${m.attendance.length}` : '—', note: m.attendance?.length ? `${m.attendance.length - came.length} did not come` : 'Written with the minutes', tone: 'ok', icon: 'users' }, { label: 'Agenda points', value: String(points.length), note: 'On the agenda', tone: 'ok', icon: 'list' }, { label: 'Decisions', value: String(decided.length), note: 'In the minutes', tone: 'in', icon: 'shield' },
       { label: 'Actions open', value: all.length ? `${open.length} of ${all.length}` : '0', note: open.some(w.late) ? `${open.filter(w.late).length} late` : 'None late', tone: open.some(w.late) ? 'cr' : 'ok', icon: 'alert' }, { label: 'Papers', value: String(m.attachments?.length ?? 0), note: 'Files of the meeting', tone: 'at', icon: 'clip' }, { label: 'Next meeting', value: next ? short(next.date) : '—', note: next ? (next.time || '').slice(0, 5) : 'Not planned yet', tone: 'ok', icon: 'cal' },
-    ]} trend={{ ...(m.attendance?.length ? { Came: { share: percent(came.length, m.attendance.length) ?? 0 } } : {}), ...(all.length ? { 'Actions open': { share: percent(all.length - open.length, all.length) ?? 0 } } : {}) }}>
+    ]}>
       <section className="pn dk-tools" style={{ padding: '13px 16px', gap: 9 }}>
         <div style={{ flex: '1 1 260px', minWidth: 0 }}><b style={{ fontSize: 17 }}>{m.title}</b><br /><small>{m.refNo || 'The code comes with the minutes'} · {short(m.date)}, {(m.time || '').slice(0, 5)}{m.endTime ? ` to ${m.endTime.slice(0, 5)}` : ''} · {m.location || '—'} · {m.organizer}</small></div>
         <select className="dk-in" style={{ width: 'min(100%,290px)' }} aria-label="Meeting" value={m.id} onChange={e => go('meeting-record', { meeting: e.target.value })}>{rows.slice(0, 120).map(x => <option key={x.id} value={x.id}>{x.date} · {x.title}</option>)}</select>
@@ -244,7 +244,7 @@ export function ActionsTab() {
   };
   const board = (['Late', 'Open', 'Done'] as const).map(label => ({ label, tone: ACTION_TONE[label], empty: { Late: 'Nothing is late', Open: 'Nothing is open', Done: 'Nothing finished yet' }[label], cards: rows.filter(a => face(a) === label).map(a => ({ key: a.id, code: meeting(a)?.refNo || short(meeting(a)?.date), title: a.description, text: meeting(a)?.title, mark: initials(office.nameOf(a.assignee)), pill: openAction(a) ? dueText(a.dueDate, office.today) : 'Done', tone: openAction(a) ? dueTone(a.dueDate, office.today) : 'ok' as Tone, run: () => openIn('actions', a.id) })) }));
   const panels = <div className="dk-g"><Card icon="kanban" span="s8" title="Actions board" sub="The ERP reminds each person the day before"><Board columns={board} max={2} /></Card><Card icon="bars" span="s4" title="Who has the most" sub="Open actions for each person">{people.length ? people.map(([k, n]) => <Bar key={k} label={k} value={String(n)} share={(n / people[0][1]) * 100} tone="in" />) : <Nothing icon="check" title="Everything is done" text="Actions written in the minutes come here by themselves." />}</Card></div>;
-  return <ListTab view="actions" panels={panels} trend={{ Done: { spark: sixMonths(done.map(a => a.completedAt), office.today) }, ...(done.length ? { 'On time': { share: percent(onTime.length, done.length) ?? 0 } } : {}) }}><ProtoV2 label="Actions"><PageV2 config={config} rows={rows} /></ProtoV2></ListTab>;
+  return <ListTab view="actions" panels={panels}><ProtoV2 label="Actions"><PageV2 config={config} rows={rows} /></ProtoV2></ListTab>;
 }
 
 /* ── Committees ────────────────────────────────────────────────────────── */
@@ -288,7 +288,7 @@ export function CommitteesTab() {
       <Card icon="shield" span="s7" title="Last decisions" sub="From the minutes of the committees">{latest.length ? <Lines items={latest.map(({ c, m, d }, i) => ({ key: String(i), icon: 'shield', title: d.text, text: `${text(c.name)} · ${short(m.date)}`, run: () => go('meeting-record', { meeting: m.id }) }))} /> : <Nothing icon="shield" title="No decision yet" text="Decisions in the minutes of a committee are listed here." />}</Card>
     </div>
   ) : <div className="dk-g"><Card icon="users" span="s12" title="Committees" sub="People who decide together"><Nothing icon="users" title="No committee yet" text="Add the committees of the centre with their chair and members. Their meetings, attendance, decisions and actions are then counted by themselves." /></Card></div>;
-  return <ListTab view="committees" panels={panels} trend={average === null ? {} : { Attendance: { share: average } }}><ProtoV2 label="Committees"><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
+  return <ListTab view="committees" panels={panels}><ProtoV2 label="Committees"><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
 }
 
 /* ── Rooms (the same page under Meetings and under Calendar) ───────────── */
@@ -330,5 +330,5 @@ export function RoomsTab({ view }: { view: 'rooms' | 'room-plan' }) {
     </div>
   );
   useEffect(() => { if (new URLSearchParams(window.location.search).get('book') === '1') setAsk(bookAsk(office, say)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  return <ListTab view={view} panels={panels} buttons={[{ label: 'Book a room', icon: 'plus', primary: true, run: () => setAsk(bookAsk(office, say, { date: day })) }]} trend={open.length ? { 'Used this week': { share } } : {}}><ProtoV2 label="Rooms"><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
+  return <ListTab view={view} panels={panels} buttons={[{ label: 'Book a room', icon: 'plus', primary: true, run: () => setAsk(bookAsk(office, say, { date: day })) }]}><ProtoV2 label="Rooms"><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
 }

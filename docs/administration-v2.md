@@ -47,3 +47,13 @@ The older `Admin*V2.tsx` pages stay in the code until the owner says they can go
 Sending e-mail, reading scans, AI help, UAE PASS and scheduled reports. The QR check works inside the centre's network only.
 
 Arabic: `src/i18n/administration-ar.ts`. Tests: `OfficeApi`, `LettersApi`, `AdministrationArabic`, `AdminPagesV2`, `AdminOutgoingV2`.
+
+## Look (owner, 29 December 2026)
+
+- KPI cards are the same component as on every other page (`src/components/proto-v2/KpiRow.tsx`): icon, label,
+  figure, note and dot. No small charts in them.
+- Cards are solid white. Buttons, Excel and PDF are the ones of the other pages.
+- No blue surfaces inside the page: orange marks what is chosen or pressed, green and grey the rest. Thin line
+  icons keep the colour they have on every page. The sidebar is not changed.
+- Records: "Life of a record" in six coloured tiles. Budget: "Where the money is" in thick bars with the amounts.
+  Search and reports: the standard reports in tiles, saved searches under the search box.

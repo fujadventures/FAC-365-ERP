@@ -13,9 +13,9 @@ import { apiJson } from '@/lib/api-client';
 import { saveLetter } from '@/lib/letter-client';
 import { openOutOfOffice } from '@/lib/approval-ui';
 import type { AdvancedLetter } from '@/types';
-import { AutoStrip, CodeCard, go, kindOf, languageOf, ListTab, openIn, openLetter, Paper, shortCode, uid, useAdmin, useSay, viewOf } from './shared';
+import { AutoStrip, CodeCard, go, kindOf, languageOf, ListTab, openIn, openLetter, Paper, shortCode, uid, useAdmin, useSay } from './shared';
 import { DEPARTMENT_NAMES, faceTone, IN_TONE, INSTRUCTIONS, OUT_TONE, overLimit, spell, useLetterWork, waited, type LetterWork } from './letterWork';
-import { count, dueText, dueTone, initials, percent, short, sixMonths, useOffice } from './useOffice';
+import { count, dueText, dueTone, initials, percent, short, useOffice } from './useOffice';
 
 /* Letters: every letter, received, sent and official, with its own code. */
 
@@ -108,7 +108,7 @@ export function AllLetters() {
   );
   return (
     <ListTab view="letters" buttons={[newButton]} strip={<AutoStrip keys={['reply-date', 'letter-remind', 'link-reply', 'proof']} />} aside={aside}
-      trend={{ 'Received this month': { spark: sixMonths(rows.filter(l => l.direction === 'Incoming').map(l => l.date), office.today) }, 'Sent this month': { spark: sixMonths(sent.map(l => l.sentDate), office.today) }, ...(signed.length ? { 'Checked by QR': { share: percent(signed.filter(l => l.checkCode).length, signed.length) ?? 0 } } : {}) }}>
+     >
       <ProtoV2 label="Letters"><PageV2 config={config} rows={rows} /></ProtoV2>
     </ListTab>
   );
@@ -217,7 +217,7 @@ export function IncomingLetters() {
     </div>
   );
   return (
-    <ListTab view="incoming" panels={panels} buttons={[]} trend={{ 'Received this month': { spark: sixMonths(rows.map(l => l.date), office.today) }, ...(closed.length ? { 'Replied on time': { share: percent(onTime.length, closed.length) ?? 0 } } : {}) }}>
+    <ListTab view="incoming" panels={panels} buttons={[]}>
       <ProtoV2 label="Incoming letters"><PageV2 config={config} rows={rows} /></ProtoV2>
     </ListTab>
   );
@@ -289,7 +289,7 @@ export function OutgoingLetters() {
     </div>
   );
   return (
-    <ListTab view="outgoing-letters" buttons={[newButton]} panels={panels} trend={{ 'Sent this month': { spark: sixMonths(rows.map(l => l.sentDate), office.today) }, ...(signed.length ? { 'QR verified': { share: percent(signed.filter(l => l.checkCode).length, signed.length) ?? 0 } } : {}) }}>
+    <ListTab view="outgoing-letters" buttons={[newButton]} panels={panels}>
       <ProtoV2 label="Outgoing letters"><PageV2 key={only} config={config} rows={rows} /></ProtoV2>
     </ListTab>
   );
@@ -370,7 +370,7 @@ export function OfficialFacLetters() {
     </div>
   );
   return (
-    <ListTab view="fac-official" buttons={[{ ...newButton, run: () => go('write', { folder: 'fac' }) }]} panels={panels} trend={{ 'Issued this month': { spark: sixMonths(issued.map(l => l.signatures?.[0]?.signedAt || l.date), office.today) }, ...(rows.length ? { 'Made automatically': { share: percent(auto.length, rows.length) ?? 0 } } : {}) }}>
+    <ListTab view="fac-official" buttons={[{ ...newButton, run: () => go('write', { folder: 'fac' }) }]} panels={panels}>
       <ProtoV2 label="FAC official letters"><PageV2 config={config} rows={rows} /></ProtoV2>
     </ListTab>
   );

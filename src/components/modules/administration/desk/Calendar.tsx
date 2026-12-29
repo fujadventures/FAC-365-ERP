@@ -12,7 +12,7 @@ import { letterStage } from '@/lib/letter-rules';
 import { contractFace, directiveOpen, freeTimes, hosts, isMe, listOf, minutesOf, text, timeText, TRIP_ITEMS, type OfficeRow } from '@/lib/office-rules';
 import type { MyTask } from '@/types/my-tasks';
 import { AskWindow, codeTop, go, ListTab, openIn, openLetter, OpenTab, shortCode, timeField, useAdmin, useQr, useSay, type Ask } from './shared';
-import { count, documentsOf, dueText, dueTone, historyOf, initials, monday, percent, shift, short, sixMonths, useOffice, weekday, type Office } from './useOffice';
+import { count, documentsOf, dueText, dueTone, historyOf, initials, monday, shift, short, useOffice, weekday, type Office } from './useOffice';
 
 /* The diary, the visitors, and the travel of the managers. */
 
@@ -93,7 +93,7 @@ export function CalendarTab() {
   const chip = (i: DayItem) => <button key={i.id} type="button" className={`dk-ev ${toneOf(i.kind)}${i.wait ? ' wait' : ''}`} style={{ position: 'static', width: '100%', height: 'auto' }} title={`${i.kind} · ${i.title}`} onClick={i.run}><b>{i.title}</b>{i.from !== null ? `${timeText(i.from)} · ` : ''}{i.kind}</button>;
   const untimed = week.map(d => on(d).filter(i => i.from === null)), weekendItems = weekend.flatMap(on);
   return (
-    <OpenTab view="calendar" buttons={[{ label: 'Excel', icon: 'file', run: () => void save('xlsx') }, { label: 'PDF', icon: 'file', run: () => void save('pdf') }, { label: 'New appointment', icon: 'user', run: () => go('visitors', { add: '1' }) }, { label: 'New meeting', icon: 'plus', primary: true, run: () => go('meetings', { add: '1' }) }]} kpis={[
+    <OpenTab view="calendar" buttons={[{ label: 'Excel', icon: 'file', look: 'btn-excel', run: () => void save('xlsx') }, { label: 'PDF', icon: 'file', look: 'btn-pdf', run: () => void save('pdf') }, { label: 'New appointment', icon: 'user', run: () => go('visitors', { add: '1' }) }, { label: 'New meeting', icon: 'plus', primary: true, run: () => go('meetings', { add: '1' }) }]} kpis={[
       { label: 'Today', value: String(today.length), note: 'Meetings, visits, deadlines', tone: 'ok', icon: 'cal' }, { label: 'This week', value: String(week7.length), note: 'Next 7 days', tone: 'ok', icon: 'list' }, { label: 'Replies due', value: String(replies.length), note: `${replies.filter(i => i.date < office.today).length} late`, tone: replies.some(i => i.date < office.today) ? 'cr' : 'at', icon: 'mail' },
       { label: 'Decisions due', value: String(decisions.length), note: 'Letters to sign', tone: 'at', icon: 'checks' }, { label: 'Expiring', value: String(ending.length), note: 'Papers, next 30 days', tone: ending.length ? 'at' : 'ok', icon: 'clock' }, { label: 'My tasks', value: String(open.length), note: `${open.filter(t => t.dueDate && t.dueDate.slice(0, 10) < office.today).length} overdue`, tone: 'ok', icon: 'check' },
     ]}>
@@ -195,7 +195,7 @@ export function VisitorsTab() {
       {ask ? <AskWindow ask={ask} close={() => setAsk(null)} /> : null}{toast}
     </div>
   );
-  return <ListTab view="visitors" panels={panels} trend={{ Today: { spark: sixMonths(rows.map(v => v.date), office.today) } }}><ProtoV2 label="Visitors"><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
+  return <ListTab view="visitors" panels={panels}><ProtoV2 label="Visitors"><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
 }
 
 /* ── Travel, invitations and gifts ─────────────────────────────────────── */
@@ -251,5 +251,5 @@ export function TravelTab() {
       {ask ? <AskWindow ask={ask} close={() => setAsk(null)} /> : null}{toast}
     </div>
   );
-  return <ListTab view="travel" panels={panels} trend={accepted.length ? { 'Cover chosen': { share: percent(covered.length, accepted.length) ?? 0 } } : {}}><ProtoV2 label="Travel"><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
+  return <ListTab view="travel" panels={panels}><ProtoV2 label="Travel"><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
 }

@@ -86,7 +86,7 @@ function Reader({ letter }: { letter: AdvancedLetter }) {
               { key: 'mark', icon: 'edit', tone: office.signer?.signature ? 'ok' : 'at', title: 'Signature and stamp', text: office.signer?.signature ? 'On file' : 'No signature picture on file yet', pill: office.signer?.signature ? 'Good' : 'Look', pillTone: office.signer?.signature ? 'ok' : 'at' },
             ]} />
           </Card>
-          <Card icon="history" title="The whole story" sub="Everything about this subject" span=""><ul className="dk-tl">{events.map(e => <li key={e.key} className={e.done ? '' : 'w'}><b>{'run' in e && e.run ? <button type="button" className="dk-tap" style={{ all: 'unset', cursor: 'pointer', color: 'var(--ocean)' }} onClick={e.run}>{e.title}</button> : e.title}</b><small>{e.text}</small></li>)}</ul></Card>
+          <Card icon="history" title="The whole story" sub="Everything about this subject" span=""><ul className="dk-tl">{events.map(e => <li key={e.key} className={e.done ? '' : 'w'}><b>{'run' in e && e.run ? <button type="button" className="dk-tap" style={{ all: 'unset', cursor: 'pointer', color: 'var(--sun)' }} onClick={e.run}>{e.title}</button> : e.title}</b><small>{e.text}</small></li>)}</ul></Card>
         </div>
       </div>
       {ask ? <AskWindow ask={ask} close={() => setAsk(null)} /> : null}{toast}

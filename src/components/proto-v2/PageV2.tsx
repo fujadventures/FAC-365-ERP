@@ -4,8 +4,9 @@ import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, t
 import { inPeriod, PERIODS, refreshData, yearsOf, type PeriodId } from '@/lib/data-refresh';
 import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
 import { downloadReportTable } from '@/lib/report-export';
+import KpiRow from './KpiRow';
 import Icon from './icons';
-import { DeskHead, DeskKpis, useDesk } from './desk';
+import { DeskHead, useDesk } from './desk';
 import type { Column, FilterDef, FormField, PageConfig, RowAction, SaveResult, Tone } from './types';
 
 /*
@@ -153,17 +154,6 @@ export function BarsPanel({ title, sub, icon, items }: {
       {items.map(i => drawBar(i.label, i.value, max, i.tone || 'ok'))}
     </article>
   );
-}
-
-/** Tiles are narrow: amounts of 100,000 and more show as AED 500K / AED 1.2M (full value on hover). */
-export function compactTileValue(value: unknown): string {
-  const text = String(value ?? '');
-  const m = text.match(/^(AED|USD|EUR)\s?([\d,\u200b]+(?:\.\d+)?)$/);
-  if (!m) return text;
-  const n = Number(m[2].replace(/[,\u200b]/g, ''));
-  if (!Number.isFinite(n) || Math.abs(n) < 100000) return text.replace(/\.00$/, '');
-  const short = Math.abs(n) >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : Math.round(n / 1e3) + 'K';
-  return m[1] + ' ' + short;
 }
 
 const askedRecord = () => new URLSearchParams(window.location.search).get('open') || '';
@@ -854,32 +844,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         </div>
       </div>}
 
-      {desk ? <DeskKpis kpis={desk.kpis ?? kpis} trend={desk.trend} active={tab} onPick={desk.kpis ? undefined : name => setTab(name === tab ? homeTab : name)} /> : null}
+      {kpis.length || desk?.kpis ? <KpiRow kpis={desk?.kpis ?? kpis} active={tab} onPick={desk?.kpis ? undefined : name => setTab(name === tab ? homeTab : name)} /> : null}
       {desk?.strip}
-      {kpis.length && !desk ? <section className="row k6row" style={{ '--n': kpis.length, '--kc': kpis.length <= 6 ? kpis.length : Math.ceil(kpis.length / 2) } as CSSProperties} aria-label="Key indicators">
-        {kpis.map(kpi => {
-          const tone = kpi.tone || 'ok';
-          return (
-            <div
-              key={kpi.label}
-              className={`pn k6${kpi.tab && kpi.tab === tab ? ' on' : ''}`}
-              role="button"
-              tabIndex={0}
-              aria-label={`${kpi.label}: ${kpi.value}`}
-              onClick={() => kpi.tab && setTab(kpi.tab === tab ? homeTab : kpi.tab)}
-              onKeyDown={e => { if (e.key === 'Enter' && kpi.tab) setTab(kpi.tab === tab ? homeTab : kpi.tab); }}
-            >
-              <div className="k6t">
-                <span className={`li ${tone}`}><Icon name={kpi.icon || 'grid'} /></span>
-                <i className={`k6d ${tone}`} />
-              </div>
-              <div className="k6l">{kpi.label}</div>
-              <div className={`k6v${compactTileValue(kpi.value).length > 7 ? ' long' : ''}`} title={String(kpi.value)}>{compactTileValue(kpi.value)}</div>
-              <div className="yoy" title={typeof kpi.note === 'string' ? kpi.note : undefined}>{kpi.note}</div>
-            </div>
-          );
-        })}
-      </section> : null}
 
       {config.note && !desk ? <p className="rnote in"><Icon name="info" /><span>{config.note}</span></p> : null}
       {(desk ? [] : config.notes ?? []).map((n, i) => <p key={i} className={`rnote ${n.tone || 'in'}`}><Icon name="info" /><span>{n.text}</span></p>)}

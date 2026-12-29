@@ -19,7 +19,7 @@ import { useDocuments } from './Documents';
 import { INSTRUCTIONS, overLimit, spell, useLetterWork, waited } from './letterWork';
 import { useMeetingWork } from './Meetings';
 import { AskWindow, AutoStrip, go, ListTab, openIn, openLetter, Paper, shortCode, useAdmin, useDeskSetup, useSay, type Ask } from './shared';
-import { count, dueText, dueTone, initials, percent, shift, short, sixMonths, stepsOf, useOffice } from './useOffice';
+import { count, dueText, dueTone, initials, percent, shift, short, stepsOf, useOffice } from './useOffice';
 
 /* The manager's desk: what waits, what to decide, and what was asked for. Nothing is stored here;
    each decision is written on the record itself by the same rules as on its own page. */
@@ -169,7 +169,7 @@ export function ApprovalsTab() {
       {ask ? <AskWindow ask={ask} close={() => setAsk(null)} /> : null}{toast}
     </div>
   );
-  return <ListTab view="approvals" panels={panels} buttons={[{ label: 'Out of office', icon: 'users', run: openOutOfOffice }, { label: 'Approve all without warnings', icon: 'check', primary: true, run: all, disabledReason: clean.length ? undefined : 'Nothing without a warning waits for you' }]} trend={{ 'Decided this week': { spark: sixMonths(items.map(i => i.decided), office.today) } }}><ProtoV2 label="Approvals"><PageV2 config={config} rows={items} loading={office.loading && !items.length} /></ProtoV2></ListTab>;
+  return <ListTab view="approvals" panels={panels} buttons={[{ label: 'Out of office', icon: 'users', run: openOutOfOffice }, { label: 'Approve all without warnings', icon: 'check', primary: true, run: all, disabledReason: clean.length ? undefined : 'Nothing without a warning waits for you' }]}><ProtoV2 label="Approvals"><PageV2 config={config} rows={items} loading={office.loading && !items.length} /></ProtoV2></ListTab>;
 }
 
 /* ── Today ─────────────────────────────────────────────────────────────── */
@@ -261,7 +261,7 @@ export function TodayTab() {
       <Card icon="history" title="Last on my desk" sub="The newest steps on letters and directives" span="s7">{(() => { const lines = [...letters.flatMap(l => (l.auditTrail ?? []).slice(0, 2).map(t => ({ key: l.id + t.id, at: t.date, title: l.subject, text: `${t.action} · ${t.userName}`, run: () => (l.direction === 'Incoming' ? openIn('incoming', l.id) : openLetter(l.id)) }))), ...office.records.directive.flatMap(d => stepsOf(d).slice(0, 1).map(h => ({ key: d.id, at: h.at, title: text(d.title), text: `${h.what} · ${h.by}`, run: () => openIn('directives', d.id) })))].sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 4); return lines.length ? <Lines items={lines.map(l => ({ key: l.key, icon: 'history', title: l.title, text: `${l.text} · ${short(l.at.slice(0, 10))}`, run: l.run }))} /> : <Nothing icon="history" title="No activity yet" text="The last steps on letters and directives are shown here." />; })()}</Card>
     </div>
   );
-  return <ListTab view="desk" strip={<AutoStrip keys={['letter-remind', 'directive-remind', 'circular-remind', 'action-remind']} />} panels={panels} aside={aside} buttons={[{ label: 'Out of office', icon: 'users', run: openOutOfOffice }, { label: 'Give a directive', icon: 'flag', primary: true, run: direct }]} trend={{ 'New letters': { spark: sixMonths(letters.filter(l => l.direction === 'Incoming').map(l => l.date), today) } }}><ProtoV2 label="Today"><PageV2 config={config} rows={jobs} loading={office.loading && !jobs.length} /></ProtoV2></ListTab>;
+  return <ListTab view="desk" strip={<AutoStrip keys={['letter-remind', 'directive-remind', 'circular-remind', 'action-remind']} />} panels={panels} aside={aside} buttons={[{ label: 'Out of office', icon: 'users', run: openOutOfOffice }, { label: 'Give a directive', icon: 'flag', primary: true, run: direct }]}><ProtoV2 label="Today"><PageV2 config={config} rows={jobs} loading={office.loading && !jobs.length} /></ProtoV2></ListTab>;
 }
 
 /* ── The dashboard as it was ───────────────────────────────────────────── */

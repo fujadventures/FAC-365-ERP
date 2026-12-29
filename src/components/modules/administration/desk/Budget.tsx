@@ -15,7 +15,7 @@ import { useFinanceWorkflow } from '@/lib/use-finance-workflow';
 import { useServerDataset } from '@/lib/use-server-dataset';
 import { decisionActions, listOf, useOrganization } from '../../organization/useOrganization';
 import { AskWindow, go, ListTab, nowText, openIn, uid, useAdmin, useSay, type Ask } from './shared';
-import { count, percent, short, sixMonths, useOffice } from './useOffice';
+import { count, percent, short, useOffice } from './useOffice';
 
 /* The budget of the department. Finance owns the money: these tabs read its lines and ask it for things. */
 
@@ -79,11 +79,11 @@ export function BudgetOverview() {
   };
   const panels = (
     <div className="dk-g">
-      <Card icon="bars" span="s8" title="Each line of the budget" sub="Spent, promised and left" spread>
-        {lines.length ? <><div className="dk-stack">{[...lines].sort((a, b) => b.used - a.used).slice(0, 7).map(l => <div key={l.id}><span title={l.name}>{l.name}</span><i title={`${aed(l.spent)} spent, ${aed(l.held)} committed, ${aed(l.left)} left`}><i className="a" style={{ width: `${l.budget ? Math.min(100, (l.spent / l.budget) * 100) : 0}%` }} /><i className="b" style={{ width: `${l.budget ? Math.min(100 - Math.min(100, (l.spent / l.budget) * 100), (l.held / l.budget) * 100) : 0}%` }} /></i><b>{brief(l.left)} left</b><span className={`pill ${LINE_TONE[lineFace(l)]}`}>{l.used}%</span></div>)}</div>
-          <div className="dk-r"><small><i className="dk-dot in" />Spent</small><small><i className="dk-dot at" />Committed</small><small><i className="dk-dot" />Left</small></div></> : closed ? <Nothing icon="lock" title="Only the manager sees the figures" text="You can ask for money here. The manager sees what each line has, spent and has left." action="New request" run={() => go('budget-requests', { add: '1' })} /> : <Nothing icon="wallet" title={`No ${page.year} budget yet`} text="When Finance opens the budget of Administration, every line is shown here with what is spent, promised and left." action="Make the plan" run={() => go('budget-plan')} />}
+      <Card icon="bars" span="s7" title="Where the money is" sub="Spent, promised and left in each line, in AED" spread>
+        {lines.length ? <><div className="dk-stack">{[...lines].sort((a, b) => b.used - a.used).slice(0, 7).map(l => <div key={l.id}><span title={l.name}>{l.name}</span><i title={`${aed(l.spent)} spent, ${aed(l.held)} committed, ${aed(l.left)} left`}>{([['a', l.spent], ['b', l.held], ['c', l.left]] as const).filter(([, n]) => n > 0).map(([part, n]) => <i key={part} className={part} style={{ flex: `${n} 1 0` }}>{n / Math.max(l.budget, 1) >= 0.12 ? brief(n).replace('AED ', '') : null}</i>)}</i><span className={`pill ${LINE_TONE[lineFace(l)]}`}>{l.used}%</span></div>)}</div>
+          <div className="dk-r"><small><i className="dk-dot ok" />Spent</small><small><i className="dk-dot at" />Committed</small><small><i className="dk-dot" />Left</small></div></> : closed ? <Nothing icon="lock" title="Only the manager sees the figures" text="You can ask for money here. The manager sees what each line has, spent and has left." action="New request" run={() => go('budget-requests', { add: '1' })} /> : <Nothing icon="wallet" title={`No ${page.year} budget yet`} text="When Finance opens the budget of Administration, every line is shown here with what is spent, promised and left." action="Make the plan" run={() => go('budget-plan')} />}
       </Card>
-      <div className="dk-col s4">
+      <div className="dk-col s5">
         <Card icon="sparkle" title="The ERP sees" span=""><Lines items={[
           { key: 'pace', icon: 'chart', tone: share === null ? 'nu' : share > pace + 10 ? 'cr' : 'ok', title: closed ? 'The figures are for the manager' : share === null ? 'No budget to compare' : share > pace + 10 ? 'Faster than the year' : 'In step with the year', text: closed ? 'The manager sees the pace of the spending' : share === null ? 'The pace is shown when the budget is open' : `${share}% used, ${pace}% of the year is over` },
           ...near.slice(0, 2).map(l => ({ key: l.id, icon: 'alert' as const, tone: 'cr' as Tone, title: `${l.name} is almost used`, text: `${aed(l.left)} left`, action: 'Transfer', onAction: () => go('transfers', { add: '1', to: l.id }) })),
@@ -93,7 +93,7 @@ export function BudgetOverview() {
       </div>
     </div>
   );
-  return <ListTab view="my-budget" panels={panels} buttons={[{ label: 'New request', icon: 'plus', primary: true, run: () => go('budget-requests', { add: '1' }) }, ...(page.manager || page.org ? [{ label: 'Ask for a transfer', icon: 'refresh' as const, run: () => go('transfers', { add: '1' }) }] : [])]} trend={total ? { Spent: { share: percent(sum('spent'), total) ?? 0 }, Committed: { share: percent(sum('held'), total) ?? 0 }, Left: { share: percent(sum('left'), total) ?? 0 } } : {}}><ProtoV2 label="Budget overview"><PageV2 config={config} rows={lines} loading={page.loading} error={error} /></ProtoV2></ListTab>;
+  return <ListTab view="my-budget" panels={panels} buttons={[{ label: 'New request', icon: 'plus', primary: true, run: () => go('budget-requests', { add: '1' }) }, ...(page.manager || page.org ? [{ label: 'Ask for a transfer', icon: 'refresh' as const, run: () => go('transfers', { add: '1' }) }] : [])]}><ProtoV2 label="Budget overview"><PageV2 config={config} rows={lines} loading={page.loading} error={error} /></ProtoV2></ListTab>;
 }
 
 /* ── Requests ──────────────────────────────────────────────────────────── */
@@ -139,7 +139,7 @@ export function BudgetRequests() {
       {ask ? <AskWindow ask={ask} close={() => setAsk(null)} /> : null}{toast}
     </div>
   );
-  return <ListTab view="budget-requests" panels={panels} trend={{ Waiting: { spark: sixMonths(rows.map(r => r.date), office.today) } }}><ProtoV2 label="Spending requests"><PageV2 config={config} rows={rows} loading={!spend.ready && !spend.error && !rows.length} error={spend.error || undefined} /></ProtoV2></ListTab>;
+  return <ListTab view="budget-requests" panels={panels}><ProtoV2 label="Spending requests"><PageV2 config={config} rows={rows} loading={!spend.ready && !spend.error && !rows.length} error={spend.error || undefined} /></ProtoV2></ListTab>;
 }
 
 /* ── Transfers ─────────────────────────────────────────────────────────── */

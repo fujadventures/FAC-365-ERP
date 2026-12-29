@@ -656,7 +656,13 @@ export const ADMINISTRATION_AR: Record<string, string> = {
   'The manager asks for a transfer. Tell them which line needs money.': 'المدير يطلب التحويل. أخبره بالبند الذي يحتاج إلى مال.',
   'Only the manager sees the transfers': 'التحويلات يراها المدير فقط', 'Close the directive': 'أغلق التكليف', 'Last official letter': 'آخر رسالة رسمية',
   'Last incoming letter': 'آخر رسالة واردة', 'Last outgoing letter': 'آخر رسالة صادرة',
-  'Choose what must be done, who answers and who gets a copy.': 'اختر المطلوب ومن يرد ومن يستلم نسخة.',
+  'Choose what must be done, who answers and who gets a copy.': 'اختر المطلوب ومن يرد ومن يستلم نسخة.', 'Where the money is': 'أين المال',
+  'Spent, promised and left in each line, in AED': 'المصروف والمرتبط والمتبقي في كل بند، بالدرهم', 'Life of a record': 'دورة حياة السجل',
+  'Kept until the date': 'محفوظ حتى موعده', 'Locked for everybody': 'مقفل على الجميع', 'In the archive': 'في الأرشيف', 'Destroyed': 'أُتلف',
+  'With a certificate': 'بشهادة إتلاف', 'All reports': 'كل التقارير', 'Every report in one Excel file': 'كل التقارير في ملف إكسل واحد',
+  'Shared': 'مشترك', 'Another case or audit?': 'قضية أو تدقيق آخر؟',
+  'Open its class in the file plan and place a hold.': 'افتح تصنيفه في خطة الحفظ وضع حجزًا.', 'Search everything': 'ابحث في كل السجلات',
+  'Sept': 'سبتمبر', 'A directive needs a date to answer by, today or later.': 'يحتاج التوجيه إلى تاريخ للرد، اليوم أو بعده.',
 };
 
 /**

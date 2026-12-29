@@ -12,7 +12,7 @@ import { apiJson } from '@/lib/api-client';
 import type { AdvancedLetter } from '@/types';
 import { AskWindow, AutoStrip, CodeCard, go, ListTab, openLetter, OpenTab, Paper, shortCode, useSay, type Ask } from './shared';
 import { useLetterWork } from './letterWork';
-import { count, historyOf, initials, sixMonths, stepsOf, useOffice } from './useOffice';
+import { count, historyOf, initials, stepsOf, useOffice } from './useOffice';
 
 /* Templates and contacts; codes and automation. */
 
@@ -82,7 +82,7 @@ export function TemplatesContacts() {
       {ask ? <AskWindow ask={ask} close={() => setAsk(null)} /> : null}{toast}
     </div>
   );
-  return <ListTab view="templates" panels={panels} trend={{ 'Letters signed': { spark: sixMonths(signed.map(l => l.signatures[0].signedAt), office.today) } }}><ProtoV2 label="Templates and contacts"><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
+  return <ListTab view="templates" panels={panels}><ProtoV2 label="Templates and contacts"><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
 }
 
 const SERIES: Record<string, string> = { 'LTR-IN': 'Incoming letters', 'LTR-OUT': 'Outgoing letters', DIR: 'Directives', CIR: 'Circulars', DEC: 'Decisions', COM: 'Committees', ROM: 'Rooms', BKG: 'Room bookings', APT: 'Visitors', INV: 'Invitations and travel', GFT: 'Gifts', CTR: 'Contracts and licences', CON: 'Contacts', DSP: 'Disposals', TPL: 'Templates' };
@@ -101,7 +101,7 @@ export function CodesAutomation() {
   const total = week.reduce((n, a) => n + Number(a.n || 0), 0), on = RULES.filter(r => ruleOn(office.records.rule, r.key)).length;
   const last = office.records.directive.concat(office.records.paper, office.records.contract, office.records.visit, office.records.trip, office.records.contact).flatMap(r => stepsOf(r).slice(0, 1).map(h => ({ r, h }))).sort((a, b) => b.h.at.localeCompare(a.h.at)).slice(0, 5);
   return (
-    <OpenTab view="codes" strip={<AutoStrip keys={RULES.map(r => r.key)} />} trend={{ 'Rules on': { share: (on / RULES.length) * 100 } }} kpis={[
+    <OpenTab view="codes" strip={<AutoStrip keys={RULES.map(r => r.key)} />} kpis={[
       { label: 'Letters with a code', value: String(work.mail.filter(l => l.letterNo).length), note: 'One number, never used twice', tone: 'ok', icon: 'qr' }, { label: 'Incoming this year', value: String(lastOf('LTR-IN')), note: `Next: IN-${year}-${String(lastOf('LTR-IN') + 1).padStart(5, '0')}`, tone: 'in', icon: 'inbox' }, { label: 'Outgoing this year', value: String(lastOf('LTR-OUT')), note: `Next: OUT-${year}-${String(lastOf('LTR-OUT') + 1).padStart(5, '0')}`, tone: 'at', icon: 'send' },
       { label: 'Rules on', value: `${on} of ${RULES.length}`, note: 'Work the ERP does by itself', tone: 'ok', icon: 'cpu' }, { label: 'Done this week', value: String(total), note: 'Steps without a click', tone: 'ok', icon: 'check' }, { label: 'Signed letters', value: String(work.mail.filter(l => l.checkCode).length), note: 'Can be checked by QR', tone: 'ok', icon: 'shield' },
     ]}>

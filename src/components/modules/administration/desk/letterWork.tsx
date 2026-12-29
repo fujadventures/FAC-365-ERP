@@ -78,11 +78,13 @@ export function useLetterWork() {
     const sent = (l: AdvancedLetter, how = '') => update(l, { status: 'Sent' }, 'Sent', how);
     const received = (l: AdvancedLetter, v: Record<string, string>) => update(l, { delivery: { method: v.method, receivedBy: v.receivedBy.trim(), date: v.date, note: v.note?.trim() || undefined } }, 'Received', `${v.receivedBy} · ${v.method}`);
     const instruct = (l: AdvancedLetter, v: Record<string, string>) => {
-      const person = v.assign ? office.handleOf(v.assign) : l.assignTo;
+      const person = v.assign ? office.handleOf(v.assign) : l.assignTo, due = v.due || l.dueDate?.slice(0, 10) || '', follow = v.follow === 'Yes' && !!person;
+      // Checked before the letter is saved: a directive without a date would be refused after it.
+      if (follow && (!due || due < office.today)) return { error: 'A directive needs a date to answer by, today or later.' };
       update(l, {
         instruction: [v.kind, v.note?.trim()].filter(Boolean).join(': '), assignTo: person || undefined, respDept: v.dept || l.respDept, copyTo: v.copies ? v.copies.split(',').map(c => c.trim()).filter(Boolean) : l.copyTo, dueDate: v.due || l.dueDate,
       }, 'Instructed', [v.kind, v.dept].filter(Boolean).join(' · '));
-      if (v.follow === 'Yes' && person) return office.act('directive.add', { title: l.subject, owner: person, due: v.due, note: v.note, source: l.letterNo }, 'Sent, and followed up as a directive');
+      if (follow) return office.act('directive.add', { title: l.subject, owner: person, due, note: v.note, source: l.letterNo }, 'Sent, and followed up as a directive');
       return { message: 'Instruction sent' };
     };
     const print = async (l: AdvancedLetter): Promise<{ error?: string }> => {

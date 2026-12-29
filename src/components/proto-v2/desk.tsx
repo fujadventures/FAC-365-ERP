@@ -2,6 +2,7 @@
 
 import { createContext, useContext, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { navigateTo } from '@/lib/erp-routes';
+import KpiRow from './KpiRow';
 import Icon, { type IconName } from './icons';
 import type { Kpi, Tone } from './types';
 
@@ -12,7 +13,7 @@ import type { Kpi, Tone } from './types';
  */
 
 export interface DeskTab { id: string; label: string; icon: IconName; href: string; count?: number }
-export interface DeskButton { label: string; icon?: IconName; primary?: boolean; run?: () => void; href?: string; disabledReason?: string }
+export interface DeskButton { label: string; icon?: IconName; primary?: boolean; /** The Excel and PDF buttons look the same on every page. */ look?: 'btn-excel' | 'btn-pdf'; run?: () => void; href?: string; disabledReason?: string }
 export interface DeskSetup {
   title: string; purpose: string; icon: IconName; tabs: DeskTab[]; active: string;
   buttons?: DeskButton[];
@@ -22,8 +23,6 @@ export interface DeskSetup {
   panels?: ReactNode;
   /** Cards about one record, between the panels and the list. */
   aside?: ReactNode;
-  /** Small trends and shares for the KPI cards, by label. */
-  trend?: Record<string, { spark?: number[]; share?: number }>;
   /** The six cards, when the tab counts something else than its list. */
   kpis?: Kpi[];
 }
@@ -55,7 +54,7 @@ export function DeskHead({ desk, extra }: { desk: DeskSetup; extra?: ReactNode }
         <div className="dk-hb hact">
           {extra}
           {(desk.buttons ?? []).map(b => (
-            <button key={b.label} type="button" className={`btn ${b.primary ? 'btn-primary' : 'btn-secondary'}`} disabled={!!b.disabledReason} title={b.disabledReason}
+            <button key={b.label} type="button" className={`btn ${b.look ?? (b.primary ? 'btn-primary' : 'btn-secondary')}`} disabled={!!b.disabledReason} title={b.disabledReason}
               onClick={() => (b.run ? b.run() : b.href && navigateTo(b.href))}>{b.icon ? <Icon name={b.icon} /> : null}{b.label}</button>
           ))}
         </div>
@@ -71,38 +70,14 @@ export function DeskHead({ desk, extra }: { desk: DeskSetup; extra?: ReactNode }
   );
 }
 
-export function Spark({ values }: { values: number[] }) {
-  const top = Math.max(1, ...values);
-  return <span className="dk-sp" aria-hidden="true">{values.map((v, i) => <i key={i} style={{ height: `${Math.max(8, Math.round((v / top) * 100))}%` }} />)}</span>;
-}
 export function Ring({ share, big, tone, children }: { share: number; big?: boolean; tone?: Tone; children?: ReactNode }) {
-  const color = { ok: 'var(--moss)', at: 'var(--sun)', cr: 'var(--crit)', in: 'var(--ocean)', nu: '#8b8778' }[tone ?? 'ok'];
+  const color = { ok: 'var(--moss)', at: 'var(--sun)', cr: 'var(--crit)', in: 'var(--cave)', nu: '#8b8778' }[tone ?? 'ok'];
   return <span className={`dk-ring${big ? ' b' : ''}`} style={{ '--p': Math.max(0, Math.min(100, share)), '--c': color } as CSSProperties}>{children ?? (big ? <b>{Math.round(share)}%</b> : null)}</span>;
-}
-
-export function DeskKpis({ kpis, trend, active, onPick }: { kpis: Kpi[]; trend?: DeskSetup['trend']; active?: string; onPick?: (tab: string) => void }) {
-  return (
-    <section className="dk-k" aria-label="Key indicators">
-      {kpis.map(k => {
-        const more = trend?.[k.label];
-        const inner = <>
-          <span className="dk-kl"><i className={`dk-ic ${k.tone ?? 'ok'}`}><Icon name={k.icon ?? 'grid'} size={17} /></i><span>{k.label}</span></span>
-          <span className="dk-kv"><strong className={k.value.length > 9 ? 'l' : undefined} title={k.value}>{k.value}</strong>
-            {more?.share !== undefined ? <Ring share={more.share} tone={k.tone} /> : more?.spark?.some(Boolean) ? <Spark values={more.spark} /> : null}</span>
-          <small title={k.note}>{k.note}</small>
-        </>;
-        const cls = `pn dk-kc ${k.tone ?? 'ok'}${k.tab && k.tab === active ? ' on' : ''}`;
-        return k.tab && onPick
-          ? <button key={k.label} type="button" className={cls} aria-label={`${k.label}: ${k.value}`} onClick={() => onPick(k.tab as string)}>{inner}</button>
-          : <div key={k.label} className={cls} role="group" aria-label={`${k.label}: ${k.value}`}>{inner}</div>;
-      })}
-    </section>
-  );
 }
 
 /** A tab that is not a list. */
 export function DeskFrame({ desk, children }: { desk: DeskSetup; children: ReactNode }) {
-  return <div className="v2g"><DeskHead desk={desk} />{desk.kpis ? <DeskKpis kpis={desk.kpis} trend={desk.trend} /> : null}{desk.strip}{children}</div>;
+  return <div className="v2g"><DeskHead desk={desk} />{desk.kpis ? <KpiRow kpis={desk.kpis} /> : null}{desk.strip}{children}</div>;
 }
 
 export function Card({ icon, title, sub, side, span = 's6', spread, children }: { icon: IconName; title: string; sub?: string; side?: ReactNode; span?: string; /** Spreads the content over the height of the row. */ spread?: boolean; children: ReactNode }) {

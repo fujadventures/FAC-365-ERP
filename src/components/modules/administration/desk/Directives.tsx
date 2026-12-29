@@ -10,7 +10,7 @@ import { ORG_DEPARTMENTS } from '@/lib/org-rules';
 import { closesDirective, daysTo, directiveFace, directiveOpen, EVERYBODY, isFor, isManager, isMe, listOf, MANAGERS, paperFace, signsPapers, text, worksOnDirective, type OfficeRow } from '@/lib/office-rules';
 import type { AdvancedLetter } from '@/types';
 import { AskWindow, AutoStrip, codeTop, go, ListTab, openIn, OpenTab, Paper, shortCode, useAdmin, useSay, type Ask } from './shared';
-import { count, documentsOf, dueText, dueTone, historyOf, initials, monday, percent, shift, short, sixMonths, stepsOf, useOffice, type Office } from './useOffice';
+import { count, documentsOf, dueText, dueTone, historyOf, initials, monday, percent, shift, short, stepsOf, useOffice, type Office } from './useOffice';
 
 /* What the management asked for, what is decided, and what everybody must read. */
 
@@ -61,7 +61,6 @@ function useDirectives() {
   const board = (list: OfficeRow[]) => <Board max={2} columns={[['New', 'Nothing new'], ['In progress', 'Nobody is working on one'], ['Late', 'Nothing is late'], ['Waiting for closing', 'Nothing to close'], ['Closed', 'Finished ones come here']].map(([label, empty]) => ({ label, tone: TONE[label], empty, cards: cards(list, label) }))} />;
   return { office, face, from, config, board };
 }
-const trendOf = (rows: OfficeRow[], today: string) => { const { done, onTime } = onTimeOf(rows); return { Open: { spark: sixMonths(rows.map(r => text(r.createdAt)), today) }, [`Finished · ${today.slice(0, 4)}`]: { spark: sixMonths(done.map(r => r.closedAt), today) }, ...(done.length ? { 'On time': { share: percent(onTime.length, done.length) ?? 0 } } : {}) }; };
 
 export function FollowUp() {
   const { office, config, board, face } = useDirectives();
@@ -75,7 +74,7 @@ export function FollowUp() {
       <Card icon="check" span="s6" title="Finished, waiting for you" sub="Look at the result, then close it">{close.length ? <Lines items={close.slice(0, 4).map(r => ({ key: r.id, icon: 'flag', title: text(r.title), text: text(r.result) || office.nameOf(r.owner), run: () => openIn('directives', r.id), action: 'Close', primary: true, onAction: () => void office.act('directive.close', { id: r.id }) }))} /> : <Nothing icon="flag" title="Nothing to close" text="When a person finishes a directive that you gave, it comes here with the proof." />}</Card>
     </div>
   );
-  return <ListTab view="directives" panels={panels} strip={<AutoStrip keys={['directive-remind']} />} trend={trendOf(rows, office.today)}><ProtoV2 label="Directives"><PageV2 config={config(rows)} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
+  return <ListTab view="directives" panels={panels} strip={<AutoStrip keys={['directive-remind']} />}><ProtoV2 label="Directives"><PageV2 config={config(rows)} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
 }
 
 /** The manager's own list, on the desk. */
@@ -96,7 +95,7 @@ export function MyDirectives() {
       {mine.length ? <Card icon="user" span="s12" title="Asked from me" sub="Report the progress, or say that it is finished"><Lines items={mine.slice(0, 6).map(r => ({ key: r.id, mark: initials(office.nameOf(r.asker)), title: text(r.title), text: `Asked by ${office.nameOf(r.asker)}`, pill: dueText(r.due, office.today), pillTone: dueTone(r.due, office.today), run: () => openIn('my-directives', r.id) }))} /></Card> : null}
     </div>
   );
-  return <ListTab view="my-directives" panels={panels} trend={trendOf(rows, office.today)}><ProtoV2 label="My directives"><PageV2 config={{ ...config(rows), title: 'My directives', listTitle: 'My directives' }} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
+  return <ListTab view="my-directives" panels={panels}><ProtoV2 label="My directives"><PageV2 config={{ ...config(rows), title: 'My directives', listTitle: 'My directives' }} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
 }
 
 /* ── By department ─────────────────────────────────────────────────────── */
@@ -126,11 +125,11 @@ export function ByDepartment() {
     <OpenTab view="by-department" kpis={[
       { label: 'Departments', value: String(lines.length), note: `${lines.filter(l => l.all).length} have open work`, tone: 'in', icon: 'grid' }, { label: 'Open work', value: String(total('all')), note: 'Directives, letters and actions', tone: 'at', icon: 'list' }, { label: 'Late', value: String(total('late')), note: 'Past the date', tone: total('late') ? 'cr' : 'ok', icon: 'alert' },
       { label: 'Finished', value: String(total('done')), note: 'Directives', tone: 'ok', icon: 'check' }, { label: 'On time', value: done.length ? `${percent(onTime.length, done.length)}%` : '—', note: done.length ? 'Target 90%' : 'Nothing finished yet', tone: 'ok', icon: 'clock' }, { label: 'Needs help', value: busy[0]?.late ? busy[0].name : 'Nobody', note: busy[0]?.late ? `${busy[0].late} late` : 'No department is late', tone: busy[0]?.late ? 'cr' : 'ok', icon: 'users' },
-    ]} trend={done.length ? { 'On time': { share: percent(onTime.length, done.length) ?? 0 } } : {}}>
+    ]}>
       <div className="dk-g">
         <Card icon="grid" span="s8" title="Open work in every department" sub="The darker, the more work. Red means that something is late. Click to see it">
           <div className="dk-heat" style={{ '--n': 4 } as React.CSSProperties}><b />{['Directives', 'Letters to answer', 'Meeting actions', 'On time'].map(h => <span key={h} className="hh">{h}</span>)}
-            {busy.map(l => <div key={l.name} style={{ display: 'contents' }}><b style={l.name === one.name ? { color: 'var(--ocean)' } : undefined}>{l.name}</b>{cell(l, l.open, l.lateD)}{cell(l, l.replies.length, l.lateR)}{cell(l, l.acts.length, l.lateA)}<button type="button" aria-label={`${l.name}: on time ${l.share ?? 'no record'}`} onClick={() => setPick(l.name)}>{l.share === null ? '—' : `${l.share}%`}</button></div>)}
+            {busy.map(l => <div key={l.name} style={{ display: 'contents' }}><b style={l.name === one.name ? { color: 'var(--sun)' } : undefined}>{l.name}</b>{cell(l, l.open, l.lateD)}{cell(l, l.replies.length, l.lateR)}{cell(l, l.acts.length, l.lateA)}<button type="button" aria-label={`${l.name}: on time ${l.share ?? 'no record'}`} onClick={() => setPick(l.name)}>{l.share === null ? '—' : `${l.share}%`}</button></div>)}
           </div>
         </Card>
         <Card icon="list" span="s4" title={one.name} sub={`${count(waiting.length, 'open thing', 'open things')}, the closest date first`}>
@@ -226,5 +225,5 @@ export function PapersTab({ kind }: { kind: 'circulars' | 'decisions' }) {
       {ask ? <AskWindow ask={ask} close={() => setAsk(null)} /> : null}{toast}
     </div>
   ) : <div className="dk-g"><Card icon={circular ? 'mega' : 'shield'} span="s8" title={circular ? 'The first circular' : 'The first decision'} sub="On the Fujairah Adventures letterhead"><Nothing icon={circular ? 'mega' : 'shield'} title={circular ? 'No circular yet' : 'No decision yet'} text={circular ? 'Write it once. The General Manager signs it, everybody gets it, and you see who has read it.' : 'Write it once. The General Manager signs it, and the people it is for are told.'} /></Card><Card icon="route" span="s4" title="How it works" sub="Four steps, no paper"><Lines items={[['Write', 'It gets its own code'], ['Sign', 'By the General Manager'], ['Send', 'To staff, managers, departments or names'], ['Read', 'Each person confirms, the ERP reminds']].map(([title, t], i) => ({ key: title, mark: String(i + 1), title, text: t }))} /></Card></div>;
-  return <ListTab view={kind} panels={panels} strip={circular ? <AutoStrip keys={['circular-remind']} /> : undefined} trend={{ 'Issued this month': { spark: sixMonths(rows.map(r => r.signedAt), office.today) }, ...(readShare === null ? {} : { 'Read by staff': { share: readShare } }) }}><ProtoV2 label={circular ? 'Circulars' : 'Decisions'}><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
+  return <ListTab view={kind} panels={panels} strip={circular ? <AutoStrip keys={['circular-remind']} /> : undefined}><ProtoV2 label={circular ? 'Circulars' : 'Decisions'}><PageV2 config={config} rows={rows} loading={office.loading} error={office.error} /></ProtoV2></ListTab>;
 }

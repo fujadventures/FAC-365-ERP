@@ -87,12 +87,6 @@ export const initials = (name: unknown) => text(name).split(/\s+/).filter(Boolea
 export const short = (iso: unknown) => (text(iso) ? dayText(text(iso)) : '—');
 export const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 export const percent = (part: number, all: number) => (all ? Math.round((part / all) * 100) : null);
-/** How many fall in each of the last six months. */
-export function sixMonths(days: unknown[], today: string): number[] {
-  const at = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 1));
-  const keys = Array.from({ length: 6 }, (_, i) => new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() - 5 + i, 1)).toISOString().slice(0, 7));
-  return keys.map(key => days.filter(d => text(d).startsWith(key)).length);
-}
 export const shift = (iso: string, days: number) => new Date(Date.parse(iso) + days * 86400000).toISOString().slice(0, 10);
 /** The Monday of a week. */
 export const monday = (iso: string) => shift(iso, -((new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7));
