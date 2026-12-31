@@ -15,7 +15,7 @@ import { HOME, useAssets } from './useAssets';
 
 const TONE: Record<string, Tone> = { Scheduled: 'nu', 'In progress': 'in', Overdue: 'cr', Failed: 'cr', Passed: 'ok', Missed: 'at', Cancelled: 'nu' };
 
-export default function InspectionsV2() {
+export default function InspectionsV2({ start }: { start?: PageConfig<Row>['start'] } = {}) {
   const page = useAssets();
   const { data, today, save, asset, staff, checklists } = page;
   const { ask, node } = useAsk();
@@ -45,7 +45,7 @@ export default function InspectionsV2() {
     };
     const recent = data.inspections.filter(i => finished(i) && daysFrom(ending(i), today) <= 90);
     return {
-      title: 'Inspections', purpose: 'Assets · checklist on the phone, a photo of every fail; a fail quarantines the asset and opens a work order', crumb: 'Inspections', home: HOME, icon: 'shield', titleFirst: true, onRefresh: page.reload,
+      title: 'Inspections', purpose: 'Assets · checklist on the phone, a photo of every fail; a fail quarantines the asset and opens a work order', crumb: 'Inspections', home: HOME, icon: 'shield', titleFirst: true, onRefresh: page.reload, ...(start ? { start } : {}),
       idOf: i => text(i.id), detailRef: i => text(i.ref) || text(i.id), detailTitle: nameOf, statusOf: stage, statusTone: TONE, dateOf: ending, listTitle: 'Inspections', emptyText: 'No inspection yet. Start with Start inspection.',
       searchText: i => [nameOf(i), i.ref, listName(i), i.inspector].map(text).join(' '),
       columns: [
@@ -113,7 +113,7 @@ export default function InspectionsV2() {
         ];
       },
     };
-  }, [page, data, today, save, asset, staff, checklists, ask]);
+  }, [page, data, today, save, asset, staff, checklists, ask, start]);
 
   const rows = useMemo(() => [...data.inspections].sort((a, b) => Number(inspectionWaiting(b)) - Number(inspectionWaiting(a)) || (inspectionWaiting(a) ? text(a.date).localeCompare(text(b.date)) : text(b.date).localeCompare(text(a.date)))), [data.inspections]);
   return <ProtoV2 label="Asset inspections"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} />{node}</ProtoV2>;

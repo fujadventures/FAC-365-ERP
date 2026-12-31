@@ -19,7 +19,7 @@ import { HOME, outText, useAssets } from './useAssets';
 const TONE: Record<string, Tone> = { [FAULT]: 'cr', Open: 'at', Assigned: 'in', 'Waiting for parts': 'at', 'In progress': 'in', Done: 'ok', Closed: 'nu', Rejected: 'nu' };
 const RANK: Record<string, number> = { [PRIORITIES[3]]: 0, High: 1, Medium: 2, Low: 3 };
 
-export default function WorkOrdersV2() {
+export default function WorkOrdersV2({ start }: { start?: PageConfig<Row>['start'] } = {}) {
   const page = useAssets();
   const { data, today, now, save, asset, staff } = page;
   const { ask, node } = useAsk();
@@ -68,7 +68,7 @@ export default function WorkOrdersV2() {
     const face = (j: Row) => ({ id: text(j.id), title: text(j.title) || 'Work order', ref: refOf(j), lines: [['Asset', nameOf(j)], ['Priority', priorityOf(j)], ['Assigned', text(j.assignedTo) || 'Nobody yet'], ['Out', outText(downtimeOf(j, now))]] as [string, string][], status: stage(j), tone: TONE[stage(j)] || 'nu' });
     const boardStage = (j: Row) => stage(j) === 'Assigned' ? 'Open' : stage(j) === 'Closed' ? 'Done' : stage(j);
     return {
-      title: 'Faults & Work Orders', purpose: 'Assets · anyone reports a fault by scanning the QR; the team turns it into a work order and tracks downtime', crumb: 'Faults & Work Orders', home: HOME, icon: 'tool', titleFirst: true, onRefresh: page.reload,
+      title: 'Faults & Work Orders', purpose: 'Assets · anyone reports a fault by scanning the QR; the team turns it into a work order and tracks downtime', crumb: 'Faults & Work Orders', home: HOME, icon: 'tool', titleFirst: true, onRefresh: page.reload, ...(start ? { start } : {}),
       idOf: j => text(j.id), detailRef: refOf, detailTitle: j => text(j.title) || nameOf(j), statusOf: stage, statusTone: TONE, dateOf: j => started(j).slice(0, 10), listTitle: 'Faults and work orders', emptyText: 'No fault or work order yet.',
       searchText: j => [j.title, refOf(j), nameOf(j), j.assetTag, j.assignedTo, j.description].map(text).join(' '),
       columns: [
@@ -139,7 +139,7 @@ export default function WorkOrdersV2() {
         ];
       },
     };
-  }, [page, data, today, now, save, asset, staff, ask]);
+  }, [page, data, today, now, save, asset, staff, ask, start]);
 
   const rows = useMemo(() => [...data.jobs].sort((a, b) => Number(jobOpen(b)) - Number(jobOpen(a)) || Number(jobStage(b) === FAULT) - Number(jobStage(a) === FAULT) || (jobOpen(a) ? RANK[priorityOf(a)] - RANK[priorityOf(b)] : 0) || text(b.createdAt).localeCompare(text(a.createdAt))), [data.jobs]);
   return <ProtoV2 label="Asset work orders"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} />{open === 'parts' ? <PartsWindow page={page} ask={ask} onClose={() => setOpen('')} /> : open === 'damage' ? <DamageWindow page={page} ask={ask} onClose={() => setOpen('')} /> : null}{node}</ProtoV2>;

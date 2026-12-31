@@ -16,7 +16,7 @@ import { HOME, useAssets, type Service } from './useAssets';
 const TONE: Record<string, Tone> = { 'Due soon': 'at', Overdue: 'cr', 'On track': 'ok', Paused: 'nu' };
 const KIND: Record<string, string> = { days: 'By date', 'engine hours': 'By engine hours', km: 'By km', uses: 'By uses' };
 
-export default function MaintenanceV2() {
+export default function MaintenanceV2({ start }: { start?: PageConfig<Row>['start'] } = {}) {
   const page = useAssets();
   const { data, today, save, staff, running } = page;
 
@@ -36,7 +36,7 @@ export default function MaintenanceV2() {
     const planned = data.jobs.filter(j => jobType(j) === JOB_TYPES[1] && jobStage(j) !== 'Rejected');
     const coming = running.filter(s => s.state !== 'On track' || (s.next && s.left <= 14)).sort((a, b) => Number(b.state === 'Overdue') - Number(a.state === 'Overdue') || a.left - b.left);
     return {
-      title: 'Maintenance Plans', purpose: 'Assets · planned care by date, engine hours, km or number of uses — work orders are made automatically', crumb: 'Maintenance Plans', home: HOME, icon: 'cal', titleFirst: true, onRefresh: page.reload,
+      title: 'Maintenance Plans', purpose: 'Assets · planned care by date, engine hours, km or number of uses — work orders are made automatically', crumb: 'Maintenance Plans', home: HOME, icon: 'cal', titleFirst: true, onRefresh: page.reload, ...(start ? { start } : {}),
       idOf: p => text(p.id), detailRef: p => text(p.ref) || text(p.id), detailTitle: p => text(p.name), statusOf: stage, statusTone: TONE, dateOf: p => worst(p)?.next || '', listTitle: 'Maintenance plans', emptyText: 'No plan yet. Start with New plan.',
       searchText: p => [p.name, p.ref, applies(p), p.assignedTo].map(text).join(' '),
       columns: [
@@ -97,7 +97,7 @@ export default function MaintenanceV2() {
         ...(services.get(p) || []).slice(0, 12).map((s): [string, string] => [text(s.asset.name), `${s.state} · ${s.next ? dayText(s.next) : leftText(s)}${s.link?.openWorkOrderId ? ' · work order open' : ''}`]), ...((services.get(p) || []).length > 12 ? [['More', `${(services.get(p) || []).length - 12} other assets`] as [string, string]] : []),
       ],
     };
-  }, [page, data, today, save, staff, running]);
+  }, [page, data, today, save, staff, running, start]);
 
   return <ProtoV2 label="Maintenance plans"><PageV2 config={config} rows={data.plans} loading={page.loading} error={page.error || undefined} /></ProtoV2>;
 }

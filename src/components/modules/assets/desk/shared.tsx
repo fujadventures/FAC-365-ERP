@@ -24,17 +24,23 @@ import { assetsDeskCss } from './assetsDeskCss';
  * pages, the drawer and all its actions. Any row opens the asset file.
  */
 
-export type DeskPageId = Extract<AssetView, 'dashboard' | 'assets' | 'requests'>;
+export type DeskPageId = Extract<AssetView, 'dashboard' | 'assets' | 'requests' | 'work-orders' | 'maintenance' | 'inspections'>;
 interface TabDef { id: string; label: string; icon: IconName }
 export const DESK_TABS: Record<DeskPageId, TabDef[]> = {
   dashboard: [{ id: 'today', label: 'Today', icon: 'sun' }, { id: 'week', label: 'This week', icon: 'cal' }],
   assets: [{ id: 'gear', label: 'Gear & batches', icon: 'layers' }, { id: 'life', label: 'Life left', icon: 'clock' }, { id: 'fleet', label: 'Vehicles & boats', icon: 'truck' }, { id: 'finance', label: 'Finance value', icon: 'coins' }],
   requests: [{ id: 'counter', label: 'Counter', icon: 'inbox' }, { id: 'booking', label: 'Booking', icon: 'cal' }, { id: 'kits', label: 'Kits', icon: 'box' }, { id: 'people', label: 'People & clearance', icon: 'users' }],
+  'work-orders': [{ id: 'board', label: 'Repair board', icon: 'kanban' }, { id: 'tech', label: 'Technician jobs', icon: 'user' }, { id: 'parts', label: 'Spare parts', icon: 'box' }],
+  maintenance: [{ id: 'year', label: 'Year plan', icon: 'cal' }, { id: 'summer', label: 'Before the summer', icon: 'sun' }, { id: 'howto', label: 'How to do it', icon: 'book' }],
+  inspections: [{ id: 'now', label: 'Check now', icon: 'shield' }, { id: 'cage', label: 'Quarantine & clearance', icon: 'lock' }, { id: 'lists', label: 'Checklists & certificates', icon: 'checks' }],
 };
 const HEAD: Record<DeskPageId, { title: string; purpose: string; icon: IconName }> = {
   dashboard: { title: 'Dashboard', purpose: 'What needs action today, and what is at risk this week.', icon: 'home' },
   assets: { title: 'Assets & Gear', purpose: 'Every harness, helmet, rope and paddle: where it is, who has it and how much life it has left', icon: 'layers' },
   requests: { title: 'Requests & Check-out', purpose: 'Prepare the trip, hand over at the counter and take everything back', icon: 'inbox' },
+  'work-orders': { title: 'Work Orders & Parts', purpose: 'From the first word about a fault to a tested repair', icon: 'tool' },
+  maintenance: { title: 'Maintenance', purpose: 'The whole year of care, on days when nobody needs the asset', icon: 'cal' },
+  inspections: { title: 'Inspections & Safety', purpose: 'Check it, photograph it and sign. Unsafe things are locked at once', icon: 'shield' },
 };
 
 /* ── Where the page is: tab, table view, open asset ──────────────────── */

@@ -1,7 +1,7 @@
 'use client';
 
 /* Assets: the dashboard and the approved inner pages. The Dashboard, Assets & Gear and
-   Requests & Check-out follow the new design (31 Dec 2026); old addresses are sent to the
+   Requests & Check-out (Phase 1), Work Orders, Maintenance and Inspections (Phase 2) follow the new design (31 Dec 2026); old addresses are sent to the
    page that replaced them. */
 
 import { useEffect, useSyncExternalStore, type ComponentType } from 'react';
@@ -18,12 +18,16 @@ import StockCountV2 from './assets/StockCountV2';
 import WarrantiesV2 from './assets/WarrantiesV2';
 import WorkOrdersV2 from './assets/WorkOrdersV2';
 import AssetsDeskPage from './assets/desk/AssetsDeskPages';
+import type { DeskPageId } from './assets/desk/shared';
 
 const PAGES: Record<Exclude<AssetView, 'dashboard'>, ComponentType> = {
   assets: RegisterV2, requests: RequestsV2, 'work-orders': WorkOrdersV2, maintenance: MaintenanceV2, inspections: InspectionsV2,
   warranties: WarrantiesV2, 'stock-count': StockCountV2, disposal: DisposalV2, approvals: ApprovalsV2, reports: ReportsV2,
 };
 const getPath = () => window.location.pathname;
+/** The pages built to the new design; the others keep their list page. */
+const DESK: AssetView[] = ['dashboard', 'assets', 'requests', 'work-orders', 'maintenance', 'inspections'];
+const isDesk = (view: AssetView): view is DeskPageId => DESK.includes(view);
 
 export default function Assets() {
   const pathname = useSyncExternalStore(subscribeToNavigation, getPath, () => '/assets');
@@ -32,7 +36,7 @@ export default function Assets() {
   if (redirect) return null;
 
   const view = assetViewFromPath(pathname);
-  if (view === 'dashboard' || view === 'assets' || view === 'requests') return <div className="module-content"><AssetsDeskPage key={view} page={view} /></div>;
+  if (view === 'dashboard' || isDesk(view)) return <div className="module-content"><AssetsDeskPage key={view} page={view} /></div>;
   const Page = PAGES[view];
   return <div className="module-content"><Page /></div>;
 }
