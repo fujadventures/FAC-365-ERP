@@ -15,7 +15,7 @@ import { HOME, outText, useAssets } from './useAssets';
 const TONE: Record<string, Tone> = { Ready: 'ok', Scheduled: 'in' };
 type Report = typeof REPORTS[number] & { id: string; raw: Row };
 
-export default function ReportsV2() {
+export default function ReportsV2({ start: opening }: { start?: PageConfig<Row>['start'] } = {}) {
   const page = useAssets();
   const { data, today, now, save, usable, staff } = page;
   const rows = useMemo<Report[]>(() => REPORTS.map(report => ({ ...report, id: report.name, raw: data.schedules.find(row => row.report === report.name) || {} })), [data.schedules]);
@@ -47,7 +47,7 @@ export default function ReportsV2() {
       if (to >= start && days > 0) used.set(item.assetId, Math.min(90, (used.get(item.assetId) || 0) + days));
     }));
     return {
-      title: 'Reports & Insights', purpose: 'Assets · how reliable, available and costly the assets are — and what to repair or replace', crumb: 'Reports & Insights', home: HOME, icon: 'chart', titleFirst: true, onRefresh: page.reload,
+      title: 'Reports & Insights', purpose: 'Assets · how reliable, available and costly the assets are — and what to repair or replace', crumb: 'Reports & Insights', home: HOME, icon: 'chart', titleFirst: true, onRefresh: page.reload, ...(opening ? { start: opening } : {}),
       idOf: r => r.id, detailRef: () => 'Report', detailTitle: r => r.name, statusOf: stage, statusTone: TONE, dateOf: () => undefined, searchText: r => `${r.name} ${r.shows}`, listTitle: 'Standard reports',
       columns: [
         { key: 'name', label: 'Report' }, { key: 'shows', label: 'Shows' }, { key: 'owner', label: 'Owner', kind: 'person', value: r => text(r.raw.owner) || text(r.raw.ranBy) || '—' }, { key: 'last', label: 'Last run', kind: 'date', value: r => last(r) ? dayText(last(r)) : 'Not yet' },
@@ -96,7 +96,7 @@ export default function ReportsV2() {
       ...page.extras() as unknown as Partial<PageConfig<Report>>,
       more: r => [['Lines in it now', String(build(r).rows.length)], ['Last run', last(r) ? `${stampText(last(r))}${r.raw.ranBy ? ` · ${text(r.raw.ranBy)}` : ''}` : 'Not yet'], ...(planned(r) ? [['Next', dayText(nextRun(r.raw))] as [string, string]] : [])],
     };
-  }, [page, data, today, now, save, usable, staff]);
+  }, [page, data, today, now, save, usable, staff, opening]);
 
   return <ProtoV2 label="Asset reports"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} /></ProtoV2>;
 }

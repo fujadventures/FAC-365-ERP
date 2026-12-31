@@ -24,7 +24,7 @@ import { assetsDeskCss } from './assetsDeskCss';
  * pages, the drawer and all its actions. Any row opens the asset file.
  */
 
-export type DeskPageId = Extract<AssetView, 'dashboard' | 'assets' | 'requests' | 'work-orders' | 'maintenance' | 'inspections'>;
+export type DeskPageId = Extract<AssetView, 'dashboard' | 'assets' | 'requests' | 'work-orders' | 'maintenance' | 'inspections' | 'warranties' | 'stock-count' | 'disposal' | 'approvals' | 'reports'>;
 interface TabDef { id: string; label: string; icon: IconName }
 export const DESK_TABS: Record<DeskPageId, TabDef[]> = {
   dashboard: [{ id: 'today', label: 'Today', icon: 'sun' }, { id: 'week', label: 'This week', icon: 'cal' }],
@@ -33,6 +33,11 @@ export const DESK_TABS: Record<DeskPageId, TabDef[]> = {
   'work-orders': [{ id: 'board', label: 'Repair board', icon: 'kanban' }, { id: 'tech', label: 'Technician jobs', icon: 'user' }, { id: 'parts', label: 'Spare parts', icon: 'box' }],
   maintenance: [{ id: 'year', label: 'Year plan', icon: 'cal' }, { id: 'summer', label: 'Before the summer', icon: 'sun' }, { id: 'howto', label: 'How to do it', icon: 'book' }],
   inspections: [{ id: 'now', label: 'Check now', icon: 'shield' }, { id: 'cage', label: 'Quarantine & clearance', icon: 'lock' }, { id: 'lists', label: 'Checklists & certificates', icon: 'checks' }],
+  warranties: [{ id: 'cover', label: 'Cover & claims', icon: 'award' }, { id: 'contracts', label: 'Contracts & suppliers', icon: 'file' }],
+  'stock-count': [{ id: 'count', label: 'Count', icon: 'qr' }, { id: 'missing', label: 'Missing & wrong place', icon: 'search' }, { id: 'transfers', label: 'Transfers', icon: 'truck' }, { id: 'places', label: 'Locations & stores', icon: 'pin' }],
+  disposal: [{ id: 'proposals', label: 'Proposals & assessment', icon: 'scale' }, { id: 'gone', label: 'From yes to gone', icon: 'route' }],
+  approvals: [{ id: 'decide', label: 'Decide', icon: 'checks' }, { id: 'buy', label: 'Purchase requests', icon: 'cart' }],
+  reports: [{ id: 'answers', label: 'Answers', icon: 'sparkle' }, { id: 'cost', label: 'Cost & use', icon: 'chart' }, { id: 'builder', label: 'Report builder', icon: 'filter' }, { id: 'audit', label: 'Audit folder', icon: 'folder' }],
 };
 const HEAD: Record<DeskPageId, { title: string; purpose: string; icon: IconName }> = {
   dashboard: { title: 'Dashboard', purpose: 'What needs action today, and what is at risk this week.', icon: 'home' },
@@ -41,6 +46,11 @@ const HEAD: Record<DeskPageId, { title: string; purpose: string; icon: IconName 
   'work-orders': { title: 'Work Orders & Parts', purpose: 'From the first word about a fault to a tested repair', icon: 'tool' },
   maintenance: { title: 'Maintenance', purpose: 'The whole year of care, on days when nobody needs the asset', icon: 'cal' },
   inspections: { title: 'Inspections & Safety', purpose: 'Check it, photograph it and sign. Unsafe things are locked at once', icon: 'shield' },
+  warranties: { title: 'Warranties & Contracts', purpose: 'Never pay for a repair that is covered, and renew before the end date', icon: 'award' },
+  'stock-count': { title: 'Stock Count & Locations', purpose: 'Count what is on the shelf, find what is missing and move things between stores', icon: 'qr' },
+  disposal: { title: 'Disposal', purpose: 'Keep it or let it go: from the proposal to the day it leaves, with proof', icon: 'trash' },
+  approvals: { title: 'Approvals', purpose: 'Everything in Assets that waits for a yes, life-safety first', icon: 'checks' },
+  reports: { title: 'Reports & Insights', purpose: 'Answers for the managers, the whole cost of the gear and the audit folder', icon: 'chart' },
 };
 
 /* ── Where the page is: tab, table view, open asset ──────────────────── */
@@ -66,7 +76,7 @@ const fits = (query: string, words: string) => !query || words.toLowerCase().inc
 
 export interface Report { title: string; headers: string[]; rows: (string | number)[][] }
 
-async function excel(report: Report) {
+export async function excel(report: Report) {
   const { utils, writeFile } = await import('xlsx');
   const book = utils.book_new();
   utils.book_append_sheet(book, utils.aoa_to_sheet([report.headers, ...report.rows]), report.title.slice(0, 30).replace(/[\\/?*[\]:]/g, ' '));

@@ -6,6 +6,14 @@ import MaintenanceV2 from '../MaintenanceV2';
 import RegisterV2 from '../RegisterV2';
 import RequestsV2 from '../RequestsV2';
 import WorkOrdersV2 from '../WorkOrdersV2';
+import ApprovalsV2 from '../ApprovalsV2';
+import DisposalV2 from '../DisposalV2';
+import ReportsV2 from '../ReportsV2';
+import StockCountV2 from '../StockCountV2';
+import WarrantiesV2 from '../WarrantiesV2';
+import { ApprovalsDesk, DisposalDesk } from './DecideDesk';
+import ReportsDesk from './ReportsDesk';
+import { StockDesk, WarrantyDesk } from './StoreDesk';
 import CheckoutDesk from './CheckoutDesk';
 import DashboardDesk from './DashboardDesk';
 import GearDesk from './GearDesk';
@@ -23,7 +31,8 @@ export default function AssetsDeskPage({ page }: { page: DeskPageId }) {
     const start = startOf(query);
     const table: Record<Exclude<DeskPageId, 'dashboard'>, ReactNode> = {
       assets: <RegisterV2 start={start} />, requests: <RequestsV2 start={start} />, 'work-orders': <WorkOrdersV2 start={start} />,
-      maintenance: <MaintenanceV2 start={start} />, inspections: <InspectionsV2 start={start} />,
+      maintenance: <MaintenanceV2 start={start} />, inspections: <InspectionsV2 start={start} />, warranties: <WarrantiesV2 start={start} />,
+      'stock-count': <StockCountV2 start={start} />, disposal: <DisposalV2 start={start} />, approvals: <ApprovalsV2 start={start} />, reports: <ReportsV2 start={start} />,
     };
     return <TableView page={page} tab={tab}>{table[page]}</TableView>;
   }
@@ -33,6 +42,11 @@ export default function AssetsDeskPage({ page }: { page: DeskPageId }) {
     case 'requests': return <CheckoutDesk tab={tab} />;
     case 'work-orders': return <WorkDesk tab={tab} />;
     case 'maintenance': return <MaintenanceDesk tab={tab} />;
-    default: return <InspectionsDesk tab={tab} />;
+    case 'inspections': return <InspectionsDesk tab={tab} />;
+    case 'warranties': return <WarrantyDesk tab={tab} />;
+    case 'stock-count': return <StockDesk tab={tab} />;
+    case 'disposal': return <DisposalDesk tab={tab} />;
+    case 'approvals': return <ApprovalsDesk tab={tab} />;
+    default: return <ReportsDesk tab={tab} />;
   }
 }

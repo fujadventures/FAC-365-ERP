@@ -16,7 +16,7 @@ import { HOME, unique, useAssets } from './useAssets';
 const TONE: Record<string, Tone> = { Active: 'ok', 'Ending soon': 'at', Expired: 'nu' };
 const openClaim = (c: Row) => ['Filed', 'Open', 'Submitted'].includes(text(c.status));
 
-export default function WarrantiesV2() {
+export default function WarrantiesV2({ start }: { start?: PageConfig<Row>['start'] } = {}) {
   const page = useAssets();
   const { data, today, save, asset, usable, staff } = page;
   const { ask, node } = useAsk();
@@ -46,7 +46,7 @@ export default function WarrantiesV2() {
     /** Jobs paid although a warranty covered them. */
     const missed = data.jobs.filter(j => j.coverId && !j.claimId && jobDone(j) && jobCost(j) > 0);
     return {
-      title: 'Warranties & Contracts', purpose: 'Assets · warranties, service contracts and the providers behind them — never pay for a repair that is covered', crumb: 'Warranties & Contracts', home: HOME, icon: 'award', titleFirst: true, onRefresh: page.reload,
+      title: 'Warranties & Contracts', purpose: 'Assets · warranties, service contracts and the providers behind them — never pay for a repair that is covered', crumb: 'Warranties & Contracts', home: HOME, icon: 'award', titleFirst: true, onRefresh: page.reload, ...(start ? { start } : {}),
       note: 'When a work order is raised, the warranty is checked first: “Covered — claim, do not pay”.',
       idOf: c => text(c.id), detailRef: c => text(c.ref) || text(c.contractRef) || text(c.id), detailTitle: c => `${nameOf(c)} · ${text(c.provider)}`, statusOf: stage, statusTone: TONE, dateOf: c => text(c.endDate).slice(0, 10), listTitle: 'Warranties and contracts', emptyText: 'No warranty or contract yet. Add the first one with its certificate.',
       searchText: c => [nameOf(c), c.provider, c.ref, typeOf(c)].map(text).join(' '),
@@ -108,7 +108,7 @@ export default function WarrantiesV2() {
         ...claimsOf(c).map((claim): [string, string] => [text(claim.ref) || 'Claim', `${text(claim.status)} · ${money(num(claim.amount))}${num(claim.savedAmount) ? ` · ${money(num(claim.savedAmount))} saved` : ''} · ${text(claim.notes)}`]),
       ],
     };
-  }, [page, data, today, save, asset, usable, staff, ask]);
+  }, [page, data, today, save, asset, usable, staff, ask, start]);
 
   const rows = useMemo(() => [...data.covers].sort((a, b) => Number(coverStage(a, today) === 'Expired') - Number(coverStage(b, today) === 'Expired') || text(a.endDate).localeCompare(text(b.endDate))), [data.covers, today]);
   return <ProtoV2 label="Warranties and contracts"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} />{node}</ProtoV2>;

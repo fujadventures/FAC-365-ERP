@@ -14,7 +14,7 @@ import { HOME, tagOf, useAssets } from './useAssets';
 
 const TONE: Record<string, Tone> = { Requested: 'at', 'Sent back': 'at', Approved: 'in', Disposed: 'ok', Rejected: 'cr', Cancelled: 'nu' };
 
-export default function DisposalV2() {
+export default function DisposalV2({ start }: { start?: PageConfig<Row>['start'] } = {}) {
   const page = useAssets();
   const { data, today, save, asset, live, staff, manager } = page;
 
@@ -33,7 +33,7 @@ export default function DisposalV2() {
       { name: 'saleValue', label: 'Sale value (AED)', kind: 'money' }, { name: 'explanation', label: 'Explanation', kind: 'textarea', required: true, wide: true }, { name: 'photos', label: add ? 'Photo proof (not needed for a lost asset)' : 'More photos', kind: 'file', wide: true },
     ];
     return {
-      title: 'Disposal', purpose: 'Assets · retire assets that are worn out, lost or no longer needed — approved by the Assets manager with photo proof', crumb: 'Disposal', home: HOME, icon: 'trash', titleFirst: true, onRefresh: page.reload,
+      title: 'Disposal', purpose: 'Assets · retire assets that are worn out, lost or no longer needed — approved by the Assets manager with photo proof', crumb: 'Disposal', home: HOME, icon: 'trash', titleFirst: true, onRefresh: page.reload, ...(start ? { start } : {}),
       note: 'Approval stays inside Assets: the asset team member requests, the Assets manager approves. The asset leaves the register only after the disposal is recorded.',
       idOf: d => text(d.id), detailRef: d => text(d.ref) || text(d.id), detailTitle: d => text(it(d).name) || 'Asset', statusOf: stage, statusTone: TONE, dateOf: d => day(d.createdAt || d.requestedAt), listTitle: 'Disposal requests', emptyText: 'No disposal request yet.',
       searchText: d => [it(d).name, tagOf(it(d)), d.ref, d.reason, d.method, page.person(d.requestedBy)].map(text).join(' '),
@@ -77,7 +77,7 @@ export default function DisposalV2() {
         ...(d.approvedBy ? [['Approved by', `${page.person(d.approvedBy)}${d.approvedAt ? ` · ${dayText(d.approvedAt)}` : ''}`] as [string, string]] : []), ...(d.decisionNote ? [['Reason given', text(d.decisionNote)] as [string, string]] : []), ...(gone(d) && stage(d) === 'Disposed' ? [['Left on', `${dayText(gone(d))}${d.handedTo ? ` · to ${text(d.handedTo)}` : ''}`] as [string, string]] : []),
       ],
     };
-  }, [page, data, today, save, asset, live, staff, manager]);
+  }, [page, data, today, save, asset, live, staff, manager, start]);
 
   const rows = useMemo(() => [...data.disposals].sort((a, b) => text(b.createdAt || b.requestedAt).localeCompare(text(a.createdAt || a.requestedAt))), [data.disposals]);
   return <ProtoV2 label="Asset disposal"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} /></ProtoV2>;

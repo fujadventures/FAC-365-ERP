@@ -19,7 +19,7 @@ import { HOME, tagOf, useAssets } from './useAssets';
 const TONE: Record<string, Tone> = { Waiting: 'at', 'With others': 'in', Approved: 'ok', Returned: 'nu', Rejected: 'cr' };
 const PAGE: Record<string, string> = { Request: 'requests', Disposal: 'disposal', Repair: 'work-orders', Transfer: 'register' };
 
-export default function ApprovalsV2() {
+export default function ApprovalsV2({ start }: { start?: PageConfig<Row>['start'] } = {}) {
   const page = useAssets();
   const { data, today, person } = page;
   const rows = useMemo(() => data.approvals.map((row): Row => ({ ...row, state: row.status === 'Waiting' && !page.decides(row) ? 'With others' : text(row.status) }))
@@ -33,7 +33,7 @@ export default function ApprovalsV2() {
     const base = page.extras(r => text(r.recordId), r => [r.id]);
     const steps = (r: Row) => (r.steps as Row[] | undefined) || [];
     return {
-      title: 'My Approvals', purpose: 'Assets · everything in Assets waiting for your decision — life-safety first', crumb: 'My Approvals', home: page.staff ? HOME : { label: 'Home', href: '/' }, icon: 'checks', titleFirst: true, onRefresh: page.reload, reportSection: 'Assets',
+      title: 'My Approvals', purpose: 'Assets · everything in Assets waiting for your decision — life-safety first', crumb: 'My Approvals', home: page.staff ? HOME : { label: 'Home', href: '/' }, icon: 'checks', titleFirst: true, onRefresh: page.reload, ...(start ? { start } : {}), reportSection: 'Assets',
       note: 'Approvals stay inside Assets: supervisor first, then the Assets manager. Life-safety items are at the top.',
       idOf: r => text(r.id), detailRef: r => text(r.recordRef), detailTitle: r => text(r.title), statusOf: stage, statusTone: TONE, dateOf: r => iso(r.createdAt), listTitle: 'Waiting for my decision', emptyText: 'Nothing is waiting for a decision.',
       searchText: r => [r.title, r.recordRef, r.type, person(r.createdBy), r.assetName, r.assetNo].map(text).join(' '),
@@ -79,7 +79,7 @@ export default function ApprovalsV2() {
         ];
       },
     };
-  }, [page, rows, today, person]);
+  }, [page, rows, today, person, start]);
 
   return <ProtoV2 label="Asset approvals"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} /></ProtoV2>;
 }

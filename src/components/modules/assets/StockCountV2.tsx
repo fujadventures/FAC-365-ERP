@@ -16,7 +16,7 @@ import { HOME, tagOf, useAssets } from './useAssets';
 
 const TONE: Record<string, Tone> = { Missing: 'cr', 'Wrong place': 'at', 'No tag': 'at', Found: 'ok', 'Not counted': 'nu' };
 
-export default function StockCountV2() {
+export default function StockCountV2({ start }: { start?: PageConfig<Row>['start'] } = {}) {
   const page = useAssets();
   const { data, today, save, asset, staff } = page;
   const { ask, say, node } = useAsk();
@@ -39,7 +39,7 @@ export default function StockCountV2() {
       ask({ title: 'Close this count', submit: 'Close count', note: left ? `${plural(left, 'asset')} ${left === 1 ? 'is' : 'are'} not counted and will be marked as missing.` : 'Every asset was counted.', fields: left ? [{ name: 'confirm', label: `Write YES to mark ${left} as missing`, required: true }] : [], onSave: async v => { const r = await save('stock-count', { action: 'close', id: count?.id, confirm: v.confirm }, 'Count closed'); return r; } });
     };
     return {
-      title: 'Stock Count & Tags', purpose: 'Assets · scan every asset once a year; find what is missing or in the wrong place, and keep QR tags in good shape', crumb: 'Stock Count & Tags', home: HOME, icon: 'qr', titleFirst: true, onRefresh: page.reload,
+      title: 'Stock Count & Tags', purpose: 'Assets · scan every asset once a year; find what is missing or in the wrong place, and keep QR tags in good shape', crumb: 'Stock Count & Tags', home: HOME, icon: 'qr', titleFirst: true, onRefresh: page.reload, ...(start ? { start } : {}),
       ...(count ? { note: open && !rows.length ? `Count ${text(count.ref) || text(count.id)} is open but has no assets in it. Close it, then start a new one.` : open ? `Count ${text(count.ref) || text(count.id)} is open for ${text(count.sites)}. Finish by ${dayText(count.finishBy)}. Counters: ${text(count.counters) || '—'}.` : `This is the last count (${text(count.ref) || text(count.id)}, ${text(count.sites)}). It is closed.` } : {}),
       idOf: l => text(l.id), detailRef: l => tagOf(it(l)), detailTitle: l => text(it(l).name), statusOf: stage, statusTone: TONE, dateOf: () => undefined, listTitle: open ? 'Assets in this count' : 'Not found, wrong place or untagged', emptyText: count ? 'This count has no assets.' : 'No count yet. Start with Start count.',
       searchText: l => [it(l).name, tagOf(it(l)), l.expectedAt, l.foundAt, l.countedBy].map(text).join(' '),
@@ -97,7 +97,7 @@ export default function StockCountV2() {
       ...page.extras(l => text(l.id), l => [l.assetId]),
       more: l => [['Counted', l.countedAt ? stampText(l.countedAt) : 'Not yet'], ['Tag', text(l.tagCondition) || '—'], ['Custodian', holderOf(it(l)) || '—'], ...(isSafety(it(l)) ? [['Life-safety gear', 'Yes'] as [string, string]] : []), ...(l.notes ? [['Note', text(l.notes)] as [string, string]] : []), ...(l.movedBack ? [['Moved back', 'Yes'] as [string, string]] : [])],
     };
-  }, [page, data, today, save, asset, staff, rows, count, open, ask, say]);
+  }, [page, data, today, save, asset, staff, rows, count, open, ask, say, start]);
 
   return <ProtoV2 label="Stock count"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} />{scanning ? <ScanWindow places={page.places} onClose={() => setScanning(false)} scan={body => save('stock-count', { action: 'count', ...body })} /> : null}{node}</ProtoV2>;
 }
