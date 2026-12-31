@@ -12,6 +12,7 @@ import { dubaiToday, fileResponse, parseData, saveRow, sqlRows, tableRows, unpac
 import { addNotification } from '@/lib/notification-store';
 import { checkedFiles, nextRef, projectCommand, projectRead, putRow, refuse, type CommandResult, type ProjectCommand } from '@/lib/project-records';
 import { dutyState } from '@/lib/training-links';
+import { qrOf } from '@/lib/asset-qr';
 import { listResolvedUsernames, resolveSystemUser } from '@/lib/user-auth';
 
 /*
@@ -218,7 +219,9 @@ export function findAsset(db: SqlJsDatabase, code: unknown): Row | undefined {
 }
 const slim = (row: Row): Row => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null && value !== undefined && value !== ''));
 const ASSET_FIELDS = ['id', 'facRef', 'name', 'cat', 'subcat', 'group', 'location', 'status', 'condition', 'criticality', 'purchaseDate', 'purchaseCost', 'supplier', 'custodian', 'assignedTo', 'assignedEmp', 'notes', 'assetTag', 'serialNo', 'manufacturer', 'model',
-  'warrantyEnd', 'expectedLife', 'parentAssetId', 'useLimit', 'usageCount', 'meterType', 'meterValue', 'retireBy', 'madeOn', 'material', 'serviceEvery', 'lastInspected', 'lastScannedAt', 'isLifeSafety', 'quarantineStatus', 'quarantineReason', 'quarantinedAt', 'outTo', 'draft', 'tagPrintedAt', 'conditionAt', 'replaceYear', 'replacePrice'];
+  'warrantyEnd', 'expectedLife', 'parentAssetId', 'useLimit', 'usageCount', 'meterType', 'meterValue', 'retireBy', 'madeOn', 'material', 'serviceEvery', 'lastInspected', 'lastScannedAt', 'isLifeSafety', 'quarantineStatus', 'quarantineReason', 'quarantinedAt', 'outTo', 'draft', 'tagPrintedAt', 'conditionAt', 'replaceYear', 'replacePrice',
+  // The columns of the government asset report, and the gear fields of Assets & Gear (31 Dec 2026).
+  'invoiceNo', 'qty', 'unit', 'ageYears', 'usefulLife', 'netBookValue', 'value', 'assetAccount', 'depreciationRate', 'account', 'depreciationExpense', 'accumulatedDepreciation', 'createdAt', 'dept', 'qrData', 'batchId', 'size', 'activity', 'fixedAssetId'];
 
 /** The assets with the figures the pages show: health, repairs, days out. */
 export function assetRows(db: SqlJsDatabase, jobs: Row[], now: string): Row[] {
@@ -265,6 +268,13 @@ export async function assetRead(req: NextRequest) {
     const reader = staff || canAccessAssets(user);
     const today = dubaiToday();
     const now = new Date().toISOString();
+    const qrFor = req.nextUrl.searchParams.get('qr');
+    if (qrFor !== null) {
+      if (!reader) return NextResponse.json({ error: DENIED }, { status: 403 });
+      const code = qrOf(db, qrFor);
+      if (!code) return NextResponse.json({ error: 'This asset has no QR code yet.' }, { status: 404 });
+      return new NextResponse(text(code.svg), { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, max-age=300' } });
+    }
     const fileId = req.nextUrl.searchParams.get('file');
     if (fileId) {
       const file = queryById(db, 'asset_files', fileId);
@@ -315,6 +325,9 @@ export async function assetRead(req: NextRequest) {
       claims: tableRows(db, 'warranty_claims').map(slim), counts: tableRows(db, 'asset_stock_counts').map(slim), lines: tableRows(db, 'asset_stock_count_lines').map(slim), disposals: tableRows(db, 'asset_disposals').map(slim),
       schedules: tableRows(db, 'asset_report_schedules').map(slim), people: queryAll(db, 'employees').filter(row => text(row.name) && !/inactive/i.test(text(row.status))).map(row => ({ id: row.id, name: row.name, dept: row.dept })),
       comments: queryAll(db, 'asset_comments').map(slim),
+      batches: tableRows(db, 'asset_batches').map(slim),
+      qrCodes: sqlRows(db, 'SELECT assetId, payload, createdAt FROM asset_qr_codes ORDER BY createdAt').map(slim),
+      fixedAssets: sqlRows(db, 'SELECT id, assetNo, name, category, purchaseDate, purchaseCost, usefulLife, depreciationRate, accumulatedDepreciation, netBookValue, location, status FROM fixed_assets').map(slim),
       vehicleLog: assetRecords(db, 'vehicle-log'), drivers: assetRecords(db, 'driver').map((row): Row => { const course = dutyState(db, row.empId, 'Driving', dubaiToday()); return { ...row, course: course.course, courseUntil: course.until, courseState: course.state }; }), parts: assetRecords(db, 'part'), partMoves: assetRecords(db, 'part-move').slice(-1000), damages: assetRecords(db, 'damage'),
       // The import wrote thousands of lines, so only the newest are sent. The vehicle log has its own list.
       history: sqlRows(db, `SELECT entityId AS recordId, action, field, oldValue, newValue, actor, reason, createdAt AS date FROM asset_audit_log WHERE entity <> 'vehicle_log' AND action <> 'Vehicle log' ORDER BY createdAt DESC LIMIT 3000`).map(slim),

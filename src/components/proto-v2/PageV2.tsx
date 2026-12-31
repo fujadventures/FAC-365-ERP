@@ -196,7 +196,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   };
 
   const colKey = `pv2-cols:${config.title}`;
-  const [hiddenCols, setHiddenCols] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(colKey) || '[]'); } catch { return []; } });
+  const [hiddenCols, setHiddenCols] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(colKey) || 'null') ?? config.hiddenColumns ?? []; } catch { return config.hiddenColumns ?? []; } });
   const [customize, setCustomize] = useState(false);
   const toggleCol = (key: string) => setHiddenCols(prev => {
     const next = prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key];

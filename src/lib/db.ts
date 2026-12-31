@@ -3338,6 +3338,32 @@ export function ensureAssetWorkflowSchema(db: SqlJsDatabase) {
   // independently. Transaction rows already carry companyId.
   try { db.run(`ALTER TABLE fixed_assets ADD COLUMN companyId TEXT`); } catch { }
   try { db.run(`CREATE INDEX IF NOT EXISTS idx_fasset_company ON fixed_assets(companyId);`); } catch { }
+
+  /* Assets & Gear (31 Dec 2026, additive only): gear bought together is one batch, every
+     item keeps its own QR code made when it is saved, and an asset can point to its
+     Finance fixed asset. Nothing existing is changed or removed. */
+  const gearDdl = [
+    `CREATE TABLE IF NOT EXISTS asset_batches (
+      id TEXT PRIMARY KEY, ref TEXT, name TEXT, category TEXT, activity TEXT,
+      maker TEXT, model TEXT, lot TEXT, qty INTEGER, sizes TEXT, supplier TEXT,
+      invoiceNo TEXT, grnRef TEXT, purchaseDate TEXT, unitCost REAL, totalCost REAL,
+      madeOn TEXT, retireBy TEXT, useLimit INTEGER, location TEXT, notes TEXT,
+      createdBy TEXT, createdAt TEXT, updatedAt TEXT, data TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_abatch_ref ON asset_batches(ref);`,
+    `CREATE TABLE IF NOT EXISTS asset_qr_codes (
+      id TEXT PRIMARY KEY, assetId TEXT NOT NULL, assetTag TEXT, payload TEXT,
+      svg TEXT, createdBy TEXT, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_aqr_asset ON asset_qr_codes(assetId);`,
+  ];
+  for (const sql of gearDdl) {
+    try { db.run(sql); } catch (e) { console.error('[db] assets gear DDL failed:', e); }
+  }
+  for (const [column, type] of [['batchId', 'TEXT'], ['size', 'TEXT'], ['activity', 'TEXT'], ['fixedAssetId', 'TEXT']]) {
+    addColumnIfMissing(db, 'assets', column, type);
+  }
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_assets_batch ON assets(batchId);`); } catch { }
 }
 
 /* =====================================================================================

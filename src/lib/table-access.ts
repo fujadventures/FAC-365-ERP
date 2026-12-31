@@ -179,6 +179,7 @@ export const ASSET_DATA_TABLES = [
   'asset_report_schedules', 'asset_providers',
   'asset_transactions', 'asset_transaction_steps', 'asset_audit_log',
   'asset_notifications', 'asset_lifecycle_events',
+  'asset_batches', 'asset_qr_codes',
 ];
 
 /** The registers the Assets pages own. They change only through /api/assets, which checks the approval, the seat and the safety rules. */

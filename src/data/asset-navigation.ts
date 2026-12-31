@@ -4,8 +4,8 @@ const icon = (paths: string) =>
 /** The approved Assets sidebar, in order (design-mockups/prototype-v2/07-Assets--register-new.html). */
 export const ASSET_VIEWS = [
   { id: 'dashboard', label: 'Dashboard', icon: icon('<path d="m3 11 9-8 9 8M5 9.5V21h14V9.5"/>') },
-  { id: 'assets', label: 'All Assets', icon: icon('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>') },
-  { id: 'requests', label: 'Requests', icon: icon('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>') },
+  { id: 'assets', label: 'Assets & gear', icon: icon('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>') },
+  { id: 'requests', label: 'Requests & check-out', icon: icon('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>') },
   { id: 'work-orders', label: 'Work Orders', icon: icon('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>') },
   { id: 'maintenance', label: 'Maintenance', icon: icon('<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4M16 3v4M3.5 10h17"/>') },
   { id: 'inspections', label: 'Inspections', icon: icon('<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>') },

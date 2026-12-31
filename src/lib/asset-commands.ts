@@ -6,9 +6,10 @@ import {
   REPORT_SCHEDULES, REPORTS, requestStage, RETURN_CONDITIONS, SAFETY, siteOf, storedCategory, SUPERVISOR, TAG_STATES, text, TRIGGERS, triggerOf, type Answer, type RequestItem, type Row,
 } from '@/lib/asset-rules';
 import {
-  custodyAnswers, employeeOf, alertStage, alertTeam, alertUsers, approvalRows, askApproval, assetRecords, changeAsset, findAsset, jobRows, logAsset, logStep, nextAssetRef, saveApproval, saveAssetFiles, saveAssetRecord, SETTINGS_ID, waitingApproval, type AssetCommand,
+  assetSettings, custodyAnswers, employeeOf, alertStage, alertTeam, alertUsers, approvalRows, askApproval, assetRecords, changeAsset, findAsset, jobRows, logAsset, logStep, nextAssetRef, saveApproval, saveAssetFiles, saveAssetRecord, SETTINGS_ID, waitingApproval, type AssetCommand,
 } from '@/lib/asset-server';
 import { openDamage, openTripOf, putBackPart, saveReading, usePart } from '@/lib/asset-care';
+import { qrAddress, saveQr } from '@/lib/asset-qr';
 import { aed, assetOf, countField, done, idOf, log, mustManage, newId, oneOf, reasonOf, row, staffName, tagOf, unknown, yes, type Handler } from '@/lib/asset-command-kit';
 import { assetsHeldBy, holderPerson, holds, knownNames } from '@/lib/asset-holders';
 import { amountField, refuseOwnDecision, saveRow, tableRows, textFields, unpack } from '@/lib/marketing-server';
@@ -20,7 +21,7 @@ import { clean, dateField, isActor, putRow, refuse, type CommandResult } from '@
  */
 
 /** A name in the three columns that say who holds an asset, so every screen agrees. */
-const heldBy = (cmd: Pick<AssetCommand, 'db'>, name: string) => ({ custodian: name || null, assignedTo: name || null, assignedEmp: name ? text(queryAll(cmd.db, 'employees').find(person => normalizeAccess(person.name) === normalizeAccess(name))?.id) || null : null });
+export const heldBy = (cmd: Pick<AssetCommand, 'db'>, name: string) => ({ custodian: name || null, assignedTo: name || null, assignedEmp: name ? text(queryAll(cmd.db, 'employees').find(person => normalizeAccess(person.name) === normalizeAccess(name))?.id) || null : null });
 
 /* ── Work orders, used by several registers ────────────────────────────── */
 
@@ -166,7 +167,7 @@ const workOrders: Handler = cmd => {
 
 /* ── Register ──────────────────────────────────────────────────────────── */
 
-const PREFIX: Record<string, string> = { [SAFETY]: 'LS-', Boats: 'BT-', Vehicles: 'VH-', Generators: 'GN-', Radios: 'RD-', IT: 'IT-', Camping: 'CP-', Furniture: 'FN-' };
+export const PREFIX: Record<string, string> = { [SAFETY]: 'LS-', Boats: 'BT-', Vehicles: 'VH-', Generators: 'GN-', Radios: 'RD-', IT: 'IT-', Camping: 'CP-', Furniture: 'FN-' };
 const nextTag = (cmd: AssetCommand, category: string) => nextAssetRef(cmd.db, queryAll(cmd.db, 'assets').map(asset => asset.assetTag), PREFIX[category] || 'TL-');
 const SERVICE: Record<string, [string, number, number]> = { '90 days': [TRIGGERS[0], 90, 14], '250 engine hours': [TRIGGERS[1], 250, 25], '10,000 km': [TRIGGERS[2], 10000, 500], '50 uses': [TRIGGERS[3], 50, 5] };
 
@@ -266,6 +267,8 @@ const register: Handler = cmd => {
     if (draftId) { cmd.db.run('UPDATE asset_files SET recordId = ? WHERE recordId = ?', [id, draftId]); cmd.db.run("DELETE FROM asset_records WHERE id = ? AND kind = 'asset-draft'", [draftId]); }
     const asset = findAsset(cmd.db, id)!;
     changeAsset(cmd, asset, { qrData: tagOf(asset) }, 'Registered', text(asset.name));
+    // Its own QR code, made now, so the tag can be printed and scanned at once.
+    saveQr(cmd, asset, qrAddress(assetSettings(cmd.db).address, body.address));
     servicePlan(cmd, asset, text(fields.serviceEvery));
     return done(id, `${text(asset.name)} (${tagOf(asset)})`, [], { tag: tagOf(asset) });
   }

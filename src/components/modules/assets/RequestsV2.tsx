@@ -16,7 +16,7 @@ import { HOME, useAssets } from './useAssets';
 
 const TONE: Record<string, Tone> = { Submitted: 'at', 'Sent back': 'at', Approved: 'in', 'Ready to collect': 'in', Issued: 'ok', Overdue: 'cr', Returned: 'nu', Rejected: 'cr', Cancelled: 'nu' };
 
-export default function RequestsV2() {
+export default function RequestsV2({ start }: { start?: PageConfig<Row>['start'] } = {}) {
   const page = useAssets();
   const { data, today, save, asset, live, staff } = page;
   const { ask, node } = useAsk();
@@ -60,6 +60,7 @@ export default function RequestsV2() {
     const act = (action: string, message: string) => (r: Row, v?: Values) => save('requests', { action, id: r.id, ...v }, message);
     const returned = (r: { error?: string; data?: Row }) => r.error || !list(r.data?.jobs).length ? r : { message: `Returned. Work order ${list<string>(r.data?.jobs).join(', ')} made` };
     return {
+      ...(start ? { start } : {}),
       title: 'Requests & Check-out', purpose: 'Assets · borrow, issue and return equipment — trip kits, clash check and QR handover', crumb: 'Requests & Check-out', home: HOME, icon: 'inbox', titleFirst: true, onRefresh: page.reload,
       note: 'Handover: scan every QR and sign on the phone. Return: scan, choose the condition, add a photo if damaged — a work order is made for you.',
       idOf: r => text(r.id), detailRef: r => text(r.ref) || text(r.facRef) || text(r.id), detailTitle: what, statusOf: stage, statusTone: TONE, dateOf: r => day(r.requiredDate) || day(r.submittedDate), listTitle: 'Equipment requests', emptyText: 'No request yet. Start with Request equipment.',
@@ -143,7 +144,7 @@ export default function RequestsV2() {
         ];
       },
     };
-  }, [page, data, today, save, asset, live, staff, ask]);
+  }, [page, data, today, save, asset, live, staff, ask, start]);
 
   const rows = useMemo(() => [...data.requests].sort((a, b) => Number(requestOpen(b)) - Number(requestOpen(a)) || text(b.requiredDate || b.submittedDate).localeCompare(text(a.requiredDate || a.submittedDate))), [data.requests]);
   return <ProtoV2 label="Asset requests"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} />{node}</ProtoV2>;

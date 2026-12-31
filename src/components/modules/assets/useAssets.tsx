@@ -23,7 +23,7 @@ import { lighten, tagOf } from './parts';
 export const HOME = { label: 'Assets', href: '/assets' };
 export { tagOf };
 
-const LISTS = ['approvals', 'files', 'assets', 'jobs', 'requests', 'kits', 'plans', 'planAssets', 'inspections', 'checklists', 'drafts', 'covers', 'claims', 'counts', 'lines', 'disposals', 'schedules', 'people', 'comments', 'history', 'custody', 'leavers', 'holders', 'links', 'vehicleLog', 'drivers', 'parts', 'partMoves', 'damages'] as const;
+const LISTS = ['approvals', 'files', 'assets', 'jobs', 'requests', 'kits', 'plans', 'planAssets', 'inspections', 'checklists', 'drafts', 'covers', 'claims', 'counts', 'lines', 'disposals', 'schedules', 'people', 'comments', 'history', 'custody', 'leavers', 'holders', 'links', 'vehicleLog', 'drivers', 'parts', 'partMoves', 'damages', 'batches', 'qrCodes', 'fixedAssets'] as const;
 export type Snapshot = Record<typeof LISTS[number], Row[]> & { today: string; now: string; staff: boolean; manager: boolean; covered: string[]; names: Record<string, string>; settings: { address: string } };
 const EMPTY = { today: todayIso(), now: new Date().toISOString(), staff: false, manager: false, covered: [], names: {}, settings: { address: '' }, ...Object.fromEntries(LISTS.map(key => [key, []])) } as unknown as Snapshot;
 

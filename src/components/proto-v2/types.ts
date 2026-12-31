@@ -240,6 +240,8 @@ export interface PageConfig<T> {
   onOpen?: (row: T) => void;
   /** A box at the top of the drawer's Details, above the summary. */
   detailTop?: (row: T) => ReactNode;
+  /** Columns hidden until the person ticks them under Customise (a long report keeps its first columns in view). */
+  hiddenColumns?: string[];
   /** Extra key/value pairs in the drawer, under the columns. */
   more?: (row: T) => [string, string][];
 }

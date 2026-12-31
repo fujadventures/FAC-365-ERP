@@ -5,7 +5,7 @@ import PageV2 from '@/components/proto-v2/PageV2';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import type { FormField, FormSection, PageConfig } from '@/components/proto-v2/types';
 import {
-  assetStage, CATEGORIES, checkDue, CLEANUPS, cleanupOf, CONDITIONS, CRITICALITY, daysFrom, groupOf, healthParts, holderOf, isGone, isSafety, issueBlocks, limitReached, list, lookAlikeKey, MATERIALS, meterNow, meterOf, num, pastLife, placeOf, placeText,
+  assetStage, CATEGORIES, checkDue, lifeEnd, CLEANUPS, cleanupOf, CONDITIONS, CRITICALITY, daysFrom, groupOf, healthParts, holderOf, isGone, isSafety, issueBlocks, limitReached, list, lookAlikeKey, MATERIALS, meterNow, meterOf, num, pastLife, placeOf, placeText,
   CUSTODY, MISSING, PRIORITIES, safetyWarnings, retireDate, RETURN_CONDITIONS, SAFETY, SCAN_DAYS, siteOf, STAGES, text, type Completeness, type Row,
 } from '@/lib/asset-rules';
 import { useAsk, Window } from '../events/useEvents';
@@ -75,7 +75,7 @@ async function emptySheet() {
   writeFile(book, 'assets-to-import.xlsx');
 }
 
-export default function RegisterV2() {
+export default function RegisterV2({ start }: { start?: PageConfig<Row>['start'] } = {}) {
   const page = useAssets();
   const { data, today, save, live, usable, manager } = page;
   const { ask, say, node } = useAsk();
@@ -86,6 +86,8 @@ export default function RegisterV2() {
 
   const alike = useMemo(() => { const groups = new Map<string, number>(); live.forEach(a => groups.set(lookAlikeKey(a), (groups.get(lookAlikeKey(a)) || 0) + 1)); return groups; }, [live]);
   const rows = useMemo(() => [...data.drafts.map((d): Row => ({ ...d, isDraft: true })), ...data.assets], [data.drafts, data.assets]);
+  const qr = useMemo(() => new Set(data.qrCodes.map(code => text(code.assetId))), [data.qrCodes]);
+  const batches = useMemo(() => new Map(data.batches.map(batch => [text(batch.id), text(batch.ref)])), [data.batches]);
 
   const config = useMemo<PageConfig<Row>>(() => {
     const draft = (a: Row) => a.isDraft === true;
@@ -114,7 +116,7 @@ export default function RegisterV2() {
     ];
     const care = <p className="fnote">Life-safety gear made of textile or plastic is retired 10 years after it was made, even without a retire-by date.</p>;
     const create = async (v: Row): Promise<Saved> => {
-      const made = await save('register', { action: 'create', ...v });
+      const made = await save('register', { action: 'create', ...v, address: page.base });
       if (made.error) return made;
       const asset: Row = { id: made.data?.id, assetTag: made.data?.tag, name: v.name, location: v.location };
       const printed = await page.print([asset]);
@@ -124,17 +126,32 @@ export default function RegisterV2() {
     const leaving = custodyGroups(page).filter(group => group.leaving);
     const soon = usable.filter(a => safetyWarnings(a, today).length);
     return {
-      title: 'All Assets', purpose: 'Assets · every asset with health, use and service — life-safety gear and fleet included', crumb: 'All Assets', home: HOME, icon: 'layers', titleFirst: true, onRefresh: page.reload,
+      title: 'Assets & Gear', purpose: 'Assets · every asset with health, use and service — life-safety gear and fleet included', crumb: 'Assets & Gear', home: HOME, icon: 'layers', titleFirst: true, onRefresh: page.reload,
       notes: [{ tone: 'at', text: 'Life-safety gear is quarantined automatically when it reaches its use limit, has a fall or impact, or misses its inspection. It cannot be issued until it passes again.' },
         ...(leaving.length ? [{ tone: 'at' as const, text: `Leaving with assets: ${leaving.map(group => `${group.label} (${group.assets.length})`).join(', ')}. Take them back with the Custody button.` }] : []),
         ...(soon.length ? [{ tone: 'at' as const, text: `${plural(soon.length, 'life-safety item')} will soon reach the use limit, the last day or the 12-month check. Choose Check: Safety limit soon.` }] : [])],
       idOf: a => text(a.id), detailRef: a => draft(a) ? 'Draft' : tagOf(a), detailTitle: a => text(a.name), statusOf: stage, statusTone: STAGE_TONE, dateOf: a => text(a.purchaseDate).slice(0, 10), listTitle: 'Asset register', emptyText: 'No asset matches.',
       searchText: a => [a.name, a.assetTag, a.id, a.serialNo, a.facRef, place(a), a.location, holderOf(a), group(a)].map(text).join(' '),
       columns: [
-        { key: 'name', label: 'Asset', clamp: true }, { key: 'tag', label: 'Tag', value: a => draft(a) ? 'Draft' : tagOf(a) }, { key: 'category', label: 'Category', value: group }, { key: 'location', label: 'Location', value: place }, { key: 'custodian', label: 'Custodian', kind: 'person', value: a => holderOf(a) || '—' },
+        { key: 'name', label: 'Description', clamp: true }, { key: 'tag', label: 'Tag / QR', value: a => draft(a) ? 'Draft' : `${tagOf(a)}${qr.has(text(a.id)) ? ' · QR' : ''}` }, { key: 'category', label: 'Category', value: group }, { key: 'location', label: 'Site / Store / Shelf', value: place }, { key: 'custodian', label: 'Assigned To', kind: 'person', value: a => holderOf(a) || '—' },
         { key: 'health', label: 'Health', kind: 'progress', value: a => healthOf(a) === null ? '—' : String(healthOf(a)) }, { key: 'use', label: 'Use or meter', value: a => draft(a) ? '—' : useText(a) },
-        { key: 'service', label: 'Next service', value: a => { const next = page.serviceOf(a.id); const check = checkDue(a); return next ? next.next ? dayText(next.due) : next.due : check ? `Check ${dayText(check)}` : '—'; } }, { key: 'status', label: 'Status', kind: 'status', value: stage },
+        { key: 'service', label: 'Next service', value: a => { const next = page.serviceOf(a.id); const check = checkDue(a); return next ? next.next ? dayText(next.due) : next.due : check ? `Check ${dayText(check)}` : '—'; } },
+        // The columns of the government asset report (April 2026), shown with Customise.
+        { key: 'assetNo', label: 'Asset No.', value: a => draft(a) || /^AST-/.test(text(a.id)) ? text(a.facRef) || '—' : text(a.id) }, { key: 'cat', label: 'Main Category', value: a => text(a.cat) || group(a) }, { key: 'subcat', label: 'Sub-category', value: a => text(a.subcat) || '—' },
+        { key: 'invoiceNo', label: 'Invoice No.' }, { key: 'supplier', label: 'Supplier', clamp: true }, { key: 'inUse', label: 'In Use', value: a => draft(a) ? '—' : text(a.assignedEmp) === 'نعم' || !!holderOf(a) || assetStage(a) === 'Issued' ? 'Yes' : 'No' }, { key: 'qty', label: 'Units', kind: 'num' },
+        { key: 'ageYears', label: 'Useful Life (Years)', value: a => text(a.ageYears) || text(a.usefulLife) || '—' }, { key: 'expectedLife', label: 'End of Life (Year)', value: a => text(a.expectedLife).slice(0, 4) || lifeEnd(a).slice(0, 4) || '—' },
+        { key: 'purchaseDate', label: 'In-Service Date', kind: 'date', value: a => text(a.purchaseDate).slice(0, 10) || '—' }, { key: 'netBookValue', label: 'Net Book Value', kind: 'money' }, { key: 'purchaseCost', label: 'Current Cost', kind: 'money' },
+        { key: 'assetAccount', label: 'Asset Cost Account' }, { key: 'depreciationRate', label: 'Depreciation Rate' }, { key: 'account', label: 'Accumulated Depreciation Account' }, { key: 'depreciationExpense', label: 'Depreciation Expense', kind: 'money' },
+        { key: 'createdAt', label: 'Created On', kind: 'date', value: a => text(a.createdAt).slice(0, 10) || '—' },
+        // Gear fields.
+        { key: 'brand', label: 'Brand & Model', value: a => [a.manufacturer, a.model].map(text).filter(Boolean).join(' ') || '—' }, { key: 'serialNo', label: 'Serial No.' }, { key: 'size', label: 'Size' }, { key: 'batch', label: 'Batch No.', value: a => text(batches.get(text(a.batchId))) || '—' },
+        { key: 'condition', label: 'Condition' }, { key: 'activity', label: 'Activity', value: a => text(a.activity) || group(a) }, { key: 'lastInspected', label: 'Last Inspection', kind: 'date', value: a => text(a.lastInspected).slice(0, 10) || '—' }, { key: 'nextInspection', label: 'Next Inspection', kind: 'date', value: a => checkDue(a) || '—' },
+        { key: 'usageCount', label: 'Uses Count', value: a => num(a.useLimit) ? `${num(a.usageCount)} of ${num(a.useLimit)}` : String(num(a.usageCount)) }, { key: 'retireDate', label: 'Retire Date', kind: 'date', value: a => retireDate(a) || text(a.retireBy).slice(0, 10) || '—' },
+        { key: 'officer', label: 'Responsible Officer', kind: 'person', value: a => text(a.custodian) || holderOf(a) || '—' }, { key: 'warrantyEnd', label: 'Warranty End', kind: 'date', value: a => text(a.warrantyEnd).slice(0, 10) || '—' }, { key: 'photo', label: 'Photo', value: a => page.filesOf(a.id).some(f => /\.(jpe?g|png|webp)$/i.test(text(f.name))) ? 'Yes' : 'No' },
+        { key: 'status', label: 'Status', kind: 'status', value: stage },
       ],
+      hiddenColumns: ['assetNo', 'cat', 'subcat', 'invoiceNo', 'supplier', 'inUse', 'qty', 'ageYears', 'expectedLife', 'purchaseDate', 'assetAccount', 'depreciationRate', 'account', 'depreciationExpense', 'createdAt', 'brand', 'serialNo', 'size', 'batch', 'condition', 'activity', 'lastInspected', 'nextInspection', 'usageCount', 'retireDate', 'officer', 'warrantyEnd', 'photo', 'use'],
+      ...(start ? { start } : {}),
       kpis: () => {
         const scores = live.map(healthOf).filter((n): n is number => n !== null);
         const gear = usable.filter(isSafety);
@@ -208,7 +225,9 @@ export default function RegisterV2() {
       },
       canEdit: a => page.staff && !isGone(a),
       canDelete: a => draft(a) ? page.staff : 'An asset leaves the register through Disposal, so its history stays.', onDelete: a => save('register', { action: 'delete-draft', id: a.id }, 'Draft deleted'),
-      bulkActions: [{ label: 'Print QR tags', icon: 'printer', applies: a => !draft(a), run: list => { void page.print(list).then(r => say(r.error || r.message || '')); } }],
+      bulkActions: [{ label: 'Print QR tags', icon: 'printer', applies: a => !draft(a), run: list => { void page.print(list).then(r => say(r.error || r.message || '')); } },
+        ...(page.staff ? [{ label: 'Make QR codes', icon: 'qr' as const, applies: (a: Row) => !draft(a) && !qr.has(text(a.id)), run: (list: Row[]) => { void save('gear', { action: 'qr', ids: list.map(a => a.id), address: page.base }, `${plural(list.length, 'QR code')} made`).then(r => say(r.error || r.message || '')); } }] : [])],
+      detailTop: a => !draft(a) && qr.has(text(a.id)) ? <img src={`/api/assets/pages?qr=${encodeURIComponent(text(a.id))}`} alt={`QR code of ${tagOf(a)}`} width={96} height={96} style={{ display: 'block', margin: '0 0 10px', border: '1px solid var(--line)', borderRadius: 10 }} /> : null,
       actions: [
         { label: 'Register and print QR', tone: 'primary', show: a => draft(a) && page.staff, run: a => create({ ...Object.fromEntries(Object.entries(a).filter(([key]) => !['createdBy', 'isDraft'].includes(key))) }) },
         { label: 'Issue', tone: 'primary', show: a => may(a) && ['In service', 'In storage'].includes(assetStage(a)), ask: { title: 'Issue asset', submit: 'Issue', note: 'Hand it over only after the person signs.', initial: () => ({ condition: 'Good' }), fields: [{ name: 'person', label: 'Person', kind: 'select', options: page.people, required: true }, { name: 'purpose', label: 'Trip, event or use', required: true }, { name: 'returnDate', label: 'Return by', kind: 'date', required: true }, { name: 'condition', label: 'Condition now', kind: 'select', options: CONDITIONS, required: true }, SIGNATURE] }, run: act('issue', 'Issued') },
@@ -251,7 +270,7 @@ export default function RegisterV2() {
       },
     };
     function chosen(v: Values) { return usable.filter(a => (!v.category || groupOf(a) === v.category) && (!v.site || siteOf(a) === v.site) && (v.only === 'All tags' || !a.tagPrintedAt)); }
-  }, [page, data, today, save, live, usable, manager, ask, say, alike]);
+  }, [page, data, today, save, live, usable, manager, ask, say, alike, qr, batches, start]);
 
   return <ProtoV2 label="All assets"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} />{custody ? <CustodyWindow page={page} ask={ask} say={say} onClose={() => setCustody(false)} /> : null}{vehicle === null ? null : <VehicleWindow page={page} ask={ask} only={vehicle} onClose={() => setVehicle(null)} />}{cleaning ? <CleanWindow missing={live.map(a => page.completeOf(a.id)!)} assets={data.assets} manager={manager} groups={[...alike.values()].filter(n => n > 1)} onClose={() => setCleaning(false)} run={steps => save('register', { action: 'cleanup', steps })} say={say} /> : null}{node}</ProtoV2>;
 }

@@ -1,4 +1,5 @@
 import { queryAll, queryById } from '@/lib/db';
+import { gear } from '@/lib/asset-gear-commands';
 import { damageClosed, damageCost, dayOf, driverId, insuranceOn, isVehicle, CLAIM_WAITING, LICENCE, licenceState, LOG_TYPES, partLabel, PART_UNITS, tripAt, WHO_PAYS } from '@/lib/asset-care-rules';
 import { damages, LOG_READING, movePart, openDamage, openTripOf, partOf, qtyField, saveReading, undoReading, vehicleLog } from '@/lib/asset-care';
 import { aed, assetOf, done, idOf, log, momentField, mustManage, newId, oneOf, reasonOf, row, staffName, tagOf, unknown, yes, type Handler } from '@/lib/asset-command-kit';
@@ -244,4 +245,4 @@ const damage: Handler = cmd => {
 };
 
 /** Every register the command route knows. */
-export const ASSET_AREAS: Record<string, Handler> = { ...ASSET_HANDLERS, vehicles, parts, damage };
+export const ASSET_AREAS: Record<string, Handler> = { ...ASSET_HANDLERS, vehicles, parts, damage, gear };

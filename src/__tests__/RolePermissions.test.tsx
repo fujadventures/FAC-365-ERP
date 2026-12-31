@@ -104,7 +104,7 @@ describe('getAllowedModules', () => {
     });
     it('Assets ships the approved eleven pages, in order', () => {
       expect(ASSET_VIEWS.map(view => view.label)).toEqual([
-        'Dashboard', 'All Assets', 'Requests', 'Work Orders', 'Maintenance', 'Inspections',
+        'Dashboard', 'Assets & gear', 'Requests & check-out', 'Work Orders', 'Maintenance', 'Inspections',
         'Warranties', 'Stock Count', 'Disposal', 'Approvals', 'Reports',
       ]);
       expect(ASSET_VIEWS.map(view => assetViewHref(view.id))).toEqual([
