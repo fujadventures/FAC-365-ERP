@@ -416,7 +416,10 @@ describe('HR stores that used to live in one browser', () => {
     id: 'LB-E9', empId: 'E9', empName: 'Zara Pilot', dept: 'Marine Ops', year: '2026',
     annual: bucket(30, 2), sick: bucket(7), emergency: bucket(5), unpaid: bucket(0),
   });
-  const thisMonth = new Date().toISOString().slice(0, 7);
+  /* The fixtures are 2026 leave (the server says today is 28 Dec 2026), and leave
+     balances belong to one year, so the browser's clock is held on that day. */
+  const TODAY = new Date('2026-12-28T08:00:00+04:00');
+  const thisMonth = TODAY.toISOString().slice(0, 7);
 
   let server: Record<string, unknown[]>;
   let posts: { table: string; rows: Record<string, unknown>[] }[];
@@ -429,6 +432,7 @@ describe('HR stores that used to live in one browser', () => {
   let policyPuts: Record<string, number>[];
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: TODAY });
     server = {
       employees: [requester], leave_requests: [], leave_balances: [entitlement()],
       hr_calendar_events: [], hr_activities: [],
@@ -486,7 +490,7 @@ describe('HR stores that used to live in one browser', () => {
     }));
     (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockSuperAdminUser, employees: [requester] }));
   });
-  afterEach(() => { vi.unstubAllGlobals(); window.history.pushState({}, '', '/'); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); window.history.pushState({}, '', '/'); });
 
   const open = async (path: string) => { window.history.pushState({}, '', path); render(<HR />); };
   const postsFor = (table: string) => posts.filter(p => p.table === table);

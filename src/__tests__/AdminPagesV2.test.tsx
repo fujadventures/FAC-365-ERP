@@ -228,7 +228,8 @@ describe('Administration · Admin Calendar (approved layout)', () => {
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-12`;
     render(<AdminCalendarV2 meetings={[meeting({ date: day, title: 'Weekly management meeting' })]}
       letters={[]} onNewMeeting={vi.fn()} onOpenMeeting={vi.fn()} />);
-    expect(screen.getByText('Weekly management meeting')).toBeTruthy();
+    // Before the 12th the meeting is also listed under "Coming up", so the grid cell is found by its own title.
+    expect(screen.getByTitle('Meeting · Weekly management meeting · 09:00')).toBeTruthy();
     expect(screen.getByText('Coming up')).toBeTruthy();
   });
 

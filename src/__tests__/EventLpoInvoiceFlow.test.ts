@@ -46,7 +46,9 @@ const detail = async () => {
   return response.json();
 };
 
+/* The budget, the invoices and the PR numbers below are of 2026, so the clock is held in November 2026. */
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-15T08:00:00+04:00') });
   const SQL = await initSqlJs();
   const db = state.db = new SQL.Database();
   actor('finance', 'Finance');
@@ -73,7 +75,7 @@ beforeEach(async () => {
   expect((await action('releaseAllocation')).status).toBe(200);
   actor('finance', 'Finance');
 });
-afterEach(() => state.db?.close());
+afterEach(() => { vi.useRealTimers(); state.db?.close(); });
 
 it('lets the event team raise a purchase request against its own budget', async () => {
   actor('coordinator', 'Events');
