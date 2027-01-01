@@ -102,15 +102,15 @@ describe('getAllowedModules', () => {
     it('Employee in Finance dept gets finance module', () => {
       expect(getAllowedModules('Finance', 'Employee')).toContain('finance');
     });
-    it('Assets ships the approved eleven pages, in order', () => {
+    it('Assets ships the approved twelve pages, in order', () => {
       expect(ASSET_VIEWS.map(view => view.label)).toEqual([
         'Dashboard', 'Assets & gear', 'Requests & check-out', 'Work Orders', 'Maintenance', 'Inspections',
-        'Warranties', 'Stock Count', 'Disposal', 'Approvals', 'Reports',
+        'Warranties', 'Stock Count', 'Disposal', 'Approvals', 'Reports', 'Settings',
       ]);
       expect(ASSET_VIEWS.map(view => assetViewHref(view.id))).toEqual([
         '/assets', '/assets/register', '/assets/requests', '/assets/work-orders', '/assets/maintenance',
         '/assets/inspections', '/assets/warranties', '/assets/stock-count', '/assets/disposal',
-        '/assets/approvals', '/assets/reports',
+        '/assets/approvals', '/assets/reports', '/assets/settings',
       ]);
       expect(NAV_ITEMS.find(n => n.id === 'adventure')).toBeUndefined();
     });

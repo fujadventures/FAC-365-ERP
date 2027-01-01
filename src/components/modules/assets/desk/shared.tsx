@@ -24,7 +24,7 @@ import { assetsDeskCss } from './assetsDeskCss';
  * pages, the drawer and all its actions. Any row opens the asset file.
  */
 
-export type DeskPageId = Extract<AssetView, 'dashboard' | 'assets' | 'requests' | 'work-orders' | 'maintenance' | 'inspections' | 'warranties' | 'stock-count' | 'disposal' | 'approvals' | 'reports'>;
+export type DeskPageId = Extract<AssetView, 'dashboard' | 'assets' | 'requests' | 'work-orders' | 'maintenance' | 'inspections' | 'warranties' | 'stock-count' | 'disposal' | 'approvals' | 'reports' | 'settings'>;
 interface TabDef { id: string; label: string; icon: IconName }
 export const DESK_TABS: Record<DeskPageId, TabDef[]> = {
   dashboard: [{ id: 'today', label: 'Today', icon: 'sun' }, { id: 'week', label: 'This week', icon: 'cal' }],
@@ -38,6 +38,7 @@ export const DESK_TABS: Record<DeskPageId, TabDef[]> = {
   disposal: [{ id: 'proposals', label: 'Proposals & assessment', icon: 'scale' }, { id: 'gone', label: 'From yes to gone', icon: 'route' }],
   approvals: [{ id: 'decide', label: 'Decide', icon: 'checks' }, { id: 'buy', label: 'Purchase requests', icon: 'cart' }],
   reports: [{ id: 'answers', label: 'Answers', icon: 'sparkle' }, { id: 'cost', label: 'Cost & use', icon: 'chart' }, { id: 'builder', label: 'Report builder', icon: 'filter' }, { id: 'audit', label: 'Audit folder', icon: 'folder' }],
+  settings: [{ id: 'categories', label: 'Categories & numbering', icon: 'tag' }, { id: 'approvals', label: 'Approvals & workflow', icon: 'route' }, { id: 'automation', label: 'Automation & notifications', icon: 'bell' }, { id: 'roles', label: 'Roles & permissions', icon: 'key' }],
 };
 const HEAD: Record<DeskPageId, { title: string; purpose: string; icon: IconName }> = {
   dashboard: { title: 'Dashboard', purpose: 'What needs action today, and what is at risk this week.', icon: 'home' },
@@ -51,6 +52,7 @@ const HEAD: Record<DeskPageId, { title: string; purpose: string; icon: IconName 
   disposal: { title: 'Disposal', purpose: 'Keep it or let it go: from the proposal to the day it leaves, with proof', icon: 'trash' },
   approvals: { title: 'Approvals', purpose: 'Everything in Assets that waits for a yes, life-safety first', icon: 'checks' },
   reports: { title: 'Reports & Insights', purpose: 'Answers for the managers, the whole cost of the gear and the audit folder', icon: 'chart' },
+  settings: { title: 'Settings & Automation', purpose: 'Numbers, groups, who approves, what runs by itself and who hears about it', icon: 'settings' },
 };
 
 /* ── Where the page is: tab, table view, open asset ──────────────────── */

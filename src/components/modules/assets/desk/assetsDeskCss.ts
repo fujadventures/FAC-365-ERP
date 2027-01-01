@@ -530,6 +530,31 @@ export const assetsDeskCss = `
 .px-cards .hx-d{font:inherit;text-align:start;cursor:pointer}
 /* A row in a narrow card keeps room for its name and puts its buttons on the next line, so no word breaks in the middle. */
 .v2g .dk-l li{flex-wrap:wrap;max-height:none}.v2g .dk-l li>div{flex:1 1 150px}
+/* Settings & Automation (the twelfth page). */
+.zz-flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.zz-flow>div{border:1px solid #E6E2D6;background:#fff;border-radius:12px;padding:10px 12px;font-size:12.5px;min-width:130px}
+.zz-flow>div b{display:block;font-size:13px}
+.zz-flow>div small{color:var(--mu)}
+.zz-flow>div.if{background:#FBF4EC;border-color:#e7cdb2}
+.zz-flow>span{width:26px;height:2px;background:#C87A45;position:relative}
+.zz-flow>span::after{content:"";position:absolute;inset-inline-end:-2px;top:-4px;border:5px solid transparent;border-inline-start-color:#C87A45}
+.zz-sim{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end}
+.zz-sim label{display:grid;gap:4px;font-size:12px;color:var(--mu)}
+.zz-sim select,.zz-sim input{font:inherit;font-size:14px;border:1px solid #E6E2D6;border-radius:10px;padding:8px 10px;background:#fff;color:var(--ink)}
+.zz-fmt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.zz-fmt span{border-radius:10px;padding:10px 14px;background:var(--soft);font:700 16px ui-monospace,monospace;text-align:center}
+.zz-fmt em{font-style:normal;color:#b9b5a6;font-size:20px}
+.zz-fmt small{display:block;font:400 11px Almarai,sans-serif;color:var(--mu)}
+.zz-out{margin-top:12px;font:700 22px ui-monospace,monospace;color:#8f4718}
+.zz-nt{display:grid}
+.zz-nt>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #E6E2D6}
+.zz-nt b{font-size:13.5px}
+.zz-nt small{display:block;color:var(--mu);font-size:12px}
+@media (max-width:900px){.zz-lad>div{grid-template-columns:1fr}}
+.v2g .zz-chips button{border:1px solid #E6E2D6;border-radius:99px;padding:5px 11px;font:inherit;font-size:12.5px;background:#fff;color:var(--ink);cursor:pointer}.v2g .zz-chips button.on{background:#8f4718;color:#fff;border-color:#8f4718}.v2g .zz-chips button:focus-visible{outline:2px solid var(--ocean);outline-offset:2px}
+.v2g .zz-sim select,.v2g .zz-sim input{width:100%;min-width:0;box-sizing:border-box}.zz-sim{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.zz-flow+.zz-sw{margin-top:16px}.zz-lad+.dk-tip,.zz-sim+.zz-lad{margin-top:14px}
+@media (max-width:700px){.zz-flow>span{display:none}.zz-flow>div{flex:1 1 100%}}
+
 /* The ERP's own additions: the real QR picture in a tag, and pills that keep their size in a fleet card. */
 .zz-qr img{width:62px;height:62px;display:block}
 .zz-fleet .zz-bd .pill{justify-self:start}

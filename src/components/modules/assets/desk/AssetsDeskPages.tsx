@@ -13,6 +13,7 @@ import StockCountV2 from '../StockCountV2';
 import WarrantiesV2 from '../WarrantiesV2';
 import { ApprovalsDesk, DisposalDesk } from './DecideDesk';
 import ReportsDesk from './ReportsDesk';
+import SettingsDesk from './SettingsDesk';
 import { StockDesk, WarrantyDesk } from './StoreDesk';
 import CheckoutDesk from './CheckoutDesk';
 import DashboardDesk from './DashboardDesk';
@@ -27,9 +28,9 @@ export default function AssetsDeskPage({ page }: { page: DeskPageId }) {
   const query = useQuery();
   const tabs = DESK_TABS[page];
   const tab = tabs.find(t => t.id === query.get('tab'))?.id ?? tabs[0].id;
-  if (query.get('view') === 'table' && page !== 'dashboard') {
+  if (query.get('view') === 'table' && page !== 'dashboard' && page !== 'settings') {
     const start = startOf(query);
-    const table: Record<Exclude<DeskPageId, 'dashboard'>, ReactNode> = {
+    const table: Record<Exclude<DeskPageId, 'dashboard' | 'settings'>, ReactNode> = {
       assets: <RegisterV2 start={start} />, requests: <RequestsV2 start={start} />, 'work-orders': <WorkOrdersV2 start={start} />,
       maintenance: <MaintenanceV2 start={start} />, inspections: <InspectionsV2 start={start} />, warranties: <WarrantiesV2 start={start} />,
       'stock-count': <StockCountV2 start={start} />, disposal: <DisposalV2 start={start} />, approvals: <ApprovalsV2 start={start} />, reports: <ReportsV2 start={start} />,
@@ -47,6 +48,7 @@ export default function AssetsDeskPage({ page }: { page: DeskPageId }) {
     case 'stock-count': return <StockDesk tab={tab} />;
     case 'disposal': return <DisposalDesk tab={tab} />;
     case 'approvals': return <ApprovalsDesk tab={tab} />;
+    case 'settings': return <SettingsDesk tab={tab} />;
     default: return <ReportsDesk tab={tab} />;
   }
 }
